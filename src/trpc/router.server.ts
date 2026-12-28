@@ -1,6 +1,5 @@
-import type { RequestEvent } from "@sveltejs/kit";
-import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
-import { createContext, router } from "./init.server";
+import type { inferRouterOutputs } from "@trpc/server";
+import { router } from "./init.server.ts";
 import {
   authRouter,
   categoryRouter,
@@ -13,7 +12,7 @@ import {
   searchRouter,
   uploadRouter,
   userRouter,
-} from "./routers";
+} from "./routers/index.ts";
 
 export const appRouter = router({
   auth: authRouter,
@@ -29,8 +28,5 @@ export const appRouter = router({
   user: userRouter,
 });
 
-export const createCaller = (event: RequestEvent) => appRouter.createCaller(createContext(event));
-
 export type AppRouter = typeof appRouter;
-export type RouterInputs = inferRouterInputs<AppRouter>;
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
