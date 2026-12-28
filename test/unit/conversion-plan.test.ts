@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planConversion } from "#lib/client/media/transcoding/plan.ts";
+import { canConvertLegacyMedia, planConversion } from "#lib/client/media/transcoding/plan.ts";
 import type { MediaInfo } from "#lib/client/media/transcoding/types.ts";
 
 const info: MediaInfo = {
@@ -57,4 +57,23 @@ describe("planConversion", () => {
     expect(plan({ videoCodec: undefined, canDecodeVideo: false })).toEqual({ type: "legacy" });
     expect(plan({ audioCodec: undefined, canDecodeAudio: false })).toEqual({ type: "legacy" });
   });
+});
+
+describe("canConvertLegacyMedia", () => {
+  it.each([
+    { isPlayable: false, canDecodeVideo: true, canDecodeAudio: true, expected: true },
+    // Watchable, although without sound
+    { isPlayable: false, canDecodeVideo: true, canDecodeAudio: false, expected: true },
+    { isPlayable: false, canDecodeVideo: false, canDecodeAudio: true, expected: false },
+    { isPlayable: false, canDecodeVideo: false, canDecodeAudio: false, expected: false },
+    { isPlayable: true, canDecodeVideo: true, canDecodeAudio: true, expected: true },
+    // Already watchable without sound
+    { isPlayable: true, canDecodeVideo: true, canDecodeAudio: false, expected: false },
+    { isPlayable: true, canDecodeVideo: false, canDecodeAudio: true, expected: false },
+  ])(
+    "returns $expected (playable: $isPlayable, video: $canDecodeVideo, audio: $canDecodeAudio)",
+    ({ isPlayable, expected, ...info }) => {
+      expect(canConvertLegacyMedia(info, { isPlayable })).toBe(expected);
+    },
+  );
 });

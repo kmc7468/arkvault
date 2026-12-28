@@ -8,6 +8,12 @@ export interface MediaInfo {
   canDecodeAudio: boolean;
 }
 
+export interface LegacyMediaInfo {
+  hasAudio: boolean;
+  canDecodeVideo: boolean;
+  canDecodeAudio: boolean;
+}
+
 export type ConversionPlan =
   | { type: "standard"; transcodesVideo: boolean; transcodesAudio: boolean }
   // Decodes everything in software
@@ -18,9 +24,10 @@ export type MediaSource = Blob | string;
 
 export type TranscoderRequest =
   | { type: "inspect"; source: MediaSource }
+  | { type: "inspect-legacy"; source: MediaSource }
   | { type: "convert"; source: MediaSource; plan: ConversionPlan; outputPath: string };
 
 export type TranscoderResponse =
   | { type: "progress"; progress: number }
-  | { type: "result"; result: MediaInfo | null }
+  | { type: "result"; result: MediaInfo | LegacyMediaInfo | null }
   | { type: "error"; error: Error };

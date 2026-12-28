@@ -2,8 +2,13 @@ import { limitFunction } from "p-limit";
 import { SvelteMap } from "svelte/reactivity";
 import { createUploadDirectoryPath } from "#lib/client/cache/index.ts";
 import { generateThumbnail, generateThumbnailFromUrl } from "#lib/client/media/thumbnail.ts";
-import { canPlayCodec, convertMedia, inspectMedia } from "#lib/client/media/transcoder.ts";
-import { planConversion } from "#lib/client/media/transcoding/plan.ts";
+import {
+  canPlayCodec,
+  convertMedia,
+  inspectLegacyMedia,
+  inspectMedia,
+} from "#lib/client/media/transcoder.ts";
+import { canConvertLegacyMedia, planConversion } from "#lib/client/media/transcoding/plan.ts";
 import type { ConversionPlan, MediaSource } from "#lib/client/media/transcoding/types.ts";
 import { deleteDirectory, getFile } from "#lib/client/storage/opfs.ts";
 import { withWakeLock } from "#lib/client/wake-lock.ts";
@@ -37,12 +42,65 @@ export const cancelRendition = (fileId: number) => {
   abortControllers.get(fileId)?.abort();
 };
 
+// `silent` videos lose their sound when converted
+export type ConversionSupport = "unnecessary" | "supported" | "silent" | "unsupported";
+
+const resolvePlan = async (
+  source: MediaSource,
+  {
+    isPlayable,
+    isAutomatic,
+    signal,
+  }: {
+    isPlayable: boolean;
+    isAutomatic?: boolean;
+    signal?: AbortSignal;
+  },
+): Promise<{ plan?: ConversionPlan; support: ConversionSupport }> => {
+  const plan = planConversion(await inspectMedia(source, { signal }), { isPlayable, canPlayCodec });
+  if (!plan) {
+    return { support: isPlayable ? "unnecessary" : "unsupported" };
+  } else if (isAutomatic && (plan.type === "legacy" || plan.transcodesVideo)) {
+    return { support: "unnecessary" };
+  } else if (plan.type === "standard") {
+    return { plan, support: "supported" };
+  }
+
+  const info = await inspectLegacyMedia(source, { signal });
+  return canConvertLegacyMedia(info, { isPlayable })
+    ? { plan, support: info.hasAudio && !info.canDecodeAudio ? "silent" : "supported" }
+    : { support: "unsupported" };
+};
+
+// `isPlayable` only tells about the video track
+export const getConversionSupport = async (file: StreamableFile, isPlayable: boolean) => {
+  return (await resolvePlan(await getFileStreamUrl(file), { isPlayable })).support;
+};
+
+const DELETION_RETRY_INTERVAL_MS = 200;
+const MAX_DELETION_RETRIES = 50;
+
+// Files stay locked for a while after the worker writing them is terminated
+const deleteTemporaryDirectory = async (path: string) => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await deleteDirectory(path);
+    } catch (e) {
+      if (attempt >= MAX_DELETION_RETRIES) {
+        console.error(e); // Deleted at a later startup
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, DELETION_RETRY_INTERVAL_MS));
+    }
+  }
+};
+
 const createRendition = limitFunction(
   async (
     file: StreamableFile,
     source: MediaSource,
     plan: ConversionPlan,
-    needsThumbnail: boolean,
+    isPlayable: boolean,
     signal: AbortSignal,
   ) => {
     signal.throwIfAborted();
@@ -65,6 +123,8 @@ const createRendition = limitFunction(
       const { videoCodec, audioCodec } = (await inspectMedia(rendition, { signal }))!;
       if (!videoCodec) {
         throw new Error("Unknown video codec");
+      } else if (isPlayable && !audioCodec) {
+        throw new Error("The unsupported audio isn't converted");
       }
 
       signal.throwIfAborted();
@@ -77,11 +137,11 @@ const createRendition = limitFunction(
         (progress) => states.set(file.id, { status: "uploading", progress }),
       );
 
-      if (needsThumbnail) {
+      if (!isPlayable) {
         await uploadFileThumbnail(file.id, thumbnail, file.dataKey!).catch(console.error);
       }
     } finally {
-      await deleteDirectory(directoryPath).catch(console.error);
+      await deleteTemporaryDirectory(directoryPath);
     }
   },
   { concurrency: 1 },
@@ -102,7 +162,7 @@ export const requestRendition = async (
     isAutomatic?: boolean;
   },
 ) => {
-  if (abortControllers.has(file.id)) return "skipped";
+  if (abortControllers.has(file.id)) return "canceled"; // Already in progress
 
   const abortController = new AbortController();
   abortControllers.set(file.id, abortController);
@@ -114,18 +174,17 @@ export const requestRendition = async (
     const source = options?.source ?? (await getFileStreamUrl(file));
     const isPlayable =
       options?.isPlayable ?? !!(await generateThumbnailFromUrl(source as string, file.contentType));
-    const plan = planConversion(await inspectMedia(source, { signal: abortController.signal }), {
+    const { plan, support } = await resolvePlan(source, {
       isPlayable,
-      canPlayCodec,
+      isAutomatic: options?.isAutomatic,
+      signal: abortController.signal,
     });
-    if (!plan || (options?.isAutomatic && (plan.type === "legacy" || plan.transcodesVideo))) {
-      return "skipped";
-    }
+    if (!plan) return support;
 
     states.set(file.id, { status: "queued", progress: 0 });
     await withWakeLock(() =>
       Promise.race([
-        createRendition(file, source, plan, !isPlayable, abortController.signal),
+        createRendition(file, source, plan, isPlayable, abortController.signal),
         rejectOnAbort(abortController.signal), // May be waiting for others
       ]),
     );

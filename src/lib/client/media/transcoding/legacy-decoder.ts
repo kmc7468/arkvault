@@ -1,6 +1,7 @@
 import createLibAV, { type LibAV, type LibAVStream } from "#vendor/libav/libav.mjs";
 import type { ByteSource } from "./byte-source.ts";
 import { toEven } from "./size.ts";
+import type { LegacyMediaInfo } from "./types.ts";
 
 // Decodes formats which neither browsers nor Mediabunny support
 
@@ -241,31 +242,66 @@ const getMatrix = (colorSpace: number, height: number) => {
   return isHd ? "bt709" : "smpte170m";
 };
 
+const openInput = async (
+  libav: LibAV,
+  source: ByteSource,
+  onProgress?: (progress: number) => void,
+) => {
+  let readFailure: { reason: unknown } | undefined;
+  libav.onblockread = (name, position, length) => {
+    const end = Math.min(position + length, source.size);
+    (position < end ? source.read(position, end) : Promise.resolve(null)).then(
+      (data) => libav.ff_block_reader_dev_send(name, position, data),
+      (error) => {
+        readFailure ??= { reason: error };
+        libav.ff_block_reader_dev_send(name, position, null, { error });
+      },
+    );
+    onProgress?.(position / source.size);
+  };
+  libav.mkblockreaderdev(INPUT_NAME, source.size);
+
+  try {
+    const [formatContext, streams] = await libav.ff_init_demuxer_file(INPUT_NAME);
+    const videoStream = streams.find(({ codec_type }) => codec_type === AVMEDIA_TYPE_VIDEO);
+    const audioStream = streams.find(({ codec_type }) => codec_type === AVMEDIA_TYPE_AUDIO);
+    return {
+      formatContext,
+      videoStream,
+      audioStream,
+      videoDecoder: openDecoder(libav, videoStream),
+      audioDecoder: openDecoder(libav, audioStream),
+    };
+  } catch (e) {
+    if (readFailure) throw readFailure.reason;
+    console.warn(e);
+    return null; // Unknown container
+  }
+};
+
+export const inspectLegacyMedia = async (
+  source: ByteSource,
+  wasmUrl: string,
+): Promise<LegacyMediaInfo> => {
+  const input = await openInput(await createLibAV({ wasmurl: wasmUrl }), source);
+  return {
+    hasAudio: !!input?.audioStream,
+    canDecodeVideo: !!input?.videoDecoder,
+    canDecodeAudio: !!input?.audioDecoder,
+  };
+};
+
 export const openLegacyMedia = async (
   source: ByteSource,
   wasmUrl: string,
   onProgress?: (progress: number) => void,
 ) => {
   const libav = await createLibAV({ wasmurl: wasmUrl });
-
-  libav.onblockread = (name, position, length) => {
-    const end = Math.min(position + length, source.size);
-    (position < end ? source.read(position, end) : Promise.resolve(null)).then(
-      (data) => libav.ff_block_reader_dev_send(name, position, data),
-      (error) => libav.ff_block_reader_dev_send(name, position, null, { error }),
-    );
-    onProgress?.(position / source.size);
-  };
-  libav.mkblockreaderdev(INPUT_NAME, source.size);
-
-  const [formatContext, streams] = await libav.ff_init_demuxer_file(INPUT_NAME);
-  const videoStream = streams.find(({ codec_type }) => codec_type === AVMEDIA_TYPE_VIDEO);
-  const audioStream = streams.find(({ codec_type }) => codec_type === AVMEDIA_TYPE_AUDIO);
-  const videoDecoder = openDecoder(libav, videoStream);
-  const audioDecoder = openDecoder(libav, audioStream);
-  if (!videoStream || !videoDecoder) {
+  const input = await openInput(libav, source, onProgress);
+  if (!input?.videoStream || !input.videoDecoder) {
     throw new Error("Unsupported video");
   }
+  const { formatContext, videoStream, audioStream, videoDecoder, audioDecoder } = input;
 
   const videoIndex = videoStream.index;
   const videoColorSpace = libav.AVCodecParameters_color_space(videoStream.codecpar);

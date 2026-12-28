@@ -1,7 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "fs/promises";
+import { ATRAC3_FORMAT_TAG, replaceAudioCodec, replaceVideoCodec } from "../helpers/avi.ts";
 import { App, sha256 } from "./support/app.ts";
-import { createSilentVideoAsset, loadFixture, type Asset } from "./support/assets.ts";
+import {
+  createMediaAssets,
+  createSilentVideoAsset,
+  loadFixture,
+  type Asset,
+} from "./support/assets.ts";
 
 // Values of `HTMLMediaElement.readyState`, as DOM globals aren't available in tests
 const HAVE_CURRENT_DATA = 2;
@@ -44,6 +50,12 @@ const expectOriginalDownloaded = async ({ buffer }: Asset) => {
   expect(sha256(await readFile(await (await download).path()))).toBe(sha256(buffer));
 };
 
+const expectNotConvertible = async () => {
+  await app.page.locator("div.sticky button").last().click();
+  await expect(app.text("다운로드")).toBeVisible();
+  await expect(app.text("재생용으로 변환")).toBeHidden();
+};
+
 test.beforeAll(async ({ browser }) => {
   app = await App.create(browser);
   await app.signUp();
@@ -82,6 +94,16 @@ for (const { name, mimeType, width, height, hasAudio } of [
   });
 }
 
+test("doesn't offer to convert playable videos", async () => {
+  const { video } = await createMediaAssets(app.page);
+  await app.upload([{ ...video, name: "playable.webm" }]);
+
+  await app.openFile("playable.webm");
+  await expect(app.page.locator("video")).toBeVisible();
+  await app.page.waitForTimeout(1000); // Until the codecs are checked
+  await expectNotConvertible();
+});
+
 test("automatically converts videos with unsupported audio", async () => {
   const asset = await createSilentVideoAsset(app.page);
   await app.upload([asset]);
@@ -96,6 +118,70 @@ test("automatically converts videos with unsupported audio", async () => {
   await app.openFile(asset.name);
   await expectRenditionPlayed(fileId);
   await expectOriginalDownloaded(asset);
+});
+
+test("offers to convert videos which are played without sound", async () => {
+  const asset = { ...(await createSilentVideoAsset(app.page)), name: "silent-old.mkv" };
+  const notice = app.text("이 기기에서 소리를 재생할 수 없는 동영상이에요.");
+  await app.upload([asset]);
+  const fileId = await app.openFile(asset.name);
+
+  // As if it was uploaded before renditions were supported
+  await app.db.query("DELETE FROM video_rendition WHERE file_id = $1", [fileId]);
+  await app.openFile(asset.name);
+  await expect(app.page.locator("video")).toBeVisible();
+  await expect(notice).toBeVisible();
+
+  await app.page.locator("div.sticky button").last().click();
+  await app.text("재생용으로 변환").click();
+  await expectRenditionPlayed(fileId);
+  await expect(notice).toBeHidden();
+  await expectNotConvertible();
+  expect((await getRenditionCodecs(fileId)).audio_codec).toMatch(/^(mp4a\.|opus$)/);
+});
+
+test("warns before converting videos which lose their sound", async () => {
+  const { buffer, ...asset } = await loadFixture("xvid.avi", "");
+  await app.upload([
+    {
+      ...asset,
+      name: "atrac3.avi",
+      buffer: replaceAudioCodec(Buffer.from(buffer), ATRAC3_FORMAT_TAG),
+    },
+  ]);
+  const fileId = await app.openFile("atrac3.avi");
+
+  await expect(app.page.getByText("소리는 나오지 않아요.")).toBeVisible();
+  await app.text("변환하기").click();
+
+  await expectRenditionPlayed(fileId);
+  expect((await getRenditionCodecs(fileId)).audio_codec).toBeNull();
+});
+
+test("doesn't offer to convert videos which can't be decoded", async () => {
+  const { buffer, ...asset } = await loadFixture("xvid.avi", "");
+  await app.upload([
+    { ...asset, name: "unknown.avi", buffer: replaceVideoCodec(Buffer.from(buffer), "ZZZZ") },
+  ]);
+  await app.openFile("unknown.avi");
+
+  await expect(app.text("이 기기에서 재생할 수 없는 동영상이에요.")).toBeVisible();
+  await expect(app.page.getByText("변환할 수 없는 형식이에요.")).toBeVisible();
+  await expect(app.text("변환하기")).toBeHidden();
+  await expectNotConvertible();
+});
+
+test("doesn't offer to convert videos whose audio can't be decoded", async () => {
+  const { buffer, ...asset } = await createSilentVideoAsset(app.page);
+  const unknown = Buffer.from(buffer);
+  unknown.write("A_ZZZ", unknown.indexOf("A_AC3"), "latin1");
+  await app.upload([{ ...asset, name: "unknown-audio.mkv", buffer: unknown }]);
+  await app.openFile("unknown-audio.mkv");
+
+  await expect(app.text("이 기기에서 소리를 재생할 수 없는 동영상이에요.")).toBeVisible();
+  await expect(app.page.getByText("변환할 수 없는 형식이에요.")).toBeVisible();
+  await expect(app.text("변환하기")).toBeHidden();
+  await expect(app.page.locator("video")).toBeVisible();
 });
 
 test("cancels a conversion without leaving temporary files", async () => {

@@ -5,9 +5,11 @@ import { createBlobSource } from "#lib/client/media/transcoding/byte-source.ts";
 import {
   LEGACY_AUDIO_CHANNELS,
   LEGACY_AUDIO_SAMPLE_RATE,
+  inspectLegacyMedia,
   openLegacyMedia,
   type DecodedVideoFrame,
 } from "#lib/client/media/transcoding/legacy-decoder.ts";
+import { ATRAC3_FORMAT_TAG, replaceAudioCodec, replaceVideoCodec } from "../helpers/avi.ts";
 
 const wasmPath = fileURLToPath(new URL("../../vendor/libav/libav.wasm", import.meta.url));
 
@@ -109,5 +111,62 @@ describe("openLegacyMedia", () => {
     };
 
     await expect(openLegacyMedia(source, wasmPath)).rejects.toThrow();
+  });
+});
+
+describe("inspectLegacyMedia", () => {
+  const readFixture = async () => Buffer.from(await (await openFixture("xvid.avi")).arrayBuffer());
+  const inspect = (buffer: Buffer<ArrayBuffer>) =>
+    inspectLegacyMedia(createBlobSource(new Blob([buffer])), wasmPath);
+
+  it("finds the decoders of both tracks", async () => {
+    expect(await inspect(await readFixture())).toEqual({
+      hasAudio: true,
+      canDecodeVideo: true,
+      canDecodeAudio: true,
+    });
+  });
+
+  it("reports unknown video codecs", async () => {
+    expect(await inspect(replaceVideoCodec(await readFixture(), "ZZZZ"))).toEqual({
+      hasAudio: true,
+      canDecodeVideo: false,
+      canDecodeAudio: true,
+    });
+  });
+
+  it("reports unknown audio codecs", async () => {
+    const fixture = replaceAudioCodec(await readFixture(), ATRAC3_FORMAT_TAG);
+
+    expect(await inspect(fixture)).toEqual({
+      hasAudio: true,
+      canDecodeVideo: true,
+      canDecodeAudio: false,
+    });
+  });
+
+  it("tells videos without audio from those with unknown audio codecs", async () => {
+    const fixture = Buffer.from(await (await openFixture("video.flv")).arrayBuffer());
+
+    expect(await inspect(fixture)).toEqual({
+      hasAudio: false,
+      canDecodeVideo: true,
+      canDecodeAudio: false,
+    });
+  });
+
+  it("reports unknown containers", async () => {
+    expect(await inspect(Buffer.alloc(100_000))).toEqual({
+      hasAudio: false,
+      canDecodeVideo: false,
+      canDecodeAudio: false,
+    });
+  });
+
+  it("rejects if reading the file fails", async () => {
+    const error = new Error("Failed to read");
+    const source = { size: 100_000, read: () => Promise.reject(error) };
+
+    await expect(inspectLegacyMedia(source, wasmPath)).rejects.toBe(error);
   });
 });

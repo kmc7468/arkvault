@@ -12,6 +12,7 @@
     addFileToCategory,
     cancelRendition,
     getFileRenditionStreamUrl,
+    getConversionSupport,
     getFileStreamUrl,
     getRenditionState,
     removeFileFromCategory,
@@ -19,6 +20,7 @@
     setFileFavorite,
     uploadFileThumbnail,
     useFile,
+    type ConversionSupport,
     type DataKey,
     type FileInfo,
   } from "#lib/features/filesystem/index.ts";
@@ -51,7 +53,9 @@
   let convertedImageUrl: string | undefined = $state();
   let videoElement: HTMLVideoElement | undefined = $state();
   let renditionUrl: string | undefined = $state();
-  let isUnplayable = $state(false);
+  let unplayableTrack: "video" | "audio" | undefined = $state();
+  let conversionSupport: ConversionSupport | undefined = $state();
+  let isConvertible = $derived(conversionSupport === "supported" || conversionSupport === "silent");
 
   const convertHeicToJpeg = async () => {
     if (info?.contentType !== "image/heic" || !fileUrl || convertedImageUrl) return;
@@ -69,14 +73,41 @@
     const url = await getFileRenditionStreamUrl(file).catch(() => null);
     if (url && file.id === data.id) {
       renditionUrl = url;
-      isUnplayable = false;
+      unplayableTrack = undefined;
+      conversionSupport = undefined;
+    }
+  };
+
+  const checkPlayability = async (isVideoPlayable: boolean) => {
+    if (!isVideoPlayable) {
+      unplayableTrack = "video";
+      if (renditionUrl) {
+        conversionSupport = "unsupported"; // Already converted
+      }
+    }
+    if (renditionUrl) return;
+
+    const file = info as FileInfo;
+    // Let the user try if unknown (e.g. offline)
+    const support = await getConversionSupport(file, isVideoPlayable).catch(() =>
+      isVideoPlayable ? "unnecessary" : "supported",
+    );
+    if (file.id !== data.id || renditionUrl) return;
+
+    conversionSupport = support;
+    // Browsers play videos without sound instead of failing
+    if (isVideoPlayable && support !== "unnecessary") {
+      unplayableTrack = "audio";
     }
   };
 
   const convertVideo = () =>
     tryAction(async () => {
-      if ((await requestRendition(info as FileInfo)) === "skipped") {
+      const result = await requestRendition(info as FileInfo);
+      if (result === "unnecessary") {
         showToast("변환하지 않아도 재생할 수 있는 동영상이에요.");
+      } else if (result === "unsupported") {
+        showToast("변환을 지원하지 않는 동영상이에요.");
       }
     }, "동영상을 변환하지 못했어요.");
 
@@ -122,7 +153,8 @@
     fileUrl = undefined;
     convertedImageUrl = undefined;
     renditionUrl = undefined;
-    isUnplayable = false;
+    unplayableTrack = undefined;
+    conversionSupport = undefined;
   });
 
   $effect(() => {
@@ -188,7 +220,11 @@
         ? info?.parentId
         : undefined}
       onDownloadClick={fileUrl ? saveFile : undefined}
-      onConvertClick={viewerType === "video" && fileUrl && !renditionUrl && !isConverting
+      onConvertClick={viewerType === "video" &&
+      fileUrl &&
+      !renditionUrl &&
+      !isConverting &&
+      isConvertible
         ? convertVideo
         : undefined}
       isFavorite={info?.isFavorite}
@@ -204,7 +240,7 @@
     {#if renditionState}
       <RenditionStatus state={renditionState} onCancelClick={() => cancelRendition(data.id)} />
     {/if}
-    {#if info && viewerType && !(isUnplayable && isConverting)}
+    {#if info && viewerType && !(unplayableTrack === "video" && isConverting)}
       <div class="flex w-full justify-center">
         {#snippet viewerLoading(message: string)}
           <p class="text-gray-500">{message}</p>
@@ -217,17 +253,30 @@
             {@render viewerLoading("이미지를 불러오고 있어요.")}
           {/if}
         {:else if viewerType === "video"}
-          {#if fileUrl && isUnplayable}
-            <UnplayableNotice onConvertClick={convertVideo} />
+          {#if fileUrl && unplayableTrack === "video"}
+            <UnplayableNotice
+              track="video"
+              support={conversionSupport}
+              onConvertClick={convertVideo}
+            />
           {:else if fileUrl}
-            <div class="flex flex-col space-y-2">
+            <div class="flex w-full flex-col space-y-2">
               <video
                 bind:this={videoElement}
                 src={renditionUrl ?? fileUrl}
-                onerror={() => (isUnplayable = true)}
+                onloadeddata={() => checkPlayability(true)}
+                onerror={() => checkPlayability(false)}
                 controls
                 muted
+                class="aspect-[auto_16/9] max-h-[60svh] w-full bg-black object-contain"
               ></video>
+              {#if unplayableTrack === "audio" && !isConverting}
+                <UnplayableNotice
+                  track="audio"
+                  support={conversionSupport}
+                  onConvertClick={convertVideo}
+                />
+              {/if}
               <IconEntryButton
                 icon={IconCamera}
                 onclick={() => updateThumbnail(info!.dataKey!)}

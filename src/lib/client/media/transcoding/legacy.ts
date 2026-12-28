@@ -10,6 +10,7 @@ import type { ByteSource } from "./byte-source.ts";
 import {
   LEGACY_AUDIO_CHANNELS,
   LEGACY_AUDIO_SAMPLE_RATE,
+  inspectLegacyMedia as doInspectLegacyMedia,
   openLegacyMedia,
   type DecodedAudioFrame,
   type DecodedVideoFrame,
@@ -44,6 +45,10 @@ const addAudioFrame = async (source: AudioSampleSource, frame: DecodedAudioFrame
   });
   await source.add(sample);
   sample.close();
+};
+
+export const inspectLegacyMedia = async (source: ByteSource) => {
+  return await doInspectLegacyMedia(source, wasmUrl);
 };
 
 export const convertLegacyMedia = async (

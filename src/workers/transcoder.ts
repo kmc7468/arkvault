@@ -12,6 +12,9 @@ const handleRequest = async (request: TranscoderRequest) => {
   if (request.type === "inspect") {
     const { inspectMedia } = await import("#lib/client/media/transcoding/standard.ts");
     return await inspectMedia(source);
+  } else if (request.type === "inspect-legacy") {
+    const { inspectLegacyMedia } = await import("#lib/client/media/transcoding/legacy.ts");
+    return await inspectLegacyMedia(source);
   }
 
   const onProgress = (progress: number) => respond({ type: "progress", progress });

@@ -1,5 +1,6 @@
 import type {
   ConversionPlan,
+  LegacyMediaInfo,
   MediaInfo,
   MediaSource,
   TranscoderRequest,
@@ -12,14 +13,14 @@ interface TranscoderOptions {
   signal?: AbortSignal;
 }
 
-const runTranscoder = (
+const runTranscoder = <T extends MediaInfo | LegacyMediaInfo | null>(
   request: TranscoderRequest,
   { onProgress, signal }: TranscoderOptions = {},
 ) => {
   signal?.throwIfAborted();
   const worker = new TranscoderWorker();
 
-  return new Promise<MediaInfo | null>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
     worker.onmessage = ({ data }: MessageEvent<TranscoderResponse>) => {
       switch (data.type) {
@@ -27,7 +28,7 @@ const runTranscoder = (
           onProgress?.(data.progress);
           break;
         case "result":
-          resolve(data.result);
+          resolve(data.result as T);
           break;
         case "error":
           reject(data.error);
@@ -41,7 +42,11 @@ const runTranscoder = (
 
 // Returns `null` if the container isn't supported
 export const inspectMedia = async (source: MediaSource, options?: TranscoderOptions) => {
-  return await runTranscoder({ type: "inspect", source }, options);
+  return await runTranscoder<MediaInfo | null>({ type: "inspect", source }, options);
+};
+
+export const inspectLegacyMedia = async (source: MediaSource, options?: TranscoderOptions) => {
+  return await runTranscoder<LegacyMediaInfo>({ type: "inspect-legacy", source }, options);
 };
 
 // Writes an MP4 file to OPFS

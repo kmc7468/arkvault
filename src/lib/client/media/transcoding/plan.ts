@@ -1,4 +1,4 @@
-import type { ConversionPlan, MediaInfo } from "./types.ts";
+import type { ConversionPlan, LegacyMediaInfo, MediaInfo } from "./types.ts";
 
 // Returns `null` if the video doesn't need to be converted.
 // `isPlayable` only tells about the video track, as browsers silently ignore unsupported audio tracks.
@@ -17,4 +17,12 @@ export const planConversion = (
     return { type: "legacy" };
   }
   return { type: "standard", transcodesVideo, transcodesAudio };
+};
+
+// Converting only the audio is useless, as the video isn't playable without its video track
+export const canConvertLegacyMedia = (
+  { canDecodeVideo, canDecodeAudio }: Pick<LegacyMediaInfo, "canDecodeVideo" | "canDecodeAudio">,
+  { isPlayable }: { isPlayable: boolean },
+) => {
+  return canDecodeVideo && (canDecodeAudio || !isPlayable);
 };
