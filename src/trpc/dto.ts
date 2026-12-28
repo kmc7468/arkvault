@@ -4,8 +4,6 @@ type Category = CategoryRepo.Category;
 type Directory = DirectoryRepo.Directory;
 type File = FileRepo.File;
 
-// Shapes of filesystem entries exposed by the API
-
 export const toDirectoryDto = (directory: Directory) => ({
   id: directory.id,
   parent: directory.parentId,

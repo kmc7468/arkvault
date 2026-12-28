@@ -19,7 +19,6 @@ export const parseRangeHeader = (value: string | null): RangeRequest | undefined
   }
 };
 
-// Returns `null` if the range is not satisfiable
 export const resolveRange = (range: RangeRequest | undefined, total: number): ByteRange | null => {
   if (!range) {
     return { start: 0, end: total - 1, total };

@@ -1,7 +1,6 @@
 import { AES_GCM_IV_SIZE, AES_GCM_TAG_SIZE } from "#lib/shared/crypto/index.ts";
 
-// Files are encrypted in chunks of `CHUNK_SIZE` bytes, each of which is stored as
-// `IV || ciphertext || tag`. Legacy files are encrypted as a single chunk.
+// Each chunk is stored as `IV || ciphertext || tag`. Legacy files are a single chunk.
 
 export const ENCRYPTION_OVERHEAD = AES_GCM_IV_SIZE + AES_GCM_TAG_SIZE;
 
@@ -28,7 +27,6 @@ export const getDecryptedSize = (encryptedSize: number, isLegacy: boolean) => {
   );
 };
 
-// Maps a range of the plaintext to the range of the encrypted chunks that contain it
 export const getEncryptedRange = (
   start: number,
   end: number,

@@ -10,7 +10,7 @@ import {
 import type { Ciphertext } from "#lib/server/db/schema/index.ts";
 import { AppError } from "#lib/server/errors.ts";
 import {
-  dekVersionMismatchOrNotFound,
+  dekVersionMismatchOrNotFoundError,
   ensureActiveMekVersion,
   ensureFreshDekVersion,
 } from "./common.ts";
@@ -62,7 +62,7 @@ export const renameCategory = async (
 ) => {
   await transaction(async (trx) => {
     if (!(await CategoryRepo.setCategoryEncName(trx, userId, categoryId, dekVersion, encName))) {
-      throw await dekVersionMismatchOrNotFound(
+      throw await dekVersionMismatchOrNotFoundError(
         CategoryRepo.getCategory(trx, userId, categoryId),
         "Category not found",
       );
@@ -82,7 +82,6 @@ export const deleteCategory = async (userId: number, categoryId: number) => {
   }
 };
 
-// Locks the category and the file so that they aren't deleted until the transaction ends
 const lockCategoryAndFile = async (trx: Tx, userId: number, categoryId: number, fileId: number) => {
   if (!(await CategoryRepo.lockCategory(trx, userId, categoryId))) {
     throw categoryNotFoundError();

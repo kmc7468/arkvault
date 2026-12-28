@@ -22,7 +22,6 @@ export const createSession = async (
     .execute();
 };
 
-// Returns `null` if the session doesn't exist or has expired
 export const refreshSession = async (
   executor: Executor,
   sessionId: string,
@@ -44,8 +43,7 @@ export const refreshSession = async (
   return session ? { userId: session.user_id, clientId: session.client_id } : null;
 };
 
-// Returns whether the session has been upgraded, which fails if it was already upgraded. Violates
-// `session_ak01` if the client has another session.
+// Violates `session_ak01` if the client has another session
 export const setSessionClient = async (executor: Executor, sessionId: string, clientId: number) => {
   const { numUpdatedRows } = await executor
     .updateTable("session")
@@ -60,7 +58,6 @@ export const deleteSession = async (executor: Executor, sessionId: string) => {
   await executor.deleteFrom("session").where("id", "=", sessionId).execute();
 };
 
-// Deletes the other sessions of the user, or only those of the client if given
 export const deleteOtherSessions = async (
   executor: Executor,
   userId: number,
@@ -82,7 +79,6 @@ export const deleteExpiredSessions = async (executor: Executor) => {
     .execute();
 };
 
-// Violates a unique constraint if the session already has a challenge
 export const createSessionUpgradeChallenge = async (
   executor: Executor,
   sessionId: string,

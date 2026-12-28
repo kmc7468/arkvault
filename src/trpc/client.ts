@@ -6,7 +6,7 @@ import { navigating } from "$app/state";
 import { withRedirectPath } from "#lib/shared/redirect.ts";
 import type { AppRouter } from "./router.server.ts";
 
-// Procedures that report invalid credentials as UNAUTHORIZED, not an expired session
+// UNAUTHORIZED means invalid credentials, not an expired session
 const CREDENTIAL_PROCEDURES = new Set(["auth.login", "auth.upgrade"]);
 
 const sessionExpiryLink: TRPCLink<AppRouter> = () => {
@@ -15,7 +15,7 @@ const sessionExpiryLink: TRPCLink<AppRouter> = () => {
       next(op).subscribe({
         next: (value) => observer.next(value),
         error: (err) => {
-          // Prefer the destination when the request failed during a navigation's load
+          // Prefer the destination if failed during navigation
           const url = navigating.to?.url ?? location;
           if (
             err.data?.code === "UNAUTHORIZED" &&

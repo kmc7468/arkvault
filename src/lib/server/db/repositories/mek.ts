@@ -1,6 +1,5 @@
 import type { Executor, Tx } from "../executor.ts";
 
-// Locks the active version until the transaction ends, so that it isn't retired in the meantime
 export const lockActiveMekVersion = async (trx: Tx, userId: number) => {
   const mek = await trx
     .selectFrom("master_encryption_key")
@@ -13,7 +12,6 @@ export const lockActiveMekVersion = async (trx: Tx, userId: number) => {
   return mek?.version ?? null;
 };
 
-// Violates a unique constraint if the user already has a master key
 export const createInitialMek = async (
   trx: Tx,
   userId: number,

@@ -96,7 +96,7 @@ const generateVideoThumbnail = (videoUrl: string, time = 0) => {
         return fail(new Error("Invalid video size"));
       }
 
-      // Frame callbacks aren't guaranteed for videos not in the document, so also wait for seeking
+      // Frame callbacks aren't guaranteed for detached videos
       video.requestVideoFrameCallback(captureFrame);
       video.onseeked = captureFrame;
       if (time === 0) {
@@ -113,7 +113,6 @@ const generateVideoThumbnail = (videoUrl: string, time = 0) => {
   });
 };
 
-// Generates a thumbnail of the image or video at the URL. Returns `null` if not supported.
 export const generateThumbnailFromUrl = async (url: string, contentType: string) => {
   try {
     if (contentType.startsWith("image/")) {

@@ -10,8 +10,7 @@ import {
 
 const PREPARE_TIMEOUT_MS = 5000;
 
-// The service worker may be terminated at any time, losing its in-memory metadata.
-// Keep a copy here so that it can be re-requested on demand.
+// The service worker loses its metadata when terminated
 const preparedFiles = new LRUCache<number, FileMetadata>({ max: MAX_PREPARED_FILES });
 let isListening = false;
 
@@ -72,7 +71,6 @@ export const prepareFileDecryption = async (id: number, metadata: FileMetadata) 
 
 export const getDecryptedFileUrl = (id: number) => `${DECRYPTED_FILE_URL_PREFIX}${id}`;
 
-// Lets the service worker download, decrypt, and save the file
 export const saveDecryptedFile = (id: number, filename: string) => {
   const link = document.createElement("a");
   link.href = `${getDecryptedFileUrl(id)}?download=${encodeURIComponent(filename)}`;

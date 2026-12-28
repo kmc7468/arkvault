@@ -1,6 +1,5 @@
 import type { Executor, Tx } from "../executor.ts";
 
-// Locks the active version until the transaction ends, so that it isn't retired in the meantime
 export const lockActiveHskVersion = async (trx: Tx, userId: number) => {
   const hsk = await trx
     .selectFrom("hmac_secret_key")
@@ -13,7 +12,6 @@ export const lockActiveHskVersion = async (trx: Tx, userId: number) => {
   return hsk?.version ?? null;
 };
 
-// Violates a unique constraint if the user already has an HMAC secret key
 export const createInitialHsk = async (
   executor: Executor,
   userId: number,

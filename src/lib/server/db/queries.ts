@@ -1,6 +1,6 @@
 import type { Executor } from "./executor.ts";
 
-// Entries in the root have NULL as their parent, so use `is` instead of `=` to compare it
+// Root entries have NULL as their parent
 export const encodeParentId = (parentId: DirectoryId | CategoryId) => {
   return parentId === "root" ? null : parentId;
 };
@@ -11,8 +11,7 @@ export const parentIdOperator = (parentId: DirectoryId | CategoryId) => {
   return parentId === "root" ? ("is" as const) : ("=" as const);
 };
 
-// Adds recursive CTEs of the directories in the subtree of `rootId` including itself (empty if the
-// root), and of the directories in the subtrees of favorite directories (empty unless needed)
+// The trees are empty if `rootId` is "root" and if `inFavorites` is false, respectively
 export const withDirectoryTrees = (
   executor: Executor,
   userId: number,

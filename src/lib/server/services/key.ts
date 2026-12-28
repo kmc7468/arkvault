@@ -42,7 +42,6 @@ export const registerInitialMek = async (
   }
 
   try {
-    // The client that registered the master key is approved to access it at the same time
     await transaction(async (trx) => {
       const { version } = await MekRepo.createInitialMek(trx, userId, clientId, encMek, encMekSig);
       await LogRepo.appendMekLog(trx, {

@@ -85,8 +85,6 @@ export const getFile = async (executor: Executor, userId: number, fileId: number
   return file ? toFile(file) : null;
 };
 
-// Locks the file in share mode so that it isn't deleted until the transaction ends. Returns
-// whether it exists.
 export const lockFile = async (trx: Tx, userId: number, fileId: number) => {
   const file = await trx
     .selectFrom("file")
@@ -99,8 +97,6 @@ export const lockFile = async (trx: Tx, userId: number, fileId: number) => {
   return !!file;
 };
 
-// Locks the file in the given mode so that its DEK isn't changed until the transaction ends.
-// Returns its DEK version if it exists.
 export const lockFileDekVersion = async (
   trx: Tx,
   userId: number,
@@ -117,7 +113,6 @@ export const lockFileDekVersion = async (
   return file?.data_encryption_key_version ?? null;
 };
 
-// Locks the files to delete them, and selects the paths of their contents and thumbnails
 const selectFilesForDeletion = (trx: Tx) =>
   trx
     .selectFrom("file")
@@ -151,7 +146,6 @@ export const getAllFilesByParent = async (
   return files.map(toFile);
 };
 
-// Files of subcategories are included if `recurse`, which are marked as recursive
 export const getAllFilesByCategory = async (
   executor: Executor,
   userId: number,
@@ -344,7 +338,7 @@ export const searchFiles = async (
         ),
       ),
     );
-  // Files must belong to all the included categories (or their subcategories)
+  // Must belong to all the included categories
   const files =
     filters.includeCategoryIds.length > 0
       ? await baseQuery
@@ -365,8 +359,6 @@ export const searchFiles = async (
   return files.map(toFile);
 };
 
-// Returns whether the name has been changed, which fails if the file doesn't exist or its DEK
-// version differs
 export const setFileEncName = async (
   executor: Executor,
   userId: number,
@@ -384,8 +376,6 @@ export const setFileEncName = async (
   return numUpdatedRows > 0n;
 };
 
-// Returns whether the state has been changed, which fails if the file doesn't exist or is already
-// in the state
 export const setFileFavorite = async (
   executor: Executor,
   userId: number,
@@ -408,7 +398,6 @@ export const deleteFiles = async (executor: Executor, fileIds: number[]) => {
   }
 };
 
-// Violates `file_category_pk` if the file is already in the category
 export const addFileToCategory = async (executor: Executor, fileId: number, categoryId: number) => {
   await executor
     .insertInto("file_category")
@@ -416,7 +405,6 @@ export const addFileToCategory = async (executor: Executor, fileId: number, cate
     .execute();
 };
 
-// Returns whether the file has been removed, which fails if it isn't in the category
 export const removeFileFromCategory = async (
   executor: Executor,
   fileId: number,

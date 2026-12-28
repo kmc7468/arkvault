@@ -20,7 +20,6 @@ const trpcErrorCodes = {
   INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
 } as const satisfies Record<ErrorCode, TRPCError["code"]>;
 
-// Converts `AppError`s thrown by services into tRPC errors
 export const publicProcedure = t.procedure.use(async ({ next }) => {
   const result = await next();
   if (!result.ok && result.error.cause instanceof AppError) {

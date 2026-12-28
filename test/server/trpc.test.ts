@@ -12,7 +12,7 @@ const createCaller = (userId: number, clientId?: number) =>
 beforeEach(resetDatabase);
 
 describe("tRPC error mapping", () => {
-  it("maps integrity errors to tRPC errors", async () => {
+  it("maps not found errors to tRPC errors", async () => {
     const { userId: ownerId } = await createUser();
     const { userId, clientId } = await createUser();
     const directoryId = await createDirectory(ownerId);

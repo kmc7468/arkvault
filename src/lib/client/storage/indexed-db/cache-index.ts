@@ -4,7 +4,6 @@ export interface FileCacheIndex {
   fileId: number;
   cachedAt: Date;
   lastRetrievedAt: Date;
-  // Files are cached in chunks, possibly partially (e.g. videos which were partially played)
   size: number;
   totalSize: number;
   chunkCount: number;

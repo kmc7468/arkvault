@@ -26,7 +26,7 @@ test.afterAll(async () => {
   await app.close();
 });
 
-test("동영상을 서비스 워커가 복호화한 스트림으로 재생한다", async () => {
+test("plays a video decrypted by the service worker", async () => {
   await app.openFile(video.name);
 
   const element = app.page.locator("video");
@@ -36,7 +36,7 @@ test("동영상을 서비스 워커가 복호화한 스트림으로 재생한다
     .toBeGreaterThanOrEqual(HAVE_METADATA);
 });
 
-test("서비스 워커가 재시작되어도 페이지에서 메타데이터를 다시 받아 복호화한다", async () => {
+test("requests metadata from the page again after the service worker restarts", async () => {
   const id = fileIds.get(video.mimeType)!;
   await app.clearCache(id); // Decrypt from the server
 
@@ -50,7 +50,7 @@ test("서비스 워커가 재시작되어도 페이지에서 메타데이터를 
   expect(full).toMatchObject({ status: 200, hash: sha256(video.buffer) });
 });
 
-test("서비스 워커가 접미사 범위와 만족할 수 없는 범위를 처리한다", async () => {
+test("handles suffix and unsatisfiable ranges in the service worker", async () => {
   const id = fileIds.get(video.mimeType)!;
 
   const suffix = await app.fetchDecrypted(id, "bytes=-10");
@@ -61,7 +61,32 @@ test("서비스 워커가 접미사 범위와 만족할 수 없는 범위를 처
   expect(invalid.status).toBe(416);
 });
 
-test("다운로드 API는 Range 요청에만 206으로 응답한다", async () => {
+test("doesn't run scripts of HTML files opened directly", async () => {
+  await app.upload([
+    {
+      name: "page.html",
+      mimeType: "text/html",
+      buffer: Buffer.from(
+        `<p>blocked</p><script>document.querySelector("p").textContent = "executed"</script>`,
+      ),
+    },
+  ]);
+  const download = app.page.waitForEvent("download");
+  const id = await app.openFile("page.html");
+  await (await download).path();
+
+  const page = await app.context.newPage();
+  const res = await page.goto(`/_internal/decrypted-file/${id}`);
+  expect(res?.headers()).toMatchObject({
+    "content-type": "text/html",
+    "content-security-policy": "sandbox",
+    "x-content-type-options": "nosniff",
+  });
+  await expect(page.locator("p")).toHaveText("blocked");
+  await page.close();
+});
+
+test("responds with 206 only to range requests", async () => {
   const id = fileIds.get(video.mimeType)!;
   const result = await app.page.evaluate(async (id) => {
     const full = await fetch(`/api/file/${id}/download`);
@@ -77,7 +102,7 @@ test("다운로드 API는 Range 요청에만 206으로 응답한다", async () =
   expect(result.partial[1]).toMatch(/^bytes 0-9\//);
 });
 
-test("큰 파일을 저장하면 내용이 일치하고 진행률이 전체 크기까지 보고된다", async () => {
+test("saves a large file intact and reports the progress up to its size", async () => {
   const { page } = app;
   await app.clearCache(fileIds.get(large.mimeType)!); // Download from the server
   await page.goto("/directory");

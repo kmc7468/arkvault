@@ -17,7 +17,7 @@ const httpStatuses = {
   INTERNAL_SERVER_ERROR: 500,
 } as const satisfies Record<ErrorCode, number>;
 
-// Expected errors that are safe to expose to clients
+// Safe to expose to clients
 export class AppError extends Error {
   constructor(
     public readonly code: ErrorCode,
@@ -32,6 +32,5 @@ export class AppError extends Error {
   }
 }
 
-// The user or the client of an authenticated session doesn't exist, which shouldn't happen
 export const invalidSessionError = () =>
   new AppError("INTERNAL_SERVER_ERROR", "Invalid session id");

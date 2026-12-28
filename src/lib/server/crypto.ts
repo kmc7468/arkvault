@@ -61,7 +61,7 @@ export const verifySessionId = (sessionIdSigned: string, secret: string) => {
   const expectedHmac = createHmac("sha256", secret)
     .update(Buffer.from(sessionIdHex, "hex"))
     .digest();
-  // `timingSafeEqual` throws if the lengths differ (e.g. malformed hex)
+  // `timingSafeEqual` throws if the lengths differ
   if (actualHmac.length === expectedHmac.length && timingSafeEqual(actualHmac, expectedHmac)) {
     return sessionIdHex;
   }

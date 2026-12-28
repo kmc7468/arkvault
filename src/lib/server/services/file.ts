@@ -11,7 +11,7 @@ import type { Ciphertext } from "#lib/server/db/schema/index.ts";
 import { AppError } from "#lib/server/errors.ts";
 import { createEncContentStream } from "#lib/server/storage/index.ts";
 import type { RangeRequest } from "#lib/shared/http.ts";
-import { dekVersionMismatchOrNotFound } from "./common.ts";
+import { dekVersionMismatchOrNotFoundError } from "./common.ts";
 import { schedulePendingFileDeletions } from "./file-deletion.ts";
 
 const fileNotFoundError = () => new AppError("NOT_FOUND", "File not found");
@@ -54,7 +54,7 @@ export const renameFile = async (
 ) => {
   await transaction(async (trx) => {
     if (!(await FileRepo.setFileEncName(trx, userId, fileId, dekVersion, encName))) {
-      throw await dekVersionMismatchOrNotFound(
+      throw await dekVersionMismatchOrNotFoundError(
         FileRepo.getFile(trx, userId, fileId),
         "File not found",
       );
@@ -87,7 +87,6 @@ export const getFavoriteFiles = async (userId: number) => {
   return await FileRepo.getAllFavoriteFiles(db, userId);
 };
 
-// Does nothing if the file is already in the state
 export const setFileFavorite = async (userId: number, fileId: number, isFavorite: boolean) => {
   await transaction(async (trx) => {
     if (!(await FileRepo.setFileFavorite(trx, userId, fileId, isFavorite))) {

@@ -13,13 +13,13 @@ test.afterAll(async () => {
   await app.close();
 });
 
-test("로그인 후 새 암호 키를 생성하면 홈으로 이동한다", async () => {
+test("navigates to the home after logging in and generating new keys", async () => {
   await app.login();
   await app.generateKeys();
   await app.page.waitForURL(/\/home/);
 });
 
-test("비밀번호를 바꾸지 못하면 오류를 토스트로 표시한다", async () => {
+test("shows an error toast if changing the password fails", async () => {
   const { page } = app;
   await page.goto("/auth/change-password");
   await app.field("기존 비밀번호").fill("wrong-password");
@@ -31,7 +31,7 @@ test("비밀번호를 바꾸지 못하면 오류를 토스트로 표시한다", 
   await expect(page).toHaveURL(/\/auth\/change-password/);
 });
 
-test("저장된 키가 있으면 다시 로그인할 때 키를 생성하지 않는다", async () => {
+test("doesn't generate keys again when logging in with stored keys", async () => {
   await app.page.goto("/menu");
   await app.text("로그아웃").click();
   await app.page.waitForURL(/\/auth\/login/);
@@ -40,7 +40,7 @@ test("저장된 키가 있으면 다시 로그인할 때 키를 생성하지 않
   await app.page.waitForURL(/\/home/);
 });
 
-test("새 디바이스는 다른 디바이스의 승인을 기다린다", async ({ browser }) => {
+test("waits for approval from another device on a new device", async ({ browser }) => {
   const device = await app.addDevice(browser);
   const { page } = device;
 

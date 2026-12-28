@@ -2,7 +2,7 @@ import { defineParams } from "@sveltejs/kit/params";
 import { z } from "zod";
 
 export const params = defineParams({
-  // Natural numbers starting from 1, such as the ids of files, directories, and categories
+  // Starting from 1
   natural: z
     .string()
     .regex(/^[1-9]\d*$/)

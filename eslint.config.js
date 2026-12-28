@@ -13,7 +13,6 @@ const svelteConfig = (await loadConfig("./", { traverse: false }))?.config;
 
 const gitignorePath = fileURLToPath(new URL("./.gitignore", import.meta.url));
 
-// Restricts the direction of dependencies between modules
 const defineImportBoundaries = (boundaries) =>
   Object.entries(boundaries).map(([files, regex]) => ({
     files: [files],

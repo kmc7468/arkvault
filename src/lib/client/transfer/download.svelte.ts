@@ -1,7 +1,7 @@
 import type { DownloadProgressMessage } from "#lib/shared/service-worker.ts";
 import { createSpeedMeter } from "#lib/utils/speed-meter.ts";
 
-// Files are downloaded and decrypted by the service worker, which reports the progress
+// Progress is reported by the service worker
 
 export interface FileDownloadState {
   id: number;

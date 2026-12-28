@@ -14,9 +14,7 @@ interface Entry<V> {
   isInvalidated: boolean;
 }
 
-// Caches filesystem entries as reactive objects which are updated in place, so that every view
-// of an entry reflects its latest state. Values are first loaded from IndexedDB (if any) and then
-// revalidated against the server.
+// Loads values from IndexedDB first, and then updates them in place with those from the server
 export class FilesystemCache<K, V extends object> {
   private map = new Map<K, Entry<V>>();
 
@@ -43,21 +41,20 @@ export class FilesystemCache<K, V extends object> {
 
   private finish(key: K, entry: Entry<V>) {
     entry.promise = undefined;
-    // Mutations may invalidate the entry while it is being revalidated, in which case it is queried
-    // again unless it was evicted or replaced in the meantime
+    // Invalidated while revalidating
     if (entry.isInvalidated && this.map.get(key) === entry) {
       void Promise.resolve(this.get(key)).catch(() => {});
     }
   }
 
-  // Returns the cached value synchronously if available, and revalidates it in the background
+  // Returns synchronously if cached
   get(key: K, options?: { fetchFromServer?: (cachedValue: V | undefined) => Promise<V> }) {
     return untrack(() => {
       const entry = this.getOrCreateEntry(key);
       if (entry.promise) return entry.value ?? entry.promise;
 
       const { promise, resolve, reject } = Promise.withResolvers<V>();
-      promise.catch(() => {}); // Rejections are handled by callers waiting for the promise
+      promise.catch(() => {}); // Handled by callers
       entry.promise = promise;
       entry.isInvalidated = false;
 
@@ -135,7 +132,6 @@ export class FilesystemCache<K, V extends object> {
     });
   }
 
-  // Revalidates the entry if it has been loaded
   invalidate(key: K) {
     const entry = this.map.get(key);
     if (entry) {

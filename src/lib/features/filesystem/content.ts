@@ -20,7 +20,6 @@ interface StreamableFile {
   contentType: string;
 }
 
-// Returns a URL from which the service worker streams the decrypted content of the file
 export const getFileStreamUrl = async ({ id, isLegacy, dataKey, contentType }: StreamableFile) => {
   if (!dataKey) {
     throw new Error("Data key not loaded");
@@ -28,14 +27,6 @@ export const getFileStreamUrl = async ({ id, isLegacy, dataKey, contentType }: S
 
   await prepareFileDecryption(id, { isLegacy: !!isLegacy, dataKey: dataKey.key, contentType });
   return getDecryptedFileUrl(id);
-};
-
-export const getFileBlob = async (file: StreamableFile) => {
-  const res = await fetch(await getFileStreamUrl(file));
-  if (!res.ok) {
-    throw new Error("Failed to download the file");
-  }
-  return await res.blob();
 };
 
 export const saveFile = async (file: StreamableFile & { name: string }) => {
@@ -54,7 +45,7 @@ export const uploadFileThumbnail = async (fileId: number, thumbnail: Blob, dataK
   await storeFileThumbnailCache(fileId, await thumbnail.arrayBuffer());
 };
 
-// Deletes local caches of files deleted on other devices
+// Files may be deleted on other devices
 export const cleanupDeletedFileCaches = async () => {
   const liveFiles = new Set(await trpc.file.list.query());
   const maybeCachedFiles = await getAllFileInfos();

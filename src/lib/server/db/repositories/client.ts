@@ -26,7 +26,6 @@ const toUserClient = (row: Selectable<UserClientTable>): UserClient => ({
   state: row.state,
 });
 
-// Whether any of the keys is used by a client as either of its keys
 export const isAnyPublicKeyRegistered = async (
   executor: Executor,
   encPubKey: string,
@@ -80,7 +79,6 @@ export const getClientByPubKeys = async (
   return client ? toClient(client) : null;
 };
 
-// Violates a unique constraint if the user already has the client
 export const createUserClient = async (executor: Executor, userId: number, clientId: number) => {
   await executor
     .insertInto("user_client")
@@ -99,7 +97,6 @@ export const getUserClient = async (executor: Executor, userId: number, clientId
   return userClient ? toUserClient(userClient) : null;
 };
 
-// Returns whether the state has changed, which fails if the client isn't in the `from` state
 export const transitionUserClientState = async (
   executor: Executor,
   userId: number,

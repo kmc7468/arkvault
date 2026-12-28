@@ -70,7 +70,6 @@ export const encryptName = async (name: string, dataKey: CryptoKey) => {
   return { name: ciphertext, nameIv: iv };
 };
 
-// Generates the keys of a new directory or category encrypted with the active master key
 export const generateEntryKeys = async (name: string) => {
   const masterKey = keyring.activeMasterKey;
   const { dataKey, dataKeyVersion } = await generateDataKey();

@@ -43,7 +43,6 @@
   let convertedImageUrl: string | undefined = $state();
   let videoElement: HTMLVideoElement | undefined = $state();
 
-  // Chromium can't display HEIC images
   const convertHeicToJpeg = async () => {
     if (info?.contentType !== "image/heic" || !fileUrl || convertedImageUrl) return;
 

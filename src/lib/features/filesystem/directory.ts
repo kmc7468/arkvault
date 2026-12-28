@@ -81,7 +81,6 @@ const storeToIndexedDB = (info: DirectoryInfo) => {
   return { ...info, exists: true as const };
 };
 
-// Uses `serverResponse` instead of fetching the directory from the server if given
 export const getDirectoryInfo = (id: DirectoryId, options?: { serverResponse?: DirectoryDto }) => {
   const serverResponse = options?.serverResponse;
   return cache.get(id, {

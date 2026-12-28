@@ -17,7 +17,6 @@ import {
 import { keyring } from "./keyring.svelte.ts";
 import { deserializeClientKeys } from "./serialization.ts";
 
-// Generates new client keys and keeps them in the keyring without persisting
 export const generateClientKeys = async () => {
   const { encryptKey, decryptKey } = await generateEncryptionKeyPair();
   const { signKey, verifyKey } = await generateSigningKeyPair();

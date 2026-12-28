@@ -34,7 +34,7 @@ export const requestMissingThumbnailFiles = async (
   return files;
 };
 
-// The content is streamed by the service worker, so only the decoded media occupy the memory
+// Only decoded media occupy the memory
 const generateAndUploadThumbnail = limitFunction(
   async (fileInfo: FileInfo) => {
     statuses.set(fileInfo.id, "generating");

@@ -1,7 +1,7 @@
 import type { ComputeMessage, ResultMessage } from "#workers/hmac.ts";
 import HmacWorker from "#workers/hmac.ts?worker";
 
-// Computes HMAC of large blobs incrementally in a worker, which WebCrypto doesn't support
+// WebCrypto doesn't support incremental HMAC
 export const signMessageHmac = async (message: Blob, hmacSecret: CryptoKey) => {
   const stream = message.stream();
   const hmacSecretRaw = new Uint8Array(await crypto.subtle.exportKey("raw", hmacSecret));

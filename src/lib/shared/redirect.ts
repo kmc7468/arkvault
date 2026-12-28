@@ -1,7 +1,6 @@
 const DEFAULT_REDIRECT_PATH = "/home";
 
-// Returns the path to return to after the flow at the URL (e.g. logging in) is done. Only
-// same-origin paths are allowed to prevent open redirects.
+// Only same-origin paths are allowed to prevent open redirects
 export const getRedirectPath = (url: URL) => {
   const path = url.searchParams.get("redirect");
   return path && /^\/(?![/\\])/.test(path) ? path : DEFAULT_REDIRECT_PATH;

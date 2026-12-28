@@ -28,7 +28,7 @@ export const getFileMetadata = async (fileId: number, clientId: string) => {
   const cached = fileMetadataStore.get(fileId);
   if (cached) return cached;
 
-  // The worker might have been restarted since the client prepared the decryption
+  // The worker might have been restarted
   const requestingClient = clientId ? await self.clients.get(clientId) : undefined;
   const windowClients = await self.clients.matchAll({ type: "window" });
   const candidates = [

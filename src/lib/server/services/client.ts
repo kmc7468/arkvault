@@ -51,14 +51,14 @@ const addNewClient = async (userId: number, encPubKey: string, sigPubKey: string
     throw new AppError("BAD_REQUEST", "Invalid public key(s)");
   }
 
-  const publicKeysRegistered = () => new AppError("CONFLICT", "Public key(s) already registered");
+  const publicKeysRegisteredError = () =>
+    new AppError("CONFLICT", "Public key(s) already registered");
   try {
-    // Serializable, as a key must not be used as either key of another client, which can't be
-    // ensured by unique constraints
+    // Unique constraints can't prevent using a key as the other type of key of another client
     return await transaction(
       async (trx) => {
         if (await ClientRepo.isAnyPublicKeyRegistered(trx, encPubKey, sigPubKey)) {
-          throw publicKeysRegistered();
+          throw publicKeysRegisteredError();
         }
 
         const { id } = await ClientRepo.createClient(trx, encPubKey, sigPubKey);
@@ -69,7 +69,7 @@ const addNewClient = async (userId: number, encPubKey: string, sigPubKey: string
     );
   } catch (e) {
     if (isUniqueViolation(e)) {
-      throw publicKeysRegistered();
+      throw publicKeysRegisteredError();
     }
     throw e;
   }

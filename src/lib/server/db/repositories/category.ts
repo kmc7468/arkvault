@@ -15,7 +15,7 @@ export interface Category {
 
 export type NewCategory = Omit<Category, "id">;
 
-// Timestamps are serialized as strings when the row is selected as JSON
+// Timestamps are strings when selected as JSON
 type CategoryRow = Omit<Selectable<CategoryTable>, "data_encryption_key_version"> & {
   data_encryption_key_version: Date | string;
 };
@@ -57,8 +57,6 @@ export const getCategory = async (executor: Executor, userId: number, categoryId
   return category ? toCategory(category) : null;
 };
 
-// Locks the category in share mode so that it isn't deleted until the transaction ends. Returns
-// whether it exists.
 export const lockCategory = async (trx: Tx, userId: number, categoryId: number) => {
   const category = await trx
     .selectFrom("category")
@@ -85,8 +83,6 @@ export const getAllCategoriesByParent = async (
   return categories.map(toCategory);
 };
 
-// Returns whether the name has been changed, which fails if the category doesn't exist or its DEK
-// version differs
 export const setCategoryEncName = async (
   executor: Executor,
   userId: number,
@@ -104,7 +100,7 @@ export const setCategoryEncName = async (
   return numUpdatedRows > 0n;
 };
 
-// Subcategories are deleted together by the database. Returns whether the category existed.
+// Subcategories are deleted by cascade
 export const deleteCategory = async (executor: Executor, userId: number, categoryId: number) => {
   const { numDeletedRows } = await executor
     .deleteFrom("category")

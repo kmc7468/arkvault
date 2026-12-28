@@ -20,7 +20,6 @@ const findLatestActive = <T extends { version: number; state: string }>(
     );
 };
 
-// Holds the keys of this device and the user. Keys are persisted in IndexedDB.
 class Keyring {
   clientKeys = $state.raw<ClientKeys | null>(null);
   masterKeys = $state.raw<ReadonlyMap<number, MasterKey>>(new Map());
@@ -44,7 +43,6 @@ class Keyring {
     this.hmacSecrets = new Map(hmacSecrets.map((hmacSecret) => [hmacSecret.version, hmacSecret]));
   }
 
-  // Client keys are kept in memory only until they are registered and persisted
   setClientKeys(clientKeys: ClientKeys) {
     this.clientKeys = clientKeys;
   }
@@ -92,7 +90,6 @@ class Keyring {
     return masterKey;
   }
 
-  // The master key used to encrypt new data
   get activeMasterKey() {
     const masterKey = findLatestActive(this.masterKeys);
     if (!masterKey) {

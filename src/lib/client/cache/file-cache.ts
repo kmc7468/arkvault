@@ -17,10 +17,8 @@ import {
 } from "#lib/client/storage/opfs.ts";
 import { CHUNK_SIZE, getChunkCount } from "#lib/shared/format/index.ts";
 
-// Caches the plaintext of files in chunks, so that partially loaded files (e.g. videos which were
-// partially played) can also be cached. Chunk `i` starts at `i * CHUNK_SIZE` of the plaintext,
-// except that legacy files are cached as a single chunk. Used by both the pages and the service
-// worker, so the index is always read from IndexedDB.
+// Files are cached per `CHUNK_SIZE` of the plaintext, except that legacy files are a single chunk
+// Shared with the service worker, so the index is always read from IndexedDB
 
 export interface FileCacheLayout {
   totalSize: number;
@@ -71,7 +69,7 @@ const updateIndex = async (fileId: number, layout: FileCacheLayout) => {
   });
 };
 
-// Writes of the same file are serialized so that the index isn't updated with a stale state
+// Serialize writes of the same file to keep the index up-to-date
 const writeQueues = new Map<number, Promise<unknown>>();
 
 const enqueueWrite = <T>(fileId: number, write: () => Promise<T>) => {
@@ -102,7 +100,7 @@ const writeChunk = async (
   const path = getChunkPath(fileId, chunkIndex);
   const tempPath = `${path}.${crypto.randomUUID()}.tmp`;
 
-  // Written to a temporary file first, so that incomplete chunks are never visible
+  // Never expose incomplete chunks
   const writable = await createWritable(tempPath);
   try {
     await writable.write(data as FileSystemWriteChunkType);
@@ -120,11 +118,10 @@ const writeChunk = async (
 const UPLOAD_CACHE_DIRECTORY = "/cache/upload";
 const STALE_UPLOAD_CACHE_AGE = 24 * 3600 * 1000; // 24 hours
 
-// Caches the plaintext of a file while it is being uploaded. Chunks are written to a temporary
-// directory, and moved to the cache once the id of the file is known.
+// Chunks are moved to the cache once the file id is known
 export const createUploadFileCache = (totalSize: number) => {
   const layout = { totalSize, chunkCount: getChunkCount(totalSize) };
-  // Prefixed with the creation time to find stale ones (e.g. the tab was closed while uploading)
+  // Prefixed with the creation time to find stale ones
   const directoryPath = `${UPLOAD_CACHE_DIRECTORY}/${Date.now()}-${crypto.randomUUID()}`;
   const writtenChunkIndexes = new Set<number>();
   let isFailed = false;
@@ -135,7 +132,7 @@ export const createUploadFileCache = (totalSize: number) => {
   };
 
   return {
-    // Failing to cache shouldn't fail the upload, so errors are ignored
+    // Caching errors shouldn't fail the upload
     async writeChunk(chunkIndex: number, data: ArrayBuffer) {
       if (isFailed) return;
 
@@ -172,10 +169,10 @@ export const deleteFileCache = async (fileId: number) => {
 };
 
 export const cleanupFileCaches = async () => {
-  // Files were cached as single files directly under `/cache` before
+  // Legacy caches directly under `/cache`
   await deleteFilesInDirectory("/cache");
 
-  // Uploads might be in progress in other tabs, so only stale ones are deleted
+  // Uploads might be in progress in other tabs
   for (const name of await listDirectoryNames(UPLOAD_CACHE_DIRECTORY)) {
     const createdAt = parseInt(name, 10);
     if (!(Date.now() - createdAt < STALE_UPLOAD_CACHE_AGE)) {

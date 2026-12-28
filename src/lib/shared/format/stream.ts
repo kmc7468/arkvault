@@ -2,7 +2,7 @@ import { decryptChunk } from "#lib/shared/crypto/index.ts";
 import type { ByteRange } from "#lib/shared/http.ts";
 import { CHUNK_SIZE, ENCRYPTED_CHUNK_SIZE } from "./chunk.ts";
 
-// Accumulates stream pieces and takes them out in fixed sizes without copying them repeatedly
+// Avoids copying stream pieces repeatedly
 const createByteQueue = () => {
   let pieces: Uint8Array[] = [];
   let size = 0;
@@ -38,9 +38,7 @@ const createByteQueue = () => {
   };
 };
 
-// Decrypts the encrypted chunks covering the plaintext `range` (as returned by
-// `getEncryptedRange`) into the plaintext of the range. `onChunk` receives each decrypted chunk
-// as a whole, along with its index in the file. Async callbacks are awaited to apply backpressure.
+// `range` is of the plaintext, and `onChunk` receives whole chunks regardless of it
 export const createDecryptionStream = ({
   range,
   firstChunkIndex = 0,
@@ -86,7 +84,7 @@ export const createDecryptionStream = ({
     async transform(piece, controller) {
       queue.push(piece);
 
-      // The last chunk may be shorter, so it is decrypted when the stream ends
+      // The last chunk is decrypted in `flush`, as it may be shorter
       while (!isLegacy && queue.size >= ENCRYPTED_CHUNK_SIZE && chunkIndex < chunkCount - 1) {
         await decryptNextChunk(controller, ENCRYPTED_CHUNK_SIZE);
       }

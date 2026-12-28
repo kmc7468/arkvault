@@ -1,7 +1,6 @@
 import type { Executor } from "../executor.ts";
 
-// Paths are enqueued in the transaction which deletes the files from the database, and the files
-// are deleted from the storage after it is committed
+// Files are deleted from the storage after the transaction is committed
 export const enqueueFileDeletions = async (
   executor: Executor,
   paths: (string | null | undefined)[],

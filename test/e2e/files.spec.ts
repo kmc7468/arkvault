@@ -20,7 +20,7 @@ test.afterAll(async () => {
   await app.close();
 });
 
-test("폴더를 만든다", async () => {
+test("creates a directory", async () => {
   await app.page.goto("/directory");
   await app.page.locator("button.pointer-events-auto").click(); // Floating button
   await app.text("폴더 만들기").click();
@@ -30,7 +30,7 @@ test("폴더를 만든다", async () => {
   await expect(app.row("문서")).toBeVisible();
 });
 
-test("파일을 업로드하면 목록에 썸네일과 함께 표시된다", async () => {
+test("lists uploaded files with their thumbnails", async () => {
   await app.upload([image, video, large]);
 
   await app.page.reload();
@@ -41,7 +41,7 @@ test("파일을 업로드하면 목록에 썸네일과 함께 표시된다", asy
   await expect(app.row(video.name).locator("img")).toBeVisible();
 });
 
-test("이미지를 서비스 워커가 복호화한 스트림으로 표시한다", async () => {
+test("displays an image decrypted by the service worker", async () => {
   await app.openFile(image.name);
 
   const img = app.page.locator(`img[alt="${image.name}"]`);
@@ -51,7 +51,7 @@ test("이미지를 서비스 워커가 복호화한 스트림으로 표시한다
     .toBe(640);
 });
 
-test("폴더 이름을 바꾼다", async () => {
+test("renames a directory", async () => {
   await app.page.goto("/directory");
   await app.openMenu("문서");
   await app.text("이름 바꾸기").click();
@@ -61,7 +61,7 @@ test("폴더 이름을 바꾼다", async () => {
   await expect(app.row("보관함")).toBeVisible();
 });
 
-test("즐겨찾기에 추가하고 즐겨찾기 화면에서 해제한다", async () => {
+test("adds a favorite and removes it from the favorites page", async () => {
   await app.page.goto("/directory");
   await app.openMenu(image.name);
   await app.text("즐겨찾기에 추가하기").click();
@@ -77,7 +77,7 @@ test("즐겨찾기에 추가하고 즐겨찾기 화면에서 해제한다", asyn
   await expect(app.text("즐겨찾기에 추가하기")).toBeVisible();
 });
 
-test("파일 화면의 메뉴에서 즐겨찾기를 전환한다", async () => {
+test("toggles a favorite from the menu of the file page", async () => {
   await app.openFile(video.name);
   const menuButton = app.page.locator("div.sticky button").last();
 
@@ -87,7 +87,7 @@ test("파일 화면의 메뉴에서 즐겨찾기를 전환한다", async () => {
   await expect(app.text("즐겨찾기 해제")).toBeVisible();
 });
 
-test("카테고리를 만들고 파일을 추가, 제거한 뒤 이름을 바꾸고 삭제한다", async () => {
+test("creates, fills, empties, renames, and deletes a category", async () => {
   const { page } = app;
   await page.goto("/category");
   await app.text("카테고리 추가하기").click();
@@ -121,7 +121,7 @@ test("카테고리를 만들고 파일을 추가, 제거한 뒤 이름을 바꾸
   await expect(app.row("여행 기록")).toBeHidden();
 });
 
-test("이름으로 검색한다", async () => {
+test("searches by name", async () => {
   await app.page.goto("/search");
   await app.page.locator("input").first().fill("video");
 
@@ -129,14 +129,14 @@ test("이름으로 검색한다", async () => {
   await expect(app.row(image.name)).toBeHidden();
 });
 
-test("갤러리에 사진과 동영상을 표시한다", async () => {
+test("displays images and videos in the gallery", async () => {
   await app.page.goto("/gallery");
 
   await expect(app.page.locator(`img[alt="${image.name}"]`)).toBeVisible();
   await expect(app.page.locator(`img[alt="${video.name}"]`)).toBeVisible();
 });
 
-test("누락된 썸네일을 다시 생성한다", async () => {
+test("regenerates missing thumbnails", async () => {
   const { rowCount } = await app.db.query(
     `DELETE FROM thumbnail WHERE file_id IN (
       SELECT f.id FROM file f JOIN "user" u ON f.user_id = u.id WHERE u.email = $1
@@ -159,7 +159,7 @@ test("누락된 썸네일을 다시 생성한다", async () => {
   expect(rows[0].count).toBe(2);
 });
 
-test("파일을 삭제한다", async () => {
+test("deletes a file", async () => {
   await app.page.goto("/directory");
   await app.openMenu(large.name);
   await app.text("삭제하기").click();
@@ -171,7 +171,7 @@ test("파일을 삭제한다", async () => {
   await expect(app.row(large.name)).toBeHidden();
 });
 
-test("폴더를 삭제한다", async () => {
+test("deletes a directory", async () => {
   await app.page.goto("/directory");
   await app.openMenu("보관함");
   await app.text("삭제하기").click();

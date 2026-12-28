@@ -161,7 +161,7 @@ export const removeFileFromCategory = async (fileId: number, categoryId: number)
   invalidateCategory(categoryId);
 };
 
-// Whether to show the files of subcategories is a local preference
+// Local preference
 export const setCategoryFileRecursive = async (category: LocalCategoryInfo, value: boolean) => {
   category.isFileRecursive = value;
   await IndexedDB.updateCategoryInfo(category.id, { isFileRecursive: value });

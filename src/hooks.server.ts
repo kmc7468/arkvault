@@ -13,7 +13,7 @@ export const init: ServerInit = async () => {
   await migrateDB();
 
   schedule.scheduleJob("0 * * * *", async () => {
-    // Failures are logged and retried at the next run, so they don't crash the server
+    // Failures are retried at the next run
     const results = await Promise.allSettled([
       AuthService.cleanupExpiredSessions(),
       ClientService.cleanupExpiredChallenges(),

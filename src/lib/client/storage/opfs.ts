@@ -48,7 +48,7 @@ export const writeFile = async (path: string, data: ArrayBuffer) => {
   }
 };
 
-// Changes are applied atomically when the stream is closed, and discarded if it is aborted
+// Changes are applied when closed, and discarded if aborted
 export const createWritable = async (path: string) => {
   const { fileHandle } = await getFileHandle(path);
   return await fileHandle!.createWritable();
@@ -112,7 +112,6 @@ export const listFileNames = (path: string) => listEntryNames(path, "file");
 
 export const listDirectoryNames = (path: string) => listEntryNames(path, "directory");
 
-// Deletes the files (not directories) directly under the directory
 export const deleteFilesInDirectory = async (path: string) => {
   const { directoryHandle } = await getDirectoryHandle(path);
   if (!directoryHandle) return;
@@ -122,7 +121,6 @@ export const deleteFilesInDirectory = async (path: string) => {
   }
 };
 
-// Renames the file atomically
 export const moveFile = async (path: string, newPath: string) => {
   const { fileHandle } = await getFileHandle(path, false);
   if (!fileHandle) {
@@ -135,7 +133,7 @@ export const moveFile = async (path: string, newPath: string) => {
     directoryHandle = await directoryHandle.getDirectoryHandle(part, { create: true });
   }
 
-  // Supported by Chromium for the origin private file system
+  // Supported by Chromium for OPFS
   await (
     fileHandle as FileSystemFileHandle & {
       move(destination: FileSystemDirectoryHandle, name: string): Promise<void>;

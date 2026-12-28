@@ -8,8 +8,6 @@ import type {
   MekLogTable,
 } from "../schema/index.ts";
 
-// Audit logs of changes, timestamped when appended
-
 type NewLog<T> = Omit<Insertable<T>, "id" | "timestamp">;
 
 export const appendDirectoryLog = async (executor: Executor, log: NewLog<DirectoryLogTable>) => {

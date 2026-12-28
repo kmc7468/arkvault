@@ -166,8 +166,7 @@ export const verifySignatureRSA = async (
   );
 };
 
-// The message signed by clients to prove the integrity of the wrapped master key. Also verified
-// by the server, so it must not be changed.
+// Also verified by the server, so it must not be changed
 export const serializeMasterKeyWrapped = (masterKeyWrapped: string, masterKeyVersion: number) => {
   return JSON.stringify({
     version: masterKeyVersion,

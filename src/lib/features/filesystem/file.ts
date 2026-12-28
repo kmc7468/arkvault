@@ -8,7 +8,7 @@ import { encryptName } from "./metadata.ts";
 import { useResource } from "./resource.svelte.ts";
 import type { DataKey, FileInfo, MaybeFileInfo } from "./types.ts";
 
-// Categories of files stored in IndexedDB, which may have been deleted
+// Categories may have been deleted
 const getFileCategoryInfos = async (categoryIds: number[] | undefined) => {
   const categories = await Promise.all(
     (categoryIds ?? []).map((id) => IndexedDB.getCategoryInfo(id)),
@@ -116,7 +116,6 @@ const bulkStoreToIndexedDB = (infos: FileInfo[]) => {
   return infos.map((info) => [info.id, { ...info, exists: true }] as const);
 };
 
-// Uses `serverResponse` instead of fetching the file from the server if given
 export const getFileInfo = (id: number, options?: { serverResponse?: FileDto }) => {
   const serverResponse = options?.serverResponse;
   return cache.get(id, {
@@ -181,7 +180,6 @@ export const setFileFavorite = async (
   invalidateFile(file.id);
 };
 
-// The most recently created media files among the files stored locally
 export const getRecentMediaFileInfos = async (limit: number) => {
   const files = await IndexedDB.getAllFileInfos();
   return files

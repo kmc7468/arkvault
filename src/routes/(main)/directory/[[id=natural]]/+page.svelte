@@ -35,7 +35,7 @@
   const overlays = new OverlayGroup<
     "entryCreate" | "directoryCreate" | "entryMenu" | "entryRename" | "entryDelete"
   >();
-  // Shown independently as it is requested while uploading in the background
+  // May be requested in the background while uploading
   let isDuplicateFileModalOpen = $state(false);
 
   let showParentEntry = $derived(

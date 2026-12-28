@@ -1,4 +1,3 @@
-// Manages overlays (modals and bottom sheets) of which at most one is open at a time
 export class OverlayGroup<T extends string> {
   current: T | undefined = $state();
 
@@ -10,7 +9,7 @@ export class OverlayGroup<T extends string> {
     this.current = undefined;
   }
 
-  // Getter and setter for `bind:isOpen={getter, setter}`
+  // For `bind:isOpen={getter, setter}`
   getter(name: T) {
     return () => this.current === name;
   }

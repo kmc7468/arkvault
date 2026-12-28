@@ -59,8 +59,6 @@ export const getDirectory = async (executor: Executor, userId: number, directory
   return directory ? toDirectory(directory) : null;
 };
 
-// Locks the directory in share mode so that it isn't deleted until the transaction ends. Returns
-// whether it exists.
 export const lockDirectory = async (trx: Tx, userId: number, directoryId: number) => {
   const directory = await trx
     .selectFrom("directory")
@@ -125,8 +123,6 @@ export const searchDirectories = async (
   return directories.map(toDirectory);
 };
 
-// Returns whether the name has been changed, which fails if the directory doesn't exist or its DEK
-// version differs
 export const setDirectoryEncName = async (
   executor: Executor,
   userId: number,
@@ -144,8 +140,6 @@ export const setDirectoryEncName = async (
   return numUpdatedRows > 0n;
 };
 
-// Returns whether the state has been changed, which fails if the directory doesn't exist or is
-// already in the state
 export const setDirectoryFavorite = async (
   executor: Executor,
   userId: number,
@@ -162,7 +156,6 @@ export const setDirectoryFavorite = async (
   return numUpdatedRows > 0n;
 };
 
-// Locks the directory and its descendants, and returns their ids (empty if it doesn't exist)
 export const lockDirectoryTree = async (trx: Tx, userId: number, directoryId: number) => {
   const directories = await withDirectoryTrees(trx, userId, {
     rootId: directoryId,

@@ -6,7 +6,6 @@ import {
 } from "./metadata.ts";
 import type { FileInfo, SubCategoryInfo, SubDirectoryInfo, SummarizedFileInfo } from "./types.ts";
 
-// Shapes of filesystem entries returned by the server
 export type DirectoryDto = RouterOutputs["directory"]["get"]["subDirectories"][number];
 export type FileDto = RouterOutputs["directory"]["get"]["files"][number];
 export type CategoryDto = RouterOutputs["category"]["get"]["subCategories"][number];

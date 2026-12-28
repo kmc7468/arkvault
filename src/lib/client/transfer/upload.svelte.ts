@@ -151,7 +151,6 @@ const requestFileUpload = limitFunction(
   ) => {
     state.status = "uploading";
 
-    // The file is cached while uploading, so that it doesn't have to be read again
     const cache = createUploadFileCache(file.size);
 
     let fileId;

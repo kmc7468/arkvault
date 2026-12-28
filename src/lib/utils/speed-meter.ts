@@ -1,4 +1,4 @@
-// Estimates the transfer rate in bytes per second from the total transferred bytes
+// In bytes per second
 export const createSpeedMeter = (timeWindow = 3000, minInterval = 200, warmupPeriod = 500) => {
   const samples: { t: number; b: number }[] = [];
   let lastSpeed = 0;
@@ -9,12 +9,10 @@ export const createSpeedMeter = (timeWindow = 3000, minInterval = 200, warmupPer
 
     const now = performance.now();
 
-    // Initialize start time on first call
     if (startTime === null) {
       startTime = now;
     }
 
-    // Check if enough time has passed since the last sample
     const lastSample = samples[samples.length - 1];
     if (lastSample && now - lastSample.t < minInterval) {
       return lastSpeed;
@@ -22,11 +20,9 @@ export const createSpeedMeter = (timeWindow = 3000, minInterval = 200, warmupPer
 
     samples.push({ t: now, b: bytesNow });
 
-    // Remove old samples outside the time window
     const cutoff = now - timeWindow;
     while (samples.length > 2 && samples[0]!.t < cutoff) samples.shift();
 
-    // Need at least 2 samples to calculate speed
     if (samples.length < 2) {
       return lastSpeed;
     }

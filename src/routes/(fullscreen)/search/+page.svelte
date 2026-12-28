@@ -126,7 +126,7 @@
         filters.searchInDirectory = res.exists;
       };
 
-      // Apply synchronously if cached so that a restored snapshot isn't overwritten later
+      // Apply synchronously if cached, not to overwrite the restored snapshot
       const res = getDirectoryInfo(data.directoryId);
       if (res instanceof Promise) {
         res.then(applyDirectoryInfo).catch(() => {});

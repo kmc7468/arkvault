@@ -18,7 +18,6 @@ export const showErrorToast = (e: unknown, fallbackMessage: string) => {
   showToast(getErrorMessage(e, fallbackMessage));
 };
 
-// Runs the action and shows the error to the user if it fails. Returns whether it succeeded.
 export const tryAction = async (action: () => Promise<unknown>, errorMessage: string) => {
   try {
     await action();

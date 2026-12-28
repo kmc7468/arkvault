@@ -8,24 +8,21 @@ import { AppError } from "#lib/server/errors.ts";
 import { ENCRYPTION_OVERHEAD, ENCRYPTED_CHUNK_SIZE } from "#lib/shared/format/index.ts";
 import { deleteFile } from "./files.ts";
 
-const invalidChunkSize = () => new AppError("BAD_REQUEST", "Invalid chunk size");
+const invalidChunkSizeError = () => new AppError("BAD_REQUEST", "Invalid chunk size");
 
-// Receives and validates a chunk before it is copied into the upload's file. Temporary chunks
-// aren't placed in the persistent storage, and are removed even if receiving or applying fails.
+// Validate the chunk before copying it into the file being uploaded
 export const withTemporaryChunk = async <T>(
   encChunkStream: Readable,
   isLastChunk: boolean,
   callback: (readChunk: () => Readable) => Promise<T>,
 ) => {
   const path = join(tmpdir(), `arkvault-chunk-${randomUUID()}`);
-  // Created exclusively with restricted permissions, as `writeChunkAtOffset` writes into existing
-  // files only
+  // `writeChunkAtOffset` requires an existing file
   const file = await open(path, "wx", 0o600);
   try {
     await file.close();
     await writeChunkAtOffset(path, encChunkStream, 1, isLastChunk);
-    // A new stream is created for each call, as the chunk may be read several times (e.g. when
-    // retrying a transaction)
+    // May be read several times if the transaction is retried
     return await callback(() => createReadStream(path));
   } finally {
     await deleteFile(path).catch(console.error);
@@ -47,7 +44,7 @@ export const writeChunkAtOffset = async (
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       written += buffer.length;
       if (written > ENCRYPTED_CHUNK_SIZE) {
-        throw invalidChunkSize();
+        throw invalidChunkSizeError();
       }
 
       let chunkOffset = 0;
@@ -69,7 +66,7 @@ export const writeChunkAtOffset = async (
       (!isLastChunk && written !== ENCRYPTED_CHUNK_SIZE) ||
       (isLastChunk && (written <= ENCRYPTION_OVERHEAD || written > ENCRYPTED_CHUNK_SIZE))
     ) {
-      throw invalidChunkSize();
+      throw invalidChunkSizeError();
     }
 
     if (isLastChunk) {

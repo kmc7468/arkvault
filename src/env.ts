@@ -2,7 +2,7 @@ import { building } from "$app/env";
 import { defineEnvVars } from "@sveltejs/kit/env";
 import ms, { type StringValue } from "ms";
 
-// Empty values (e.g. `LIBRARY_PATH=` in .env) are treated as unset
+// Treat empty values as unset
 
 const required = (value: string | undefined) => {
   if (!value && !building) throw new Error("Required environment variable not set");

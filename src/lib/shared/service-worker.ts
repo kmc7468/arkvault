@@ -1,6 +1,5 @@
 export const DECRYPTED_FILE_URL_PREFIX = "/_internal/decrypted-file/";
 
-// Both the clients and the service worker keep the metadata of recently prepared files only
 export const MAX_PREPARED_FILES = 32;
 
 export interface FileMetadata {
@@ -21,13 +20,12 @@ export interface DecryptionReadyMessage {
   fileId: number;
 }
 
-// Sent with a MessagePort to which the client replies with `FileMetadata | null`
+// The client replies with `FileMetadata | null` through the port
 export interface DecryptionMetadataRequestMessage {
   type: "decryption-metadata-request";
   fileId: number;
 }
 
-// Progress of the whole content of a file being streamed from the server
 export interface DownloadProgressMessage {
   type: "download-progress";
   fileId: number;

@@ -13,7 +13,7 @@ export const extractExifDateTime = (fileBuffer: ArrayBuffer) => {
 
   const [year, month, day] = date.split(":").map(Number);
   const [hour, minute, second] = time.split(":").map(Number);
-  // Hours, minutes, and seconds may be 0, so they are checked differently
+  // Hours, minutes, and seconds may be 0
   if (!year || !month || !day || !isInteger(hour) || !isInteger(minute) || !isInteger(second)) {
     return undefined;
   }
@@ -42,7 +42,7 @@ const tryExtractExifDateTime = (buffer: ArrayBuffer) => {
   }
 };
 
-// EXIF is usually at the beginning of the file, so the whole file is read only if not found
+// EXIF is usually at the beginning of the file
 export const readExifDateTime = async (file: Blob) => {
   const dateTime = tryExtractExifDateTime(await file.slice(0, EXIF_SEARCH_SIZE).arrayBuffer());
   if (dateTime || file.size <= EXIF_SEARCH_SIZE || file.size > MAX_FULL_READ_SIZE) {

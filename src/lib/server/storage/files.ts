@@ -9,7 +9,6 @@ const roots = {
   thumbnails: () => env.thumbnailsPath,
 };
 
-// Creates an empty file at a new path so that it can't be taken by others
 export const reserveFile = async (kind: keyof typeof roots, userId: number) => {
   const path = `${roots[kind]()}/${userId}/${randomUUID()}`;
   await mkdir(dirname(path), { recursive: true });

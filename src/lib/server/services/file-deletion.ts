@@ -3,7 +3,6 @@ import { deleteFile } from "#lib/server/storage/index.ts";
 
 const BATCH_SIZE = 100;
 
-// Deletes files enqueued by committed transactions. Failed deletions are retried later.
 export const processPendingFileDeletions = async () => {
   while (true) {
     const deletions = await FileDeletionRepo.getPendingFileDeletions(db, BATCH_SIZE);

@@ -38,7 +38,6 @@ export const uploadBlob = async (
   options?: {
     concurrency?: number;
     onProgress?: (s: UploadStats) => void;
-    // Receives each chunk of the plaintext before it is encrypted
     onPlaintextChunk?: (chunkIndex: number, data: ArrayBuffer) => Promise<void>;
   },
 ) => {
@@ -70,7 +69,6 @@ export const uploadBlob = async (
 
   const queue = new BoundedQueue<EncryptedChunk>(maxQueueSize);
 
-  // Producer: encrypt chunks and push to queue
   const encryptionProducer = async () => {
     try {
       for (let i = 0; i < totalChunks; i++) {
@@ -85,7 +83,6 @@ export const uploadBlob = async (
     }
   };
 
-  // Consumer: upload chunks from queue with concurrency limit
   const uploadConsumer = async () => {
     const activeTasks = new Set<Promise<void>>();
     let failure: { reason: unknown } | undefined;
@@ -115,13 +112,12 @@ export const uploadBlob = async (
       await Promise.all(activeTasks);
       if (failure) throw failure.reason;
     } finally {
-      queue.close(); // Stops the producer if the upload failed
+      queue.close(); // Stop the producer
     }
   };
 
-  // Run producer and consumer concurrently
   const [encryption, upload] = await Promise.allSettled([encryptionProducer(), uploadConsumer()]);
-  // The upload error takes precedence, as the producer fails due to the closed queue then
+  // The producer also fails if the upload failed
   if (upload.status === "rejected") throw upload.reason;
   if (encryption.status === "rejected") throw encryption.reason;
 

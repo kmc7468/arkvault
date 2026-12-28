@@ -11,8 +11,7 @@ RUN pnpm fetch
 
 COPY . .
 RUN pnpm install --offline && \
-    pnpm build && \
-    sed -i "s/http\.createServer()/http.createServer({ requestTimeout: 0 })/g" ./build/index.js
+    pnpm build
 
 # Deploy Stage
 FROM base

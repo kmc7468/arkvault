@@ -33,7 +33,6 @@ export const getFileThumbnail = async (executor: Executor, userId: number, fileI
     : null;
 };
 
-// Locks the thumbnail of the file to replace it, and returns its path if any
 export const lockFileThumbnailPath = async (trx: Tx, fileId: number) => {
   const thumbnail = await trx
     .selectFrom("thumbnail")

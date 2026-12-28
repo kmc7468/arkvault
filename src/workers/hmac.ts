@@ -6,7 +6,7 @@ export interface ComputeMessage {
   key: Uint8Array;
 }
 
-// Errors are sent as messages, as rejections in `onmessage` don't fire `error` on the worker
+// Rejections in `onmessage` don't fire `error` on the worker
 export type ResultMessage = { result: Uint8Array } | { error: Error };
 
 self.onmessage = async (event: MessageEvent<ComputeMessage>) => {

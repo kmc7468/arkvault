@@ -130,8 +130,7 @@ export const uploadChunk = async (
   const isLastChunk = chunkIndex === session.totalChunks;
   await withTemporaryChunk(encChunkStream, isLastChunk, (readChunk) =>
     transaction(async (trx) => {
-      // The chunk is received before locking the session, which is checked again so that late
-      // requests can't overwrite completed chunks or files even if they passed the checks above
+      // Check again, as the session may have changed while receiving the chunk
       const lockedSession = await UploadRepo.lockUploadSession(trx, sessionId, userId);
       if (!lockedSession) {
         throw new AppError("NOT_FOUND", "Invalid upload id");
@@ -183,7 +182,7 @@ export const completeFileUpload = async (
   }
 
   return await transaction(async (trx) => {
-    // Locking the session ensures that it is completed only once
+    // Lock the session to complete it only once
     const lockedSession = await UploadRepo.lockUploadSession(trx, uploadId, userId);
     if (lockedSession?.type !== "file") {
       throw new AppError("NOT_FOUND", "Invalid upload id");
@@ -224,7 +223,7 @@ export const completeFileThumbnailUpload = async (userId: number, uploadId: stri
       throw new AppError("NOT_FOUND", "Invalid upload id");
     }
 
-    // Locks the file exclusively, as there may be no thumbnail row to lock yet
+    // Lock the file instead, as there may be no thumbnail row yet
     await ensureFileDekVersion(trx, userId, session.fileId, session.dekVersion, "update");
     const oldPath = await MediaRepo.lockFileThumbnailPath(trx, session.fileId);
     await MediaRepo.upsertFileThumbnail(trx, session.fileId, session.path, null);

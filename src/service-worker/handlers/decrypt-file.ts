@@ -31,7 +31,6 @@ interface StreamRequest {
   downloadFilename?: string;
 }
 
-// A run of consecutive chunks which are either all cached or all not cached
 interface Segment {
   isCached: boolean;
   firstChunkIndex: number;
@@ -47,6 +46,9 @@ const createResponse = (
   const headers: Record<string, string> = {
     "Accept-Ranges": "bytes",
     "Content-Length": String(range.end - range.start + 1),
+    // Uploaded HTML must not run scripts in the origin of the app
+    "Content-Security-Policy": "sandbox",
+    "X-Content-Type-Options": "nosniff",
     ...(rangeRequest ? getContentRangeHeader(range) : {}),
   };
 
@@ -90,7 +92,6 @@ const splitIntoSegments = (
   return segments;
 };
 
-// Clips the range to the chunks of the segment
 const getSegmentRange = (
   range: ByteRange,
   { firstChunkIndex, lastChunkIndex }: Segment,
@@ -168,8 +169,7 @@ async function* fetchSegment(
       chunkCount: segment.lastChunkIndex - segment.firstChunkIndex + 1,
       dataKey: metadata.dataKey,
       isLegacy: metadata.isLegacy,
-      // The atomic write is awaited so that slow storage doesn't queue up the whole plaintext,
-      // and its failure doesn't fail the download
+      // Await to apply backpressure. Caching errors shouldn't fail the download.
       onChunk: (chunkIndex, chunk) =>
         storeCachedChunk(request.fileId, chunkIndex, chunk, layout).catch(console.error),
     }),
@@ -195,7 +195,7 @@ const toStream = (iterable: AsyncIterable<Uint8Array>) => {
 
 const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetadata) => {
   const { fileId, clientId, rangeRequest } = request;
-  // Completely cached files can be served without the server or the metadata
+  // Completely cached files don't need the metadata
   const cacheIndex = await getFileCacheIndexOf(fileId);
   let layout: FileCacheLayout;
   if (cacheIndex?.isComplete) {
@@ -232,7 +232,7 @@ const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetada
     void touchFileCache(fileId);
   }
 
-  // Segments are read lazily, so that nothing is fetched if the client stops reading (e.g. seeking)
+  // Segments are read lazily
   let stream = toStream(
     (async function* () {
       for (const segment of segments) {
@@ -243,7 +243,7 @@ const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetada
     })(),
   );
 
-  // Report the progress only when the whole content is fetched (i.e. viewing or saving the file)
+  // Report only when the whole content is fetched
   if (!rangeRequest && segments.some(({ isCached }) => !isCached)) {
     stream = trackDownloadProgress(stream, fileId, totalSize, clientId);
   }

@@ -1,7 +1,6 @@
 import { untrack } from "svelte";
 
-// Exposes the value of a cache entry identified by a reactive key. Cached values are available
-// synchronously, so that views don't flicker while revalidating.
+// Cached values are available synchronously to prevent flickering
 export const useResource = <K, V>(getKey: () => K, load: (key: K) => V | Promise<V>) => {
   let current: V | undefined = $state();
 

@@ -35,7 +35,7 @@ test.afterAll(async () => {
   await app.close();
 });
 
-test("업로드한 파일은 청크 단위로 캐시되고 임시 폴더는 남지 않는다", async () => {
+test("caches uploaded files in chunks without leaving temporary directories", async () => {
   await app.upload([image, video, large]);
   fileIds = await app.getFileIds();
 
@@ -45,7 +45,7 @@ test("업로드한 파일은 청크 단위로 캐시되고 임시 폴더는 남�
   expect(await listUploadCaches()).toEqual([]);
 });
 
-test("일부 구간을 요청하면 해당 청크만 캐시되고, 이후 캐시와 서버의 청크를 함께 사용한다", async () => {
+test("caches only the requested chunks and then combines the cache with the server", async () => {
   const id = fileIds.get(large.mimeType)!;
   // Opening the file lets the service worker know its key, and saves it
   const download = app.page.waitForEvent("download");
@@ -68,7 +68,7 @@ test("일부 구간을 요청하면 해당 청크만 캐시되고, 이후 캐시
   await app.expectCached(id, large);
 });
 
-test("재생하면서 캐시된 동영상은 다음 재생 때 서버 대신 캐시에서 읽는다", async () => {
+test("replays cached videos from the cache instead of the server", async () => {
   const id = fileIds.get(video.mimeType)!;
   await app.clearCache(id);
 
@@ -95,7 +95,7 @@ test("재생하면서 캐시된 동영상은 다음 재생 때 서버 대신 캐
   }
 });
 
-test("이전 형식의 캐시와 오래된 업로드 임시 폴더는 앱을 시작할 때 삭제된다", async () => {
+test("deletes legacy caches and stale upload directories on startup", async () => {
   const { page } = app;
   await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();

@@ -11,7 +11,6 @@ const getThumbnailUrl = (thumbnailBuffer: ArrayBuffer) => {
   return `data:image/webp;base64,${encodeToBase64(thumbnailBuffer)}`;
 };
 
-// Thumbnails are reactive so that they can be updated in place
 const loadedThumbnails = new LRUCache<number, Thumbnail>({ max: 100 });
 const loadingThumbnails = new Map<number, Thumbnail>();
 

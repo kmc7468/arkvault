@@ -10,7 +10,7 @@ import {
 import type { Ciphertext } from "#lib/server/db/schema/index.ts";
 import { AppError } from "#lib/server/errors.ts";
 import {
-  dekVersionMismatchOrNotFound,
+  dekVersionMismatchOrNotFoundError,
   ensureActiveMekVersion,
   ensureFreshDekVersion,
 } from "./common.ts";
@@ -61,7 +61,7 @@ export const renameDirectory = async (
 ) => {
   await transaction(async (trx) => {
     if (!(await DirectoryRepo.setDirectoryEncName(trx, userId, directoryId, dekVersion, encName))) {
-      throw await dekVersionMismatchOrNotFound(
+      throw await dekVersionMismatchOrNotFoundError(
         DirectoryRepo.getDirectory(trx, userId, directoryId),
         "Directory not found",
       );
@@ -75,7 +75,6 @@ export const renameDirectory = async (
   });
 };
 
-// Deletes the directory with its descendants and files
 export const deleteDirectory = async (userId: number, directoryId: number) => {
   const deletedFileIds = await transaction(async (trx) => {
     const directoryIds = await DirectoryRepo.lockDirectoryTree(trx, userId, directoryId);
@@ -104,7 +103,6 @@ export const getFavoriteDirectories = async (userId: number) => {
   return await DirectoryRepo.getAllFavoriteDirectories(db, userId);
 };
 
-// Does nothing if the directory is already in the state
 export const setDirectoryFavorite = async (
   userId: number,
   directoryId: number,

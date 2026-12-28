@@ -3,7 +3,6 @@ import { notifyClients } from "./clients.ts";
 
 const REPORT_INTERVAL_MS = 200;
 
-// Reports the progress of reading the stream to the clients
 export const trackDownloadProgress = (
   stream: ReadableStream<Uint8Array>,
   fileId: number,

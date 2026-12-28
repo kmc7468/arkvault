@@ -6,7 +6,7 @@ export const fileMetadataStore = {
   get(fileId: number) {
     const metadata = fileMetadata.get(fileId);
     if (metadata) {
-      // Move to the end to keep the most recently used entries
+      // Move to the end (LRU)
       fileMetadata.delete(fileId);
       fileMetadata.set(fileId, metadata);
     }

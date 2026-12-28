@@ -131,7 +131,6 @@ export const getUploadSession = async (executor: Executor, sessionId: string, us
   return session ? toUploadSession(session) : null;
 };
 
-// Locks the session until the transaction ends so that it can be completed only once
 export const lockUploadSession = async (trx: Tx, sessionId: string, userId: number) => {
   const session = await selectActiveUploadSession(trx, sessionId, userId)
     .forUpdate()
@@ -153,8 +152,6 @@ export const markChunkAsUploaded = async (
     .execute();
 };
 
-// The following functions return the paths of the files uploaded by the deleted sessions
-
 export const deleteUploadSession = async (executor: Executor, sessionId: string) => {
   const sessions = await executor
     .deleteFrom("upload_session")
@@ -164,7 +161,6 @@ export const deleteUploadSession = async (executor: Executor, sessionId: string)
   return sessions.map(({ path }) => path);
 };
 
-// Deletes the sessions uploading files into the directories or thumbnails of the files
 export const deleteUploadSessionsOf = async (
   executor: Executor,
   { directoryIds = [], fileIds = [] }: { directoryIds?: number[]; fileIds?: number[] },

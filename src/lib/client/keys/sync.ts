@@ -12,8 +12,6 @@ import { isTRPCClientError, trpc } from "#trpc/client.ts";
 import { keyring } from "./keyring.svelte.ts";
 import type { ClientKeys } from "./types.ts";
 
-// Synchronizes keys with the server
-
 const exportPublicKeys = async ({ encryptKey, verifyKey }: ClientKeys) => ({
   encPubKey: await exportRSAKeyToBase64(encryptKey),
   sigPubKey: await exportRSAKeyToBase64(verifyKey),
@@ -136,7 +134,6 @@ export const downloadHmacSecrets = async () => {
   return true;
 };
 
-// Downloads the master keys (and HMAC secrets) once this client has been approved
 export const downloadMasterKeys = async () => {
   const { decryptKey, verifyKey } = keyring.requireClientKeys();
 
