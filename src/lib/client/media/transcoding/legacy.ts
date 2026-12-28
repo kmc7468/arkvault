@@ -24,12 +24,8 @@ const addVideoFrame = async (source: VideoSampleSource, frame: DecodedVideoFrame
     codedHeight: frame.height,
     layout: frame.layout,
     timestamp: frame.timestamp,
-    colorSpace: {
-      matrix: frame.matrix,
-      primaries: frame.matrix,
-      transfer: frame.matrix,
-      fullRange: false,
-    },
+    // The DOM types lack the values for HDR
+    colorSpace: { ...frame.colorSpace, fullRange: false } as VideoColorSpaceInit,
   });
   await source.add(sample);
   sample.close();

@@ -15,7 +15,13 @@ export interface DecodedVideoFrame {
   layout: { offset: number; stride: number }[];
   width: number;
   height: number;
-  matrix: "bt709" | "smpte170m";
+  colorSpace: DecodedColorSpace;
+}
+
+interface DecodedColorSpace {
+  matrix: "bt709" | "smpte170m" | "bt2020-ncl";
+  primaries: "bt709" | "smpte170m" | "bt2020";
+  transfer: "bt709" | "smpte170m" | "pq" | "hlg";
 }
 
 export interface DecodedAudioFrame {
@@ -34,6 +40,9 @@ const AVMEDIA_TYPE_VIDEO = 0;
 const AVMEDIA_TYPE_AUDIO = 1;
 const AVCOL_SPC_BT709 = 1;
 const AVCOL_SPC_UNSPECIFIED = 2;
+const AVCOL_SPC_BT2020_NCL = 9;
+const AVCOL_TRC_SMPTE2084 = 16;
+const AVCOL_TRC_ARIB_STD_B67 = 18;
 const AV_PIX_FMT_YUV420P = 0;
 const AV_SAMPLE_FMT_FLT = 3;
 const AV_CH_LAYOUT_MONO = 0x4;
@@ -236,10 +245,27 @@ const createTimeline = (startTime: number) => {
   };
 };
 
-const getMatrix = (colorSpace: number, height: number) => {
-  const isHd =
-    colorSpace === AVCOL_SPC_UNSPECIFIED ? height >= 720 : colorSpace === AVCOL_SPC_BT709;
-  return isHd ? "bt709" : "smpte170m";
+export const getColorSpace = (
+  matrix: number,
+  transfer: number,
+  height: number,
+): DecodedColorSpace => {
+  if (matrix === AVCOL_SPC_BT2020_NCL) {
+    return {
+      matrix: "bt2020-ncl",
+      primaries: "bt2020",
+      transfer:
+        transfer === AVCOL_TRC_SMPTE2084
+          ? "pq"
+          : transfer === AVCOL_TRC_ARIB_STD_B67
+            ? "hlg"
+            : "bt709", // BT.2020 uses the same curve
+    };
+  }
+
+  const isHd = matrix === AVCOL_SPC_UNSPECIFIED ? height >= 720 : matrix === AVCOL_SPC_BT709;
+  const standard = isHd ? "bt709" : "smpte170m";
+  return { matrix: standard, primaries: standard, transfer: standard };
 };
 
 const openInput = async (
@@ -304,12 +330,14 @@ export const openLegacyMedia = async (
   const { formatContext, videoStream, audioStream, videoDecoder, audioDecoder } = input;
 
   const videoIndex = videoStream.index;
-  const videoColorSpace = libav.AVCodecParameters_color_space(videoStream.codecpar);
+  const videoMatrix = libav.AVCodecParameters_color_space(videoStream.codecpar);
+  const videoTransfer = libav.AVCodecParameters_color_trc(videoStream.codecpar);
   const decodeVideo = createStreamDecoder(libav, videoStream, videoDecoder, createVideoFilter);
   const decodeAudio =
     audioStream &&
     audioDecoder &&
     createStreamDecoder(libav, audioStream, audioDecoder, createAudioFilter);
+  const audioIndex = decodeAudio && audioStream.index;
 
   // In microseconds. Broadcasts and DVDs usually don't start from 0.
   const startLow = libav.AVFormatContext_start_time(formatContext);
@@ -332,6 +360,12 @@ export const openLegacyMedia = async (
       }
       const fin = result === AVERROR_EOF;
 
+      // Only decoders free packets
+      for (const [index, unusedPackets] of Object.entries(packets)) {
+        if (Number(index) === videoIndex || Number(index) === audioIndex) continue;
+        unusedPackets.forEach((unusedPacket) => libav.av_packet_free_js(unusedPacket));
+      }
+
       for (const frame of decodeVideo(packets[videoIndex] ?? [], fin)) {
         const timestamp = Math.max(0, toVideoTimestamp(frame.timestamp));
         if (timestamp <= lastVideoTimestamp) continue;
@@ -344,10 +378,10 @@ export const openLegacyMedia = async (
           layout: frame.layout!,
           width: frame.width!,
           height: frame.height!,
-          matrix: getMatrix(videoColorSpace, frame.height!),
+          colorSpace: getColorSpace(videoMatrix, videoTransfer, frame.height!),
         };
       }
-      for (const frame of decodeAudio?.(packets[audioStream!.index] ?? [], fin) ?? []) {
+      for (const frame of decodeAudio?.(packets[audioIndex!] ?? [], fin) ?? []) {
         const timestamp = toAudioTimestamp(frame.timestamp);
         if (timestamp < 0) continue;
 

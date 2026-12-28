@@ -1,6 +1,15 @@
 import type { Page } from "@playwright/test";
 import { randomBytes } from "crypto";
 import { readFile } from "fs/promises";
+import {
+  BufferTarget,
+  EncodedAudioPacketSource,
+  EncodedPacket,
+  EncodedVideoPacketSource,
+  MovOutputFormat,
+  Output,
+} from "mediabunny";
+import { readPackets } from "../../helpers/avi.ts";
 
 export interface Asset {
   name: string;
@@ -118,4 +127,52 @@ export const createSilentVideoAsset = async (page: Page): Promise<Asset> => {
     return new Uint8Array(output.target.buffer).toBase64();
   }, bundles);
   return { name: "silent.mkv", mimeType: "video/x-matroska", buffer: Buffer.from(mkv, "base64") };
+};
+
+// Generates a video as old digital cameras do, of which browsers play only the PCM audio
+export const createCameraVideoAsset = async ({ hasVideo = true } = {}): Promise<Asset> => {
+  const { buffer: avi } = await loadFixture("mjpeg.avi", "");
+  const { video, audio } = readPackets(Buffer.from(avi));
+
+  const target = new BufferTarget();
+  const output = new Output({ format: new MovOutputFormat(), target });
+  // Muxers don't support Motion JPEG
+  const videoSource = new EncodedVideoPacketSource("vp9");
+  const audioSource = new EncodedAudioPacketSource("pcm-s16");
+  if (hasVideo) output.addVideoTrack(videoSource);
+  output.addAudioTrack(audioSource);
+  await output.start();
+
+  const addVideo = async () => {
+    if (!hasVideo) return;
+    for (const [i, data] of video.entries()) {
+      await videoSource.add(new EncodedPacket(data, "key", i / 25, 1 / 25), {
+        decoderConfig: { codec: "vp09.00.10.08", codedWidth: 320, codedHeight: 240 },
+      });
+    }
+    videoSource.close();
+  };
+  const addAudio = async () => {
+    let timestamp = 0;
+    for (const data of audio) {
+      const duration = data.length / 4 / 22050;
+      await audioSource.add(new EncodedPacket(data, "key", timestamp, duration), {
+        decoderConfig: { codec: "pcm-s16", numberOfChannels: 2, sampleRate: 22050 },
+      });
+      timestamp += duration;
+    }
+    audioSource.close();
+  };
+  await Promise.all([addVideo(), addAudio()]);
+  await output.finalize();
+
+  const buffer = Buffer.from(target.buffer!);
+  if (hasVideo) {
+    buffer.write("jpeg", buffer.indexOf("vp09", buffer.indexOf("stsd")), "latin1");
+  }
+  return {
+    name: hasVideo ? "camera.mov" : "audio.mov",
+    mimeType: "video/quicktime",
+    buffer,
+  };
 };

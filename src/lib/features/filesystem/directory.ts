@@ -4,6 +4,7 @@ import { isTRPCClientError, trpc } from "#trpc/client.ts";
 import { FilesystemCache } from "./cache.svelte.ts";
 import { toDirectoryInfo, toFileInfo, type DirectoryDto } from "./dto.ts";
 import { encryptName, generateEntryKeys } from "./metadata.ts";
+import { cancelRendition } from "./rendition.svelte.ts";
 import { useResource } from "./resource.svelte.ts";
 import type { DataKey, DirectoryInfo, MaybeDirectoryInfo } from "./types.ts";
 
@@ -128,6 +129,7 @@ export const renameDirectory = async (
 
 export const deleteDirectory = async (directory: { id: number; parentId: DirectoryId }) => {
   const { deletedFiles } = await trpc.directory.delete.mutate({ id: directory.id });
+  deletedFiles.forEach(cancelRendition);
   cache.evict(directory.id);
   invalidateDirectory(directory.parentId);
 

@@ -5,6 +5,7 @@ import { FilesystemCache } from "./cache.svelte.ts";
 import { invalidateDirectory } from "./directory.ts";
 import { toFileInfo, toFileWithCategoriesInfo, type FileDto } from "./dto.ts";
 import { encryptName } from "./metadata.ts";
+import { cancelRendition } from "./rendition.svelte.ts";
 import { useResource } from "./resource.svelte.ts";
 import type { DataKey, FileInfo, MaybeFileInfo } from "./types.ts";
 
@@ -161,6 +162,7 @@ export const renameFile = async (
 
 export const deleteFile = async (file: { id: number; parentId: DirectoryId }) => {
   await trpc.file.delete.mutate({ id: file.id });
+  cancelRendition(file.id);
   cache.evict(file.id);
   invalidateDirectory(file.parentId);
 

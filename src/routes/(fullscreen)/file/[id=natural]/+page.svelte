@@ -55,6 +55,7 @@
   let renditionUrl: string | undefined = $state();
   let unplayableTrack: "video" | "audio" | undefined = $state();
   let conversionSupport: ConversionSupport | undefined = $state();
+  let interruptedPlayback: { time: number; isPaused: boolean } | undefined;
   let isConvertible = $derived(conversionSupport === "supported" || conversionSupport === "silent");
 
   const convertHeicToJpeg = async () => {
@@ -72,20 +73,35 @@
     // The original file may still be playable (e.g. offline)
     const url = await getFileRenditionStreamUrl(file).catch(() => null);
     if (url && file.id === data.id) {
+      if (videoElement?.videoWidth) {
+        interruptedPlayback = { time: videoElement.currentTime, isPaused: videoElement.paused };
+      }
       renditionUrl = url;
       unplayableTrack = undefined;
       conversionSupport = undefined;
     }
   };
 
+  const resumePlayback = () => {
+    if (!interruptedPlayback || !videoElement) return;
+
+    const { time, isPaused } = interruptedPlayback;
+    interruptedPlayback = undefined;
+    videoElement.currentTime = time;
+    if (!isPaused) {
+      void videoElement.play().catch(console.error);
+    }
+  };
+
+  // Browsers ignore unsupported tracks instead of failing, as long as another one is playable
   const checkPlayability = async (isVideoPlayable: boolean) => {
-    if (!isVideoPlayable) {
-      unplayableTrack = "video";
-      if (renditionUrl) {
+    if (renditionUrl) {
+      if (!isVideoPlayable) {
+        unplayableTrack = "video";
         conversionSupport = "unsupported"; // Already converted
       }
+      return;
     }
-    if (renditionUrl) return;
 
     const file = info as FileInfo;
     // Let the user try if unknown (e.g. offline)
@@ -95,10 +111,14 @@
     if (file.id !== data.id || renditionUrl) return;
 
     conversionSupport = support;
-    // Browsers play videos without sound instead of failing
-    if (isVideoPlayable && support !== "unnecessary") {
-      unplayableTrack = "audio";
+    if (support !== "unnecessary") {
+      unplayableTrack = isVideoPlayable ? "audio" : "video";
     }
+  };
+
+  const handleVideoError = () => {
+    unplayableTrack = "video";
+    void checkPlayability(false);
   };
 
   const convertVideo = () =>
@@ -155,6 +175,7 @@
     renditionUrl = undefined;
     unplayableTrack = undefined;
     conversionSupport = undefined;
+    interruptedPlayback = undefined;
   });
 
   $effect(() => {
@@ -264,8 +285,9 @@
               <video
                 bind:this={videoElement}
                 src={renditionUrl ?? fileUrl}
-                onloadeddata={() => checkPlayability(true)}
-                onerror={() => checkPlayability(false)}
+                onloadedmetadata={resumePlayback}
+                onloadeddata={() => checkPlayability(videoElement!.videoWidth > 0)}
+                onerror={handleVideoError}
                 controls
                 muted
                 class="aspect-[auto_16/9] max-h-[60svh] w-full bg-black object-contain"

@@ -13,6 +13,7 @@ import type { ConversionPlan, MediaSource } from "#lib/client/media/transcoding/
 import { deleteDirectory, getFile } from "#lib/client/storage/opfs.ts";
 import { withWakeLock } from "#lib/client/wake-lock.ts";
 import {
+  getFileRenditionStreamUrl,
   getFileStreamUrl,
   uploadFileRendition,
   uploadFileThumbnail,
@@ -57,9 +58,12 @@ const resolvePlan = async (
     signal?: AbortSignal;
   },
 ): Promise<{ plan?: ConversionPlan; support: ConversionSupport }> => {
-  const plan = planConversion(await inspectMedia(source, { signal }), { isPlayable, canPlayCodec });
+  const media = await inspectMedia(source, { signal });
+  const plan = planConversion(media, { isPlayable, canPlayCodec });
   if (!plan) {
-    return { support: isPlayable ? "unnecessary" : "unsupported" };
+    // Files may only have audio, even if their types are of videos
+    const isAudio = !!media && !media.hasVideo;
+    return { support: isPlayable || isAudio ? "unnecessary" : "unsupported" };
   } else if (isAutomatic && (plan.type === "legacy" || plan.transcodesVideo)) {
     return { support: "unnecessary" };
   } else if (plan.type === "standard") {
@@ -103,6 +107,10 @@ const createRendition = limitFunction(
     isPlayable: boolean,
     signal: AbortSignal,
   ) => {
+    signal.throwIfAborted();
+    // Other devices may have converted it, or the previous query may have failed
+    if (await getFileRenditionStreamUrl(file)) return;
+
     signal.throwIfAborted();
     states.set(file.id, { status: "converting", progress: 0 });
 

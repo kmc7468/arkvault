@@ -3,6 +3,7 @@ import { readFile } from "fs/promises";
 import { ATRAC3_FORMAT_TAG, replaceAudioCodec, replaceVideoCodec } from "../helpers/avi.ts";
 import { App, sha256 } from "./support/app.ts";
 import {
+  createCameraVideoAsset,
   createMediaAssets,
   createSilentVideoAsset,
   loadFixture,
@@ -94,6 +95,33 @@ for (const { name, mimeType, width, height, hasAudio } of [
   });
 }
 
+test("offers to convert videos of which only the sound is played", async () => {
+  const asset = await createCameraVideoAsset();
+  await app.upload([asset]);
+  const fileId = await app.openFile(asset.name);
+
+  await expect(app.text("이 기기에서 재생할 수 없는 동영상이에요.")).toBeVisible();
+  await app.text("변환하기").click();
+
+  expect(await expectRenditionPlayed(fileId)).toMatchObject({ width: 320, height: 240 });
+  expect((await getRenditionCodecs(fileId)).audio_codec).toMatch(/^(mp4a\.|opus$)/);
+});
+
+test("doesn't offer to convert playable files which only have audio", async () => {
+  const asset = await createCameraVideoAsset({ hasVideo: false });
+  await app.upload([asset]);
+  await app.openFile(asset.name);
+
+  const video = app.page.locator("video");
+  await expect
+    .poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState))
+    .toBeGreaterThanOrEqual(HAVE_CURRENT_DATA);
+  await app.page.waitForTimeout(1000); // Until the codecs are checked
+  await expect(app.text("이 기기에서 재생할 수 없는 동영상이에요.")).toBeHidden();
+  await expect(video).toBeVisible();
+  await expectNotConvertible();
+});
+
 test("doesn't offer to convert playable videos", async () => {
   const { video } = await createMediaAssets(app.page);
   await app.upload([{ ...video, name: "playable.webm" }]);
@@ -131,10 +159,13 @@ test("offers to convert videos which are played without sound", async () => {
   await app.openFile(asset.name);
   await expect(app.page.locator("video")).toBeVisible();
   await expect(notice).toBeVisible();
+  const video = app.page.locator("video");
+  await video.evaluate((element: HTMLVideoElement) => (element.currentTime = 0.5));
 
   await app.page.locator("div.sticky button").last().click();
   await app.text("재생용으로 변환").click();
   await expectRenditionPlayed(fileId);
+  expect(await video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBe(0.5);
   await expect(notice).toBeHidden();
   await expectNotConvertible();
   expect((await getRenditionCodecs(fileId)).audio_codec).toMatch(/^(mp4a\.|opus$)/);
@@ -200,6 +231,50 @@ test("cancels a conversion without leaving temporary files", async () => {
   await expect(app.text("동영상을 변환하지 못했어요.")).toBeHidden();
   await expect.poll(() => app.listUploadCaches()).toEqual([]);
   expect(await getRenditionCount(fileId)).toBe(0);
+});
+
+test("doesn't convert again if there is already a rendition", async () => {
+  const { buffer, ...asset } = await loadFixture("xvid.avi", "video/avi");
+  const name = "converted.avi";
+  await app.upload([{ ...asset, name, buffer: Buffer.concat([buffer, Buffer.alloc(1)]) }]);
+  const fileId = await app.openFile(name);
+  await app.text("변환하기").click();
+  await expectRenditionPlayed(fileId);
+
+  await app.page.route(/file\.rendition/, (route) => route.abort());
+  await app.openFile(name);
+  await expect(app.text("변환하기")).toBeVisible();
+  await app.page.unroute(/file\.rendition/);
+  let isUploadStarted = false;
+  await app.page.route(/startFileRenditionUpload/, (route) => {
+    isUploadStarted = true;
+    return route.continue();
+  });
+  await app.text("변환하기").click();
+
+  await expectRenditionPlayed(fileId);
+  await app.page.unroute(/startFileRenditionUpload/);
+  expect(isUploadStarted).toBe(false);
+});
+
+test("cancels the conversion when the file is deleted", async () => {
+  const { buffer, ...asset } = await loadFixture("dvd.vob", "");
+  const name = "deleted.vob";
+  await app.upload([{ ...asset, name, buffer: Buffer.concat(Array(90).fill(buffer)) }]);
+  await app.openFile(name);
+  await app.text("변환하기").click();
+  await expect(app.text("재생용으로 변환하는 중")).toBeVisible();
+
+  await app.page.goBack(); // Conversions stop if the page is reloaded
+  await app.openMenu(name);
+  await app.text("삭제하기").click();
+  await app.text("삭제할게요").click();
+
+  await expect(app.row(name)).toBeHidden();
+  await expect.poll(() => app.listUploadCaches()).toEqual([]);
+  // Checked only once, as toasts disappear by themselves
+  await app.page.waitForTimeout(500);
+  expect(await app.text("동영상을 변환하지 못했어요.").count()).toBe(0);
 });
 
 test("deletes the rendition with the file", async () => {

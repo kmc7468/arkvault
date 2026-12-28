@@ -54,6 +54,7 @@ export interface LibAV {
   AVFormatContext_start_timehi(context: number): number;
 
   AVCodecParameters_color_space(codecpar: number): number;
+  AVCodecParameters_color_trc(codecpar: number): number;
 
   ff_init_decoder(
     codecId: number,
@@ -80,6 +81,7 @@ export interface LibAV {
   ): LibAVFrame[];
 
   av_packet_alloc(): number;
+  av_packet_free_js(packet: number): void;
   AVFrame_width(frame: number): number;
   AVFrame_height(frame: number): number;
   AVFrame_format(frame: number): number;
