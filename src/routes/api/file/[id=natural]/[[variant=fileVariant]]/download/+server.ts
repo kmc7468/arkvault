@@ -4,13 +4,16 @@ import { FileService } from "#lib/server/services/index.ts";
 import { parseRangeHeader, getContentRangeHeader } from "#lib/shared/http.ts";
 import type { RequestEvent, RequestHandler } from "./$types";
 
+const streamGetters = {
+  thumbnail: FileService.getFileThumbnailStream,
+  rendition: FileService.getFileRenditionStream,
+};
+
 const downloadHandler = async ({ locals, params, request }: RequestEvent) => {
   const { userId } = await authorize(locals, "activeClient");
-  const { id } = params;
+  const { id, variant } = params;
 
-  const getStream = params.thumbnail
-    ? FileService.getFileThumbnailStream
-    : FileService.getFileStream;
+  const getStream = variant ? streamGetters[variant] : FileService.getFileStream;
   const { encContentStream, range, isRangeRequest } = await getStream(
     userId,
     id,

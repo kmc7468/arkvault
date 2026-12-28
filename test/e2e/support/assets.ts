@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { randomBytes } from "crypto";
+import { readFile } from "fs/promises";
 
 export interface Asset {
   name: string;
@@ -53,3 +54,68 @@ export const createLargeAsset = (): Asset => ({
   mimeType: "application/octet-stream",
   buffer: randomBytes(9 * 1024 * 1024 + 123),
 });
+
+export const loadFixture = async (name: string, mimeType: string): Promise<Asset> => ({
+  name,
+  mimeType,
+  buffer: await readFile(new URL(`../../fixtures/${name}`, import.meta.url)),
+});
+
+const readBundle = (path: string) =>
+  readFile(new URL(`../../../node_modules/${path}`, import.meta.url), "utf8");
+
+// Generates a video whose AC-3 audio track isn't supported by browsers
+export const createSilentVideoAsset = async (page: Page): Promise<Asset> => {
+  const bundles = {
+    mediabunny: await readBundle("mediabunny/dist/bundles/mediabunny.mjs"),
+    ac3: await readBundle("@mediabunny/ac3/dist/bundles/mediabunny-ac3.mjs"),
+  };
+  const mkv = await page.evaluate(async ({ mediabunny, ac3 }) => {
+    const toUrl = (code: string) =>
+      URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+    const mediabunnyUrl = toUrl(mediabunny);
+    const { registerAc3Encoder } = await import(
+      toUrl(ac3.replaceAll(/from\s*["']mediabunny["']/g, `from "${mediabunnyUrl}"`))
+    );
+    const {
+      AudioSample,
+      AudioSampleSource,
+      BufferTarget,
+      MkvOutputFormat,
+      Output,
+      Quality,
+      VideoSample,
+      VideoSampleSource,
+    } = await import(mediabunnyUrl);
+    registerAc3Encoder();
+
+    const output = new Output({ format: new MkvOutputFormat(), target: new BufferTarget() });
+    const quality = new Quality("medium");
+    const videoSource = new VideoSampleSource({ codec: "vp9", quality });
+    const audioSource = new AudioSampleSource({ codec: "ac3", quality });
+    output.addVideoTrack(videoSource);
+    output.addAudioTrack(audioSource);
+    await output.start();
+
+    const canvas = new OffscreenCanvas(320, 240);
+    const context = canvas.getContext("2d")!;
+    for (let frame = 0; frame < 30; frame++) {
+      context.fillStyle = `hsl(${frame * 12}, 80%, 50%)`;
+      context.fillRect(0, 0, 320, 240);
+      await videoSource.add(new VideoSample(canvas, { timestamp: frame / 30, duration: 1 / 30 }));
+    }
+    const data = Float32Array.from({ length: 48000 }, (_, i) => Math.sin(i / 20) * 0.3);
+    await audioSource.add(
+      new AudioSample({
+        data,
+        format: "f32",
+        numberOfChannels: 1,
+        sampleRate: 48000,
+        timestamp: 0,
+      }),
+    );
+    await output.finalize();
+    return new Uint8Array(output.target.buffer).toBase64();
+  }, bundles);
+  return { name: "silent.mkv", mimeType: "video/x-matroska", buffer: Buffer.from(mkv, "base64") };
+};

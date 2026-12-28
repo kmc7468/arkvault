@@ -1,7 +1,7 @@
 import { includeIgnoreFile } from "@eslint/compat";
 import js from "@eslint/js";
 import { loadConfig } from "@sveltejs/load-config";
-import { defineConfig } from "eslint/config";
+import { defineConfig, globalIgnores } from "eslint/config";
 import prettier from "eslint-config-prettier";
 import svelte from "eslint-plugin-svelte";
 import tailwind from "eslint-plugin-tailwindcss";
@@ -28,6 +28,7 @@ const defineImportBoundaries = (boundaries) =>
 
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
+  globalIgnores(["vendor/libav/libav.mjs"]),
   js.configs.recommended,
   ...ts.configs.recommended,
   ...svelte.configs.recommended,

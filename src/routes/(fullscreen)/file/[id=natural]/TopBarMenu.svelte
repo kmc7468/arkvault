@@ -8,11 +8,13 @@
   import IconFavoriteOutline from "~icons/material-symbols/favorite-outline";
   import IconFolderOpen from "~icons/material-symbols/folder-open";
   import IconCloudDownload from "~icons/material-symbols/cloud-download";
+  import IconVideoSettings from "~icons/material-symbols/video-settings";
 
   interface Props {
     directoryId?: "root" | number;
     isFavorite?: boolean;
     isOpen: boolean;
+    onConvertClick?: () => void;
     onDownloadClick?: () => void;
     onToggleFavorite?: () => void;
   }
@@ -21,6 +23,7 @@
     directoryId,
     isFavorite,
     isOpen = $bindable(),
+    onConvertClick,
     onDownloadClick,
     onToggleFavorite,
   }: Props = $props();
@@ -66,6 +69,9 @@
       {/if}
       {#if onDownloadClick}
         {@render menuButton(IconCloudDownload, "다운로드", onDownloadClick)}
+      {/if}
+      {#if onConvertClick}
+        {@render menuButton(IconVideoSettings, "재생용으로 변환", onConvertClick)}
       {/if}
     </div>
   </div>

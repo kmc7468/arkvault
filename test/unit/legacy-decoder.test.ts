@@ -1,0 +1,113 @@
+import { openAsBlob } from "fs";
+import { fileURLToPath } from "url";
+import { describe, expect, it } from "vitest";
+import { createBlobSource } from "#lib/client/media/transcoding/byte-source.ts";
+import {
+  LEGACY_AUDIO_CHANNELS,
+  LEGACY_AUDIO_SAMPLE_RATE,
+  openLegacyMedia,
+  type DecodedVideoFrame,
+} from "#lib/client/media/transcoding/legacy-decoder.ts";
+
+const wasmPath = fileURLToPath(new URL("../../vendor/libav/libav.wasm", import.meta.url));
+
+const decodeAll = async (blob: Blob) => {
+  const video: DecodedVideoFrame[] = [];
+  let audioDuration = 0;
+  let maxAmplitude = 0;
+  const { decode } = await openLegacyMedia(createBlobSource(blob), wasmPath);
+  for await (const frame of decode()) {
+    if (frame.type === "video") {
+      video.push(frame);
+    } else {
+      audioDuration += frame.data.length / LEGACY_AUDIO_CHANNELS / LEGACY_AUDIO_SAMPLE_RATE;
+      maxAmplitude = frame.data.reduce(
+        (max, value) => Math.max(max, Math.abs(value)),
+        maxAmplitude,
+      );
+    }
+  }
+  return { video, audioDuration, maxAmplitude };
+};
+
+const openFixture = (name: string) =>
+  openAsBlob(fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url)));
+
+// Every fixture is 2 seconds long at 25 fps, with a 440 Hz tone of amplitude 0.3
+describe("openLegacyMedia", () => {
+  it.each([
+    { name: "xvid.avi", width: 320, height: 240, hasAudio: true },
+    { name: "mjpeg.avi", width: 320, height: 240, hasAudio: true },
+    { name: "dvd.vob", width: 854, height: 480, hasAudio: true }, // 720x480 of 16:9
+    { name: "video.wmv", width: 320, height: 240, hasAudio: true },
+    { name: "video.flv", width: 320, height: 240, hasAudio: false },
+  ])("decodes $name", async ({ name, width, height, hasAudio }) => {
+    const { video, audioDuration, maxAmplitude } = await decodeAll(await openFixture(name));
+
+    expect(video.length).toBeGreaterThanOrEqual(48);
+    expect(video.length).toBeLessThanOrEqual(50);
+    expect(video.every((frame) => frame.width === width && frame.height === height)).toBe(true);
+    expect(video[0]!.data).toHaveLength((width * height * 3) / 2);
+    expect(video[0]!.timestamp).toBeLessThan(0.1);
+    expect(video.at(-1)!.timestamp).toBeCloseTo(1.96, 0);
+    video.slice(1).forEach(({ timestamp }, i) => {
+      expect(timestamp - video[i]!.timestamp).toBeCloseTo(0.04, 1);
+    });
+
+    if (hasAudio) {
+      expect(audioDuration).toBeCloseTo(2, 0);
+      expect(maxAmplitude).toBeGreaterThan(0.2);
+      expect(maxAmplitude).toBeLessThan(0.5);
+    } else {
+      expect(audioDuration).toBe(0);
+    }
+  });
+
+  it("deinterlaces interlaced videos", async () => {
+    const { video } = await decodeAll(await openFixture("dvd.vob"));
+
+    // Moving edges are combed unless deinterlaced
+    const { data, width, height } = video[20]!;
+    let combed = 0;
+    for (let y = 1; y < height - 1; y++) {
+      for (let x = 0; x < width; x++) {
+        const [above, current, below] = [-1, 0, 1].map((dy) => data[(y + dy) * width + x]!);
+        if (Math.abs(above! - below!) < 20 && Math.abs(current! - above!) > 60) combed++;
+      }
+    }
+    expect(combed).toBeLessThan(100);
+  });
+
+  it("continues after the timestamps restart in the middle", async () => {
+    const fixture = await openFixture("dvd.vob");
+
+    const { video, audioDuration } = await decodeAll(new Blob([fixture, fixture, fixture]));
+
+    expect(video.length).toBeGreaterThan(135);
+    expect(video.at(-1)!.timestamp).toBeGreaterThan(5.5);
+    expect(video.at(-1)!.timestamp).toBeLessThan(6.5);
+    expect(audioDuration).toBeGreaterThan(5.5);
+  });
+
+  it("skips corrupted parts", async () => {
+    const fixture = new Uint8Array(await (await openFixture("xvid.avi")).arrayBuffer());
+    fixture.fill(0xff, 60_000, 70_000);
+
+    const { video } = await decodeAll(new Blob([fixture]));
+
+    expect(video.length).toBeGreaterThan(25);
+  });
+
+  it("rejects files which aren't videos", async () => {
+    await expect(decodeAll(new Blob([new Uint8Array(100_000)]))).rejects.toThrow();
+  });
+
+  it("rejects if reading the file fails", async () => {
+    const source = {
+      size: 100_000,
+      read: () => Promise.reject(new Error("Failed to read")),
+    };
+
+    await expect(openLegacyMedia(source, wasmPath)).rejects.toThrow();
+  });
+});

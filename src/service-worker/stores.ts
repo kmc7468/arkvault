@@ -1,20 +1,27 @@
-import { MAX_PREPARED_FILES, type FileMetadata } from "#lib/shared/service-worker.ts";
+import {
+  MAX_PREPARED_FILES,
+  getDecryptedFileUrl,
+  type FileContentId,
+  type FileMetadata,
+} from "#lib/shared/service-worker.ts";
 
-const fileMetadata = new Map<number, FileMetadata>();
+const fileMetadata = new Map<string, FileMetadata>();
 
 export const fileMetadataStore = {
-  get(fileId: number) {
-    const metadata = fileMetadata.get(fileId);
+  get(contentId: FileContentId) {
+    const url = getDecryptedFileUrl(contentId);
+    const metadata = fileMetadata.get(url);
     if (metadata) {
       // Move to the end (LRU)
-      fileMetadata.delete(fileId);
-      fileMetadata.set(fileId, metadata);
+      fileMetadata.delete(url);
+      fileMetadata.set(url, metadata);
     }
     return metadata;
   },
-  set(fileId: number, metadata: FileMetadata) {
-    fileMetadata.delete(fileId);
-    fileMetadata.set(fileId, metadata);
+  set(contentId: FileContentId, metadata: FileMetadata) {
+    const url = getDecryptedFileUrl(contentId);
+    fileMetadata.delete(url);
+    fileMetadata.set(url, metadata);
 
     while (fileMetadata.size > MAX_PREPARED_FILES) {
       fileMetadata.delete(fileMetadata.keys().next().value!);

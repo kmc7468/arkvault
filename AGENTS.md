@@ -25,6 +25,7 @@ pnpm format
 pnpm test                   # server 프로젝트는 Docker 필요
 pnpm test --project unit    # Docker 불필요
 pnpm test:e2e -g "cache"    # Docker 필요. 인자는 Playwright로 전달
+pnpm build:libav            # Docker 필요. `vendor/libav`의 구성을 바꿨을 때만 실행하고 결과물도 커밋
 ```
 
 - 작업을 마치기 전에 `check`, `lint`, `test`를 실행한다. 업로드, 다운로드, 캐시, 서비스 워커, 인증을 건드렸다면 `test:e2e`도 실행한다.

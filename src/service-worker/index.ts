@@ -11,10 +11,11 @@ self.addEventListener("message", (event) => {
   const message: ServiceWorkerMessage = event.data;
   switch (message.type) {
     case "decryption-prepare":
-      fileMetadataStore.set(message.fileId, message);
+      fileMetadataStore.set(message, message);
       event.source?.postMessage({
         type: "decryption-ready",
         fileId: message.fileId,
+        variant: message.variant,
       } satisfies ServiceWorkerResponse);
       break;
     default: {

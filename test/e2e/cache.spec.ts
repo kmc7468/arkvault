@@ -12,16 +12,6 @@ let video: Asset;
 let large: Asset;
 let fileIds: Map<string, number>;
 
-const listUploadCaches = () =>
-  app.page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    const cache = await root.getDirectoryHandle("cache", { create: true });
-    const upload = await cache.getDirectoryHandle("upload", { create: true });
-    const names: string[] = [];
-    for await (const name of upload.keys()) names.push(name);
-    return names;
-  });
-
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async ({ browser }) => {
@@ -42,7 +32,7 @@ test("caches uploaded files in chunks without leaving temporary directories", as
   for (const asset of [image, video, large]) {
     await app.expectCached(fileIds.get(asset.mimeType)!, asset);
   }
-  expect(await listUploadCaches()).toEqual([]);
+  expect(await app.listUploadCaches()).toEqual([]);
 });
 
 test("caches only the requested chunks and then combines the cache with the server", async () => {
@@ -123,5 +113,5 @@ test("deletes legacy caches and stale upload directories on startup", async () =
       }),
     )
     .toBe(false);
-  await expect.poll(listUploadCaches).toEqual([expect.stringMatching(/-fresh$/)]);
+  await expect.poll(() => app.listUploadCaches()).toEqual([expect.stringMatching(/-fresh$/)]);
 });

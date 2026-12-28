@@ -7,6 +7,7 @@ import {
   type HmacSecret,
   type MasterKey,
 } from "#lib/client/keys/index.ts";
+import { getContentType } from "#lib/client/media/content-type.ts";
 import { readExifDateTime } from "#lib/client/media/exif.ts";
 import { generateThumbnail } from "#lib/client/media/thumbnail.ts";
 import { uploadBlob } from "#lib/client/transfer/chunked-upload.ts";
@@ -42,7 +43,15 @@ export interface FileUploadState {
 
 export type LiveFileUploadState = FileUploadState & { status: LiveStatus };
 
-const scheduler = new Scheduler<{ fileId: number; thumbnailBuffer?: ArrayBuffer } | undefined>();
+interface UploadedFile {
+  fileId: number;
+  contentType: string;
+  dataKey: CryptoKey;
+  dataKeyVersion: Date;
+  thumbnailBuffer?: ArrayBuffer;
+}
+
+const scheduler = new Scheduler<UploadedFile | undefined>();
 let uploadingFiles: FileUploadState[] = $state([]);
 
 const isFileUploading = (file: FileUploadState): file is LiveFileUploadState => {
@@ -81,12 +90,6 @@ const requestDuplicateFileScan = limitFunction(
   },
   { concurrency: 1 },
 );
-
-const getFileType = (file: File) => {
-  if (file.type) return file.type;
-  if (file.name.endsWith(".heic")) return "image/heic";
-  throw new Error("Unknown file type");
-};
 
 interface FileMetadata {
   parentId: "root" | number;
@@ -173,7 +176,7 @@ const requestFileUpload = limitFunction(
       throw e;
     }
 
-    await cache.commit(fileId).catch(console.error);
+    await cache.commit({ fileId, variant: "original" }).catch(console.error);
 
     if (thumbnailBuffer) {
       try {
@@ -223,7 +226,7 @@ export const uploadFile = async (
         return;
       }
 
-      const fileType = getFileType(file);
+      const fileType = getContentType(file);
       const fileMetadata: FileMetadata = {
         parentId,
         name: file.name,
@@ -249,7 +252,7 @@ export const uploadFile = async (
         dataKeyVersion,
       );
 
-      return { fileId, thumbnailBuffer };
+      return { fileId, contentType: fileType, dataKey, dataKeyVersion, thumbnailBuffer };
     } catch (e) {
       state.status = "error";
       throw e;

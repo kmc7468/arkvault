@@ -32,6 +32,15 @@ interface ThumbnailUploadSession extends BaseUploadSession {
   dekVersion: Date;
 }
 
+interface RenditionUploadSession extends BaseUploadSession {
+  type: "rendition";
+  fileId: number;
+  dekVersion: Date;
+  contentType: string;
+}
+
+type UploadSession = FileUploadSession | ThumbnailUploadSession | RenditionUploadSession;
+
 const createBitmap = (totalChunks: number) => Buffer.alloc(Math.ceil(totalChunks / 8));
 
 export const createFileUploadSession = async (
@@ -81,9 +90,28 @@ export const createThumbnailUploadSession = async (
     .execute();
 };
 
-const toUploadSession = (
-  session: Selectable<UploadSessionTable>,
-): FileUploadSession | ThumbnailUploadSession => {
+export const createRenditionUploadSession = async (
+  executor: Executor,
+  params: Omit<RenditionUploadSession, "type" | "bitmap" | "uploadedChunks">,
+) => {
+  await executor
+    .insertInto("upload_session")
+    .values({
+      id: params.id,
+      type: "rendition",
+      user_id: params.userId,
+      path: params.path,
+      bitmap: createBitmap(params.totalChunks),
+      total_chunks: params.totalChunks,
+      expires_at: params.expiresAt,
+      file_id: params.fileId,
+      data_encryption_key_version: params.dekVersion,
+      content_type: params.contentType,
+    })
+    .execute();
+};
+
+const toUploadSession = (session: Selectable<UploadSessionTable>): UploadSession => {
   const base = {
     id: session.id,
     userId: session.user_id,
@@ -107,12 +135,20 @@ const toUploadSession = (
       encCreatedAt: session.encrypted_created_at,
       encLastModifiedAt: session.encrypted_last_modified_at!,
     };
-  } else {
+  } else if (session.type === "thumbnail") {
     return {
       ...base,
       type: "thumbnail",
       fileId: session.file_id!,
       dekVersion: session.data_encryption_key_version!,
+    };
+  } else {
+    return {
+      ...base,
+      type: "rendition",
+      fileId: session.file_id!,
+      dekVersion: session.data_encryption_key_version!,
+      contentType: session.content_type!,
     };
   }
 };

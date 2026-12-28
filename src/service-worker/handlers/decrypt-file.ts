@@ -20,12 +20,16 @@ import {
   type ByteRange,
   type RangeRequest,
 } from "#lib/shared/http.ts";
-import { DECRYPTED_FILE_URL_PREFIX, type FileMetadata } from "#lib/shared/service-worker.ts";
+import {
+  parseDecryptedFileUrl,
+  type FileContentId,
+  type FileMetadata,
+} from "#lib/shared/service-worker.ts";
 import { getFileMetadata } from "../modules/metadata.ts";
 import { trackDownloadProgress } from "../modules/progress.ts";
 
 interface StreamRequest {
-  fileId: number;
+  contentId: FileContentId;
   clientId: string;
   rangeRequest?: RangeRequest;
   downloadFilename?: string;
@@ -106,7 +110,7 @@ const getSegmentRange = (
 };
 
 async function* readCachedSegment(
-  fileId: number,
+  contentId: FileContentId,
   layout: FileCacheLayout,
   segment: Segment,
   range: ByteRange,
@@ -117,7 +121,7 @@ async function* readCachedSegment(
     chunkIndex <= segment.lastChunkIndex;
     chunkIndex++
   ) {
-    const chunk = await readCachedChunk(fileId, chunkIndex);
+    const chunk = await readCachedChunk(contentId, chunkIndex);
     if (!chunk) {
       throw new Error("Cached chunk not found");
     }
@@ -129,9 +133,13 @@ async function* readCachedSegment(
   }
 }
 
-const getEncContentSize = async (fileId: number, metadata: FileMetadata) => {
+const getDownloadUrl = ({ fileId, variant }: FileContentId) => {
+  return `/api/file/${fileId}/${variant === "rendition" ? "rendition/" : ""}download`;
+};
+
+const getEncContentSize = async (contentId: FileContentId, metadata: FileMetadata) => {
   if (metadata.encContentSize === undefined) {
-    const res = await fetch(`/api/file/${fileId}/download`, { method: "HEAD" });
+    const res = await fetch(getDownloadUrl(contentId), { method: "HEAD" });
     const encContentSize = parseInt(res.headers.get("Content-Length") ?? "", 10);
     if (!res.ok || isNaN(encContentSize)) {
       throw new Error("Failed to get the file size");
@@ -152,10 +160,10 @@ async function* fetchSegment(
   const encryptedRange = getEncryptedRange(
     segmentRange.start,
     segmentRange.end,
-    await getEncContentSize(request.fileId, metadata),
+    await getEncContentSize(request.contentId, metadata),
     metadata.isLegacy,
   );
-  const res = await fetch(`/api/file/${request.fileId}/download`, {
+  const res = await fetch(getDownloadUrl(request.contentId), {
     headers: { Range: `bytes=${encryptedRange.start}-${encryptedRange.end}` },
   });
   if (res.status !== 206 || !res.body) {
@@ -171,7 +179,7 @@ async function* fetchSegment(
       isLegacy: metadata.isLegacy,
       // Await to apply backpressure. Caching errors shouldn't fail the download.
       onChunk: (chunkIndex, chunk) =>
-        storeCachedChunk(request.fileId, chunkIndex, chunk, layout).catch(console.error),
+        storeCachedChunk(request.contentId, chunkIndex, chunk, layout).catch(console.error),
     }),
   );
 }
@@ -194,15 +202,15 @@ const toStream = (iterable: AsyncIterable<Uint8Array>) => {
 };
 
 const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetadata) => {
-  const { fileId, clientId, rangeRequest } = request;
+  const { contentId, clientId, rangeRequest } = request;
   // Completely cached files don't need the metadata
-  const cacheIndex = await getFileCacheIndexOf(fileId);
+  const cacheIndex = await getFileCacheIndexOf(contentId);
   let layout: FileCacheLayout;
   if (cacheIndex?.isComplete) {
     layout = { totalSize: cacheIndex.totalSize, chunkCount: cacheIndex.chunkCount };
   } else if (metadata) {
     try {
-      const encContentSize = await getEncContentSize(fileId, metadata);
+      const encContentSize = await getEncContentSize(contentId, metadata);
       const totalSize = getDecryptedSize(encContentSize, metadata.isLegacy);
       layout = { totalSize, chunkCount: metadata.isLegacy ? 1 : getChunkCount(totalSize) };
     } catch {
@@ -224,12 +232,12 @@ const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetada
   const segments = splitIntoSegments(
     getChunkIndex(range.start),
     getChunkIndex(range.end),
-    await getCachedChunkIndexes(fileId),
+    await getCachedChunkIndexes(contentId),
   );
   if (!metadata && segments.some(({ isCached }) => !isCached)) {
     return new Response("Decryption not prepared", { status: 400 });
   } else if (segments.some(({ isCached }) => isCached)) {
-    void touchFileCache(fileId);
+    void touchFileCache(contentId);
   }
 
   // Segments are read lazily
@@ -237,15 +245,19 @@ const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetada
     (async function* () {
       for (const segment of segments) {
         yield* segment.isCached
-          ? readCachedSegment(fileId, layout, segment, range)
+          ? readCachedSegment(contentId, layout, segment, range)
           : fetchSegment(request, metadata!, layout, segment, range);
       }
     })(),
   );
 
   // Report only when the whole content is fetched
-  if (!rangeRequest && segments.some(({ isCached }) => !isCached)) {
-    stream = trackDownloadProgress(stream, fileId, totalSize, clientId);
+  if (
+    contentId.variant === "original" &&
+    !rangeRequest &&
+    segments.some(({ isCached }) => !isCached)
+  ) {
+    stream = trackDownloadProgress(stream, contentId.fileId, totalSize, clientId);
   }
 
   return createResponse(stream, request, range, metadata?.contentType);
@@ -253,18 +265,18 @@ const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetada
 
 const decryptFileHandler = async (request: Request, clientId: string) => {
   const url = new URL(request.url);
-  const fileId = parseInt(url.pathname.slice(DECRYPTED_FILE_URL_PREFIX.length), 10);
-  if (isNaN(fileId)) {
+  const contentId = parseDecryptedFileUrl(url.pathname);
+  if (!contentId) {
     return new Response("Invalid file id", { status: 400 });
   }
 
   const streamRequest: StreamRequest = {
-    fileId,
+    contentId,
     clientId,
     rangeRequest: parseRangeHeader(request.headers.get("Range")),
     downloadFilename: url.searchParams.get("download") ?? undefined,
   };
-  return streamDecryptedFile(streamRequest, await getFileMetadata(fileId, clientId));
+  return streamDecryptedFile(streamRequest, await getFileMetadata(contentId, clientId));
 };
 
 export default decryptFileHandler;

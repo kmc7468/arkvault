@@ -1,4 +1,5 @@
 import { Dexie, type EntityTable } from "dexie";
+import type { FileContentId, FileVariant } from "#lib/shared/service-worker.ts";
 
 export interface FileCacheIndex {
   fileId: number;
@@ -12,6 +13,7 @@ export interface FileCacheIndex {
 
 const cacheIndex = new Dexie("cacheIndex") as Dexie & {
   fileCache: EntityTable<FileCacheIndex, "fileId">;
+  renditionCache: EntityTable<FileCacheIndex, "fileId">;
 };
 
 // Files were cached as single files before version 2
@@ -24,22 +26,33 @@ cacheIndex
     await trx.table("fileCache").clear();
   });
 
-export const getFileCacheIndex = async () => {
-  return await cacheIndex.fileCache.toArray();
+cacheIndex.version(3).stores({
+  renditionCache: "fileId",
+});
+
+const getTable = (variant: FileVariant) => {
+  return variant === "rendition" ? cacheIndex.renditionCache : cacheIndex.fileCache;
 };
 
-export const getFileCacheIndexOf = async (fileId: number) => {
-  return await cacheIndex.fileCache.get(fileId);
+export const getFileCacheIndex = async (variant: FileVariant) => {
+  return await getTable(variant).toArray();
 };
 
-export const storeFileCacheIndex = async (fileCacheIndex: FileCacheIndex) => {
-  await cacheIndex.fileCache.put(fileCacheIndex);
+export const getFileCacheIndexOf = async ({ fileId, variant }: FileContentId) => {
+  return await getTable(variant).get(fileId);
 };
 
-export const updateFileCacheRetrievedAt = async (fileId: number, lastRetrievedAt: Date) => {
-  await cacheIndex.fileCache.update(fileId, { lastRetrievedAt });
+export const storeFileCacheIndex = async (variant: FileVariant, fileCacheIndex: FileCacheIndex) => {
+  await getTable(variant).put(fileCacheIndex);
 };
 
-export const deleteFileCacheIndex = async (fileId: number) => {
-  await cacheIndex.fileCache.delete(fileId);
+export const updateFileCacheRetrievedAt = async (
+  { fileId, variant }: FileContentId,
+  lastRetrievedAt: Date,
+) => {
+  await getTable(variant).update(fileId, { lastRetrievedAt });
+};
+
+export const deleteFileCacheIndex = async ({ fileId, variant }: FileContentId) => {
+  await getTable(variant).delete(fileId);
 };

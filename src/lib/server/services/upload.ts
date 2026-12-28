@@ -112,6 +112,34 @@ export const startFileThumbnailUpload = async (
   });
 };
 
+const renditionAlreadyExistsError = () => new AppError("CONFLICT", "Rendition already exists");
+
+export const startFileRenditionUpload = async (params: {
+  userId: number;
+  fileId: number;
+  dekVersion: Date;
+  totalChunks: number;
+  contentType: string;
+}) => {
+  return await withReservedFile("library", params.userId, async (path) => {
+    const id = crypto.randomUUID();
+    await transaction(async (trx) => {
+      await ensureFileDekVersion(trx, params.userId, params.fileId, params.dekVersion);
+      if (await MediaRepo.getFileRendition(trx, params.userId, params.fileId)) {
+        throw renditionAlreadyExistsError();
+      }
+
+      await UploadRepo.createRenditionUploadSession(trx, {
+        ...params,
+        id,
+        path,
+        expiresAt: new Date(Date.now() + UPLOAD_EXPIRES),
+      });
+    });
+    return { uploadId: id };
+  });
+};
+
 export const uploadChunk = async (
   userId: number,
   sessionId: string,
@@ -144,7 +172,7 @@ export const uploadChunk = async (
   );
 };
 
-const getCompletedUploadSession = async <T extends "file" | "thumbnail">(
+const getCompletedUploadSession = async <T extends "file" | "thumbnail" | "rendition">(
   userId: number,
   uploadId: string,
   type: T,
@@ -158,6 +186,23 @@ const getCompletedUploadSession = async <T extends "file" | "thumbnail">(
   return session as Extract<NonNullable<typeof session>, { type: T }>;
 };
 
+const discardUploadSession = async (uploadId: string) => {
+  await transaction(async (trx) => {
+    await FileDeletionRepo.enqueueFileDeletions(
+      trx,
+      await UploadRepo.deleteUploadSession(trx, uploadId),
+    );
+  });
+  schedulePendingFileDeletions();
+};
+
+const ensureContentHash = async (uploadId: string, path: string, encContentHash: string) => {
+  if ((await hashFile(path)) !== encContentHash) {
+    await discardUploadSession(uploadId);
+    throw new AppError("CONFLICT", "Uploaded file corrupted");
+  }
+};
+
 export const completeFileUpload = async (
   userId: number,
   uploadId: string,
@@ -169,17 +214,7 @@ export const completeFileUpload = async (
     throw new AppError("BAD_REQUEST", "Invalid content HMAC");
   }
 
-  const hash = await hashFile(session.path);
-  if (hash !== encContentHash) {
-    await transaction(async (trx) => {
-      await FileDeletionRepo.enqueueFileDeletions(
-        trx,
-        await UploadRepo.deleteUploadSession(trx, uploadId),
-      );
-    });
-    schedulePendingFileDeletions();
-    throw new AppError("CONFLICT", "Uploaded file corrupted");
-  }
+  await ensureContentHash(uploadId, session.path, encContentHash);
 
   return await transaction(async (trx) => {
     // Lock the session to complete it only once
@@ -199,7 +234,7 @@ export const completeFileUpload = async (
       contentHmac,
       contentType: lockedSession.contentType,
       encContentIv: null,
-      encContentHash: hash,
+      encContentHash,
       encName: lockedSession.encName,
       encCreatedAt: lockedSession.encCreatedAt,
       encLastModifiedAt: lockedSession.encLastModifiedAt,
@@ -231,6 +266,41 @@ export const completeFileThumbnailUpload = async (userId: number, uploadId: stri
     await FileDeletionRepo.enqueueFileDeletions(trx, [oldPath]);
   });
   schedulePendingFileDeletions();
+};
+
+export const completeFileRenditionUpload = async (
+  userId: number,
+  uploadId: string,
+  encContentHash: string,
+  codecs: { videoCodec: string; audioCodec: string | null },
+) => {
+  const { path } = await getCompletedUploadSession(userId, uploadId, "rendition");
+  await ensureContentHash(uploadId, path, encContentHash);
+
+  const isCreated = await transaction(async (trx) => {
+    const session = await UploadRepo.lockUploadSession(trx, uploadId, userId);
+    if (session?.type !== "rendition") {
+      throw new AppError("NOT_FOUND", "Invalid upload id");
+    }
+
+    // Other devices may have uploaded another one in the meantime
+    await ensureFileDekVersion(trx, userId, session.fileId, session.dekVersion, "update");
+    if (await MediaRepo.getFileRendition(trx, userId, session.fileId)) return false;
+
+    await MediaRepo.createFileRendition(trx, {
+      fileId: session.fileId,
+      path: session.path,
+      contentType: session.contentType,
+      ...codecs,
+      encContentHash,
+    });
+    await UploadRepo.deleteUploadSession(trx, uploadId);
+    return true;
+  });
+  if (!isCreated) {
+    await discardUploadSession(uploadId);
+    throw renditionAlreadyExistsError();
+  }
 };
 
 export const cleanupExpiredUploadSessions = async () => {

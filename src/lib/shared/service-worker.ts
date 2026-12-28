@@ -1,5 +1,22 @@
 export const DECRYPTED_FILE_URL_PREFIX = "/_internal/decrypted-file/";
 
+// Renditions are playable copies of videos
+export type FileVariant = "original" | "rendition";
+
+export interface FileContentId {
+  fileId: number;
+  variant: FileVariant;
+}
+
+export const getDecryptedFileUrl = ({ fileId, variant }: FileContentId) => {
+  return `${DECRYPTED_FILE_URL_PREFIX}${fileId}${variant === "rendition" ? "/rendition" : ""}`;
+};
+
+export const parseDecryptedFileUrl = (pathname: string): FileContentId | null => {
+  const match = pathname.slice(DECRYPTED_FILE_URL_PREFIX.length).match(/^(\d+)(\/rendition)?$/);
+  return match && { fileId: Number(match[1]), variant: match[2] ? "rendition" : "original" };
+};
+
 export const MAX_PREPARED_FILES = 32;
 
 export interface FileMetadata {
@@ -10,20 +27,17 @@ export interface FileMetadata {
   contentType: string;
 }
 
-export interface DecryptionPrepareMessage extends FileMetadata {
+export interface DecryptionPrepareMessage extends FileMetadata, FileContentId {
   type: "decryption-prepare";
-  fileId: number;
 }
 
-export interface DecryptionReadyMessage {
+export interface DecryptionReadyMessage extends FileContentId {
   type: "decryption-ready";
-  fileId: number;
 }
 
 // The client replies with `FileMetadata | null` through the port
-export interface DecryptionMetadataRequestMessage {
+export interface DecryptionMetadataRequestMessage extends FileContentId {
   type: "decryption-metadata-request";
-  fileId: number;
 }
 
 export interface DownloadProgressMessage {
