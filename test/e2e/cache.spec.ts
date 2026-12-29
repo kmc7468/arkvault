@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile, writeFile } from "fs/promises";
 import { App, CHUNK_SIZE, sha256 } from "./support/app.ts";
-import { createLargeAsset, createMediaAssets, type Asset } from "./support/assets.ts";
+import { createLargeAsset, createMediaAssets, loadFixture, type Asset } from "./support/assets.ts";
 
 // Values of `HTMLMediaElement.readyState`, as DOM globals aren't available in tests
 const HAVE_CURRENT_DATA = 2;
@@ -82,6 +82,50 @@ test("replays cached videos from the cache instead of the server", async () => {
     expect((await app.fetchDecrypted(id)).hash).toBe(sha256(video.buffer));
   } finally {
     await writeFile(path, original);
+  }
+});
+
+test("caches files again after their caches are deleted without a reload", async () => {
+  const { page } = app;
+  const convertible = await loadFixture("xvid.avi", "video/avi");
+  await app.upload([convertible]);
+  await app.openListedFile(convertible.name);
+  await app.text("변환하기").click();
+  await expect(page.locator("video")).toHaveAttribute("src", /\/rendition$/);
+  await page.goBack();
+
+  const viewFile = async (name: string, variant: "file" | "rendition") => {
+    const id = await app.openListedFile(name);
+    if (variant === "rendition") {
+      await expect
+        .poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.readyState))
+        .toBeGreaterThanOrEqual(HAVE_CURRENT_DATA);
+    } else {
+      await expect(page.locator(`img[src^="/_internal/decrypted-file/${id}"]`)).toBeVisible();
+    }
+    await page.goBack();
+    await page.waitForURL(/\/directory/);
+    return id;
+  };
+
+  for (const { name, variant } of [
+    { name: image.name, variant: "file" },
+    { name: convertible.name, variant: "rendition" },
+  ] as const) {
+    const id = await viewFile(name, variant);
+    const cached = await app.readCache(id, variant);
+    expect(cached).toHaveProperty("0");
+
+    await app.text("전체").click();
+    await app.text("캐시").click();
+    await page.locator("div.h-14", { hasText: name }).locator("button").click();
+    await expect(app.text(name)).toBeHidden();
+    expect(await app.readCache(id, variant)).toEqual({});
+
+    await page.goBack();
+    await app.text("파일").click();
+    await viewFile(name, variant);
+    await expect.poll(() => app.readCache(id, variant)).toEqual(cached);
   }
 });
 

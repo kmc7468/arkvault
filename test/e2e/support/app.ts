@@ -189,28 +189,31 @@ export class App {
   }
 
   // Returns the hashes of the cached chunks of the file
-  async readCache(fileId: number) {
-    return await this.page.evaluate(async (fileId) => {
-      const chunks: Record<string, string> = {};
-      try {
-        const root = await navigator.storage.getDirectory();
-        const cache = await root.getDirectoryHandle("cache");
-        const files = await cache.getDirectoryHandle("file");
-        const directory = await files.getDirectoryHandle(String(fileId));
-        for await (const handle of directory.values()) {
-          if (handle.kind === "file" && /^\d+$/.test(handle.name)) {
-            const buffer = await (await (handle as FileSystemFileHandle).getFile()).arrayBuffer();
-            const digest = await crypto.subtle.digest("SHA-256", buffer);
-            chunks[handle.name] = Array.from(new Uint8Array(digest), (b) =>
-              b.toString(16).padStart(2, "0"),
-            ).join("");
+  async readCache(fileId: number, variant: "file" | "rendition" = "file") {
+    return await this.page.evaluate(
+      async ({ fileId, variant }) => {
+        const chunks: Record<string, string> = {};
+        try {
+          const root = await navigator.storage.getDirectory();
+          const cache = await root.getDirectoryHandle("cache");
+          const files = await cache.getDirectoryHandle(variant);
+          const directory = await files.getDirectoryHandle(String(fileId));
+          for await (const handle of directory.values()) {
+            if (handle.kind === "file" && /^\d+$/.test(handle.name)) {
+              const buffer = await (await (handle as FileSystemFileHandle).getFile()).arrayBuffer();
+              const digest = await crypto.subtle.digest("SHA-256", buffer);
+              chunks[handle.name] = Array.from(new Uint8Array(digest), (b) =>
+                b.toString(16).padStart(2, "0"),
+              ).join("");
+            }
           }
+        } catch {
+          // Not cached
         }
-      } catch {
-        // Not cached
-      }
-      return chunks;
-    }, fileId);
+        return chunks;
+      },
+      { fileId, variant },
+    );
   }
 
   // Returns the names of the temporary directories of uploads

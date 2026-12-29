@@ -195,11 +195,17 @@ export const createUploadFileCache = (totalSize: number) => {
   };
 };
 
+const deletionCounts = new Map<number, number>();
+
+// Counts only the deletions by this page
+export const getFileCacheDeletionCount = (fileId: number) => deletionCounts.get(fileId) ?? 0;
+
 export const deleteFileCache = async (fileId: number) => {
   for (const variant of ["original", "rendition"] as const) {
     await deleteFileCacheIndex({ fileId, variant });
     await deleteDirectory(getDirectoryPath({ fileId, variant }));
   }
+  deletionCounts.set(fileId, getFileCacheDeletionCount(fileId) + 1);
 };
 
 export const cleanupFileCaches = async () => {

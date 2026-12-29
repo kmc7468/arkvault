@@ -1,4 +1,5 @@
 import { LRUCache } from "lru-cache";
+import { getFileCacheDeletionCount } from "#lib/client/cache/file-cache.ts";
 import { handleDownloadProgress } from "#lib/client/transfer/download.svelte.ts";
 import {
   MAX_PREPARED_FILES,
@@ -44,6 +45,13 @@ const getServiceWorker = async () => {
   return sw;
 };
 
+// Browsers reuse images and videos loaded by the page from the same URL, even if they are `no-store`.
+// The URL must change once the cache is deleted, or the file isn't requested and cached again.
+const getStreamUrl = (url: string, fileId: number) => {
+  const deletionCount = getFileCacheDeletionCount(fileId);
+  return deletionCount > 0 ? `${url}?v=${deletionCount}` : url;
+};
+
 export const prepareFileDecryption = async (contentId: FileContentId, metadata: FileMetadata) => {
   const url = getDecryptedFileUrl(contentId);
   preparedFiles.set(url, metadata);
@@ -59,7 +67,7 @@ export const prepareFileDecryption = async (contentId: FileContentId, metadata: 
       if (event.data.type === "decryption-ready" && getDecryptedFileUrl(event.data) === url) {
         clearTimeout(timeout);
         navigator.serviceWorker.removeEventListener("message", handler);
-        resolve(url);
+        resolve(getStreamUrl(url, contentId.fileId));
       }
     };
     navigator.serviceWorker.addEventListener("message", handler);
