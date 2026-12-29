@@ -10,12 +10,19 @@ import {
 
 const DOUBLE_TAP_DELAY_MS = 250;
 const DOUBLE_TAP_SCALE = 2.5;
+const HOLD_DELAY_MS = 500;
+const MIN_MOVE_DISTANCE = 3;
 const MIN_MAX_SCALE = 4;
-const SWIPE_THRESHOLD = 50;
+const SWIPE_UP_THRESHOLD = 50;
+const SWIPE_DOWN_THRESHOLD = 80;
 
 interface SlideGesturesOptions {
   // Zooming is disabled if there is no size
   getContentSize?: () => Size | undefined;
+  onDragDown?: (offset: number) => void;
+  onDragEnd?: () => void; // Called before `onSwipeDown`
+  onHoldEnd?: () => void;
+  onHoldStart?: () => boolean; // Returns whether it is handled
   onSwipeDown: () => void;
   onSwipeUp: () => void;
   onTap: () => void;
@@ -28,12 +35,16 @@ export class SlideGestures {
   isZoomed = $derived(this.transform.scale > 1);
 
   private element: HTMLElement | undefined;
-  private type: "swipe" | "horizontal-swipe" | "vertical-swipe" | "pan" | "pinch" = "swipe";
+  private type: "swipe" | "horizontal-swipe" | "vertical-swipe" | "hold" | "pan" | "pinch" =
+    "swipe";
   private hasPinched = false;
+  private isLongPress = false;
   private startTransform = IDENTITY;
   private startPoint: Point = { x: 0, y: 0 };
+  private swipeStart: Point = { x: 0, y: 0 }; // Relative to the screen, as the element may move
   private startDistance = 0;
   private tapTimeout: ReturnType<typeof setTimeout> | undefined;
+  private holdTimeout: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly options: SlideGesturesOptions) {}
 
@@ -46,6 +57,8 @@ export class SlideGestures {
     element.addEventListener("touchstart", this.handleTouchStart, { passive: false, signal });
     element.addEventListener("touchmove", this.handleTouchMove, { passive: false, signal });
     element.addEventListener("touchend", this.handleTouchEnd, { signal });
+    element.addEventListener("touchcancel", this.handleTouchCancel, { signal });
+    element.addEventListener("contextmenu", this.handleContextMenu, { signal });
     element.addEventListener("click", this.handleClick, { signal });
     // Touching something else confirms that it isn't a double tap
     window.addEventListener("pointerdown", this.handleWindowPointerDown, { capture: true, signal });
@@ -53,6 +66,7 @@ export class SlideGestures {
     return () => {
       controller.abort();
       clearTimeout(this.tapTimeout);
+      this.cancelHold();
       this.element = undefined;
     };
   };
@@ -102,20 +116,54 @@ export class SlideGestures {
     this.startTransform = this.transform;
     this.startPoint = point;
     this.startDistance = distance;
+    this.swipeStart = { x: touches[0]!.clientX, y: touches[0]!.clientY };
   }
 
-  private decideDirection({ x, y }: Point) {
+  private decideDirection({ clientX, clientY }: Touch) {
     if (this.type !== "swipe") return;
 
-    const isVertical =
-      !this.hasPinched && Math.abs(y - this.startPoint.y) > Math.abs(x - this.startPoint.x);
-    this.type = isVertical ? "vertical-swipe" : "horizontal-swipe";
+    const distanceX = Math.abs(clientX - this.swipeStart.x);
+    const distanceY = Math.abs(clientY - this.swipeStart.y);
+    if (Math.hypot(distanceX, distanceY) < MIN_MOVE_DISTANCE) return;
+
+    this.cancelHold();
+    this.type = !this.hasPinched && distanceY > distanceX ? "vertical-swipe" : "horizontal-swipe";
   }
+
+  private scheduleHold() {
+    const { onHoldStart } = this.options;
+    if (!onHoldStart || this.type !== "swipe") return;
+
+    this.holdTimeout = setTimeout(() => {
+      this.isLongPress = true;
+      if (onHoldStart()) {
+        this.type = "hold";
+      }
+    }, HOLD_DELAY_MS);
+  }
+
+  private cancelHold() {
+    clearTimeout(this.holdTimeout);
+    if (this.type === "hold") {
+      this.type = "horizontal-swipe"; // Ignore the rest
+      this.options.onHoldEnd?.();
+    }
+  }
+
+  private handleTouchCancel = () => {
+    this.cancelHold();
+    if (this.type === "vertical-swipe") {
+      this.type = "horizontal-swipe"; // Ignore the rest
+      this.options.onDragEnd?.();
+    }
+  };
 
   private handleTouchStart = (event: TouchEvent) => {
     this.isAnimated = false;
+    this.handleTouchCancel(); // Another finger
     if (event.touches.length === 1) {
       this.hasPinched = false;
+      this.isLongPress = false;
     } else if (this.options.getContentSize?.()) {
       this.hasPinched = true;
       event.preventDefault();
@@ -123,19 +171,25 @@ export class SlideGestures {
       return;
     }
     this.begin(event.touches);
+    if (event.touches.length === 1) {
+      this.scheduleHold();
+    }
   };
 
   private handleTouchMove = (event: TouchEvent) => {
-    const { point, distance } = this.measure(event.touches);
-    this.decideDirection(point);
-    if (this.type === "horizontal-swipe") return;
+    this.decideDirection(event.touches[0]!);
+    if (this.type === "swipe" || this.type === "horizontal-swipe") return;
 
     // Otherwise, the browser ignores the next tap as if it stopped scrolling
     if (event.cancelable) {
       event.preventDefault();
     }
-    if (this.type === "vertical-swipe") return;
+    if (this.type === "vertical-swipe") {
+      this.options.onDragDown?.(Math.max(0, event.touches[0]!.clientY - this.swipeStart.y));
+    }
+    if (this.type === "vertical-swipe" || this.type === "hold") return;
 
+    const { point, distance } = this.measure(event.touches);
     const scale =
       this.type === "pinch"
         ? (this.startTransform.scale * distance) / this.startDistance
@@ -144,21 +198,31 @@ export class SlideGestures {
   };
 
   private handleTouchEnd = (event: TouchEvent) => {
+    if (this.isLongPress && event.cancelable) {
+      event.preventDefault(); // Not a tap
+    }
+    this.cancelHold();
     if (event.touches.length > 0) {
       this.begin(event.touches);
       return;
     }
     // Moves may not be reported while the slides are still moving
-    const { point } = this.measure(event.changedTouches);
-    this.decideDirection(point);
+    const touch = event.changedTouches[0]!;
+    this.decideDirection(touch);
     if (this.type !== "vertical-swipe") return;
 
-    const y = point.y - this.startPoint.y;
-    if (Math.abs(y) < SWIPE_THRESHOLD) return;
-    if (y < 0) {
+    const y = touch.clientY - this.swipeStart.y;
+    this.options.onDragEnd?.();
+    if (y <= -SWIPE_UP_THRESHOLD) {
       this.options.onSwipeUp();
-    } else {
+    } else if (y >= SWIPE_DOWN_THRESHOLD) {
       this.options.onSwipeDown();
+    }
+  };
+
+  private handleContextMenu = (event: MouseEvent) => {
+    if (this.options.onHoldStart) {
+      event.preventDefault();
     }
   };
 

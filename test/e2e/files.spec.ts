@@ -81,8 +81,11 @@ test("toggles a favorite from the viewer", async () => {
   await app.openFile(video.name);
   const button = app.viewerButton(0);
   await expect(button.locator("svg.text-red-500")).toBeHidden();
+  const badge = app.page.locator("[data-filmstrip-item] [data-favorite-icon]");
+  await expect(badge).toBeHidden();
   await button.click();
   await expect(button.locator("svg.text-red-500")).toBeVisible();
+  await expect(badge).toBeVisible();
 });
 
 test("creates, fills, empties, renames, and deletes a category", async () => {
@@ -102,7 +105,15 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
     await app.text("여행 카테고리에 추가하기").click();
     await expect(chip).toBeVisible();
     if (isRemoved) {
+      const title = app.text("'여행' 카테고리에서 제거할까요?");
       await chip.locator("button").click();
+      await expect(title).toBeVisible();
+      await app.text("아니요").click();
+      await expect(title).toBeHidden();
+      await expect(chip).toBeVisible();
+
+      await chip.locator("button").click();
+      await app.text("제거할게요").click();
       await expect(chip).toBeHidden();
     }
   }
@@ -140,6 +151,7 @@ test("displays images and videos in the gallery", async () => {
 
   await expect(app.page.locator(`img[alt="${image.name}"]`)).toBeVisible();
   await expect(app.page.locator(`img[alt="${video.name}"]`)).toBeVisible();
+  await expect(app.page.locator("[data-video-icon]")).toHaveCount(1);
 });
 
 test("sets a scene of a video as its thumbnail after confirmation", async () => {

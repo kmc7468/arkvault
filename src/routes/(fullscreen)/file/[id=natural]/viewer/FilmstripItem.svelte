@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getFileThumbnail } from "#lib/client/cache/index.ts";
+  import { ThumbnailBadges } from "#lib/features/filesystem/components/index.ts";
   import { useFile } from "#lib/features/filesystem/index.ts";
 
   interface Props {
@@ -22,12 +23,15 @@
 <button {onclick} class="flex size-full items-center justify-center" data-filmstrip-item={id}>
   <div
     class={[
-      "overflow-hidden rounded-sm bg-gray-800 transition-all",
-      isSelected ? "size-10 outline-2 -outline-offset-2 outline-white" : "h-9 w-8 opacity-70",
+      "relative overflow-hidden rounded-sm bg-gray-800 transition-all",
+      isSelected ? "size-10 outline-2 outline-white" : "h-9 w-8 opacity-70",
     ]}
   >
     {#if thumbnail?.url}
       <img src={thumbnail.url} alt="" class="size-full object-cover" />
+    {/if}
+    {#if info?.exists}
+      <ThumbnailBadges {info} size="sm" />
     {/if}
   </div>
 </button>

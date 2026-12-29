@@ -19,6 +19,8 @@
     isNear,
     isPreloadable,
     onActionsChange,
+    onDragDown,
+    onDragEnd,
     onSettled,
     onSwipeDown,
     onSwipeUp,
@@ -34,6 +36,8 @@
   const abortController = new AbortController();
 
   const gestures = new SlideGestures({
+    onDragDown: (offset) => onDragDown(offset),
+    onDragEnd: () => onDragEnd(),
     getContentSize: () => imageSize,
     onSwipeDown: () => onSwipeDown(),
     onSwipeUp: () => onSwipeUp(),

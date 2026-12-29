@@ -22,18 +22,23 @@
   import VideoControls from "./VideoControls.svelte";
   import type { SlideProps } from "./types.ts";
 
+  import IconFastForward from "~icons/material-symbols/fast-forward";
+
   interface Props extends SlideProps {
     info: FileInfo;
     thumbnailUrl: string | undefined;
   }
 
   let {
+    footerHeight,
     info,
     isActive,
     isChromeVisible,
     isInfoOpen,
     isNear,
     onActionsChange,
+    onDragDown,
+    onDragEnd,
     onPlayingChange,
     onSceneCapture,
     onSettled,
@@ -42,6 +47,8 @@
     onTap,
     thumbnailUrl,
   }: Props = $props();
+
+  const FAST_PLAYBACK_RATE = 2;
 
   let isConverting = $derived(!!getRenditionState(info.id));
 
@@ -59,8 +66,17 @@
   let isPaused = $state(true);
   let currentTime = $state(0);
   let duration = $state(0);
+  let playbackRate = $state(1);
 
   const gestures = new SlideGestures({
+    onDragDown: (offset) => onDragDown(offset),
+    onDragEnd: () => onDragEnd(),
+    onHoldEnd: () => (playbackRate = 1),
+    onHoldStart: () => {
+      if (isPaused) return false;
+      playbackRate = FAST_PLAYBACK_RATE;
+      return true;
+    },
     onSwipeDown: () => onSwipeDown(),
     onSwipeUp: () => onSwipeUp(),
     onTap: () => onTap(),
@@ -194,6 +210,7 @@
       bind:currentTime
       bind:duration
       bind:muted={isMuted}
+      bind:playbackRate
       src={renditionUrl ?? fileUrl}
       onloadedmetadata={resumePlayback}
       onloadeddata={() => {
@@ -217,6 +234,18 @@
   {/if}
 </div>
 
+{#if playbackRate > 1}
+  <div
+    class="pointer-events-none absolute inset-x-0 top-20 flex justify-center"
+    transition:fade={{ duration: 150 }}
+  >
+    <p class="flex items-center gap-x-1 rounded-full bg-black/60 px-4 py-2 text-sm font-medium">
+      {FAST_PLAYBACK_RATE}배속
+      <IconFastForward class="text-lg" />
+    </p>
+  </div>
+{/if}
+
 {#if fileUrl && unplayableTrack === "video" && !isConverting}
   <div class="pointer-events-none absolute inset-0 flex items-center px-4 text-black">
     <div class="pointer-events-auto w-full">
@@ -229,7 +258,7 @@
     bind:currentTime
     bind:isMuted
     {duration}
-    {isInfoOpen}
+    bottomInset={isInfoOpen ? 0 : footerHeight}
     onFullscreenClick={() => element?.requestFullscreen()}
   >
     {#if unplayableTrack === "audio" && !isConverting && !isInfoOpen}

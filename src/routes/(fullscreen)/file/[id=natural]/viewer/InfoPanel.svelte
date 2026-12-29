@@ -1,9 +1,8 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { tryAction } from "#lib/features/errors.ts";
   import {
-    removeFileFromCategory,
     useDirectory,
+    type FileInfo,
     type MaybeFileInfo,
   } from "#lib/features/filesystem/index.ts";
   import { formatDateTime } from "#lib/utils/index.ts";
@@ -17,9 +16,15 @@
     info: MaybeFileInfo | undefined;
     isPickingCategory: boolean;
     onCategoryCreateClick: (parentId: CategoryId) => void;
+    onCategoryRemoveClick: (category: FileInfo["categories"][number]) => void;
   }
 
-  let { info, isPickingCategory = $bindable(), onCategoryCreateClick }: Props = $props();
+  let {
+    info,
+    isPickingCategory = $bindable(),
+    onCategoryCreateClick,
+    onCategoryRemoveClick,
+  }: Props = $props();
 
   const directory = useDirectory(() => info?.parentId ?? "root");
 
@@ -64,11 +69,7 @@
           categories={info.categories}
           onAddClick={() => (isPickingCategory = true)}
           onCategoryClick={(id) => goto(`/category/${id}`)}
-          onCategoryRemoveClick={(id) =>
-            tryAction(
-              () => removeFileFromCategory(info.id, id),
-              "카테고리에서 파일을 제거하지 못했어요.",
-            )}
+          {onCategoryRemoveClick}
         />
       </div>
     </div>

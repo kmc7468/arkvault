@@ -139,6 +139,7 @@ test("jumps to a file from the filmstrip", async () => {
   await app.page.locator(`[data-filmstrip-item="${ids[3]}"]`).click();
   await expectFileDisplayed(ids[3]!);
   await expect(app.page.locator(`img[alt="10.png"]`)).toBeVisible();
+  await expect(app.page.locator("[data-filmstrip-item] [data-video-icon]")).toHaveCount(1);
 });
 
 test("hides everything but the image on tap", async () => {
@@ -165,6 +166,16 @@ test("keeps the information open while swiping", async () => {
   await expect(panel).toBeHidden();
 });
 
+test("keeps the information open even if swiped while it is opening", async () => {
+  const panel = app.page.locator("[data-viewer-info]");
+  await app.openFile("1.png");
+  await expect(app.page.locator(`img[alt="1.png"]`)).toBeVisible();
+  await swipeUp();
+  await drag([[350, 250]], [[50, 250]]);
+  await app.page.waitForTimeout(500);
+  await expect(panel).toContainText("2.webm");
+});
+
 test("closes the information by dragging any part of it", async () => {
   const panel = app.page.locator("[data-viewer-info]");
   await app.openFile("1.png");
@@ -187,6 +198,34 @@ test("closes the information by dragging any part of it", async () => {
   await expect(panel).toBeVisible();
   expect((await panel.boundingBox())!.y).toBeCloseTo(495, 0);
   expect((await panel.locator("> div").boundingBox())!.y).toBeCloseTo(495, 0);
+});
+
+test("returns to the list by dragging a file down", async () => {
+  const { page } = app;
+  const pager = page.locator("[data-viewer-pager]");
+  for (const name of ["1.png", "2.webm"]) {
+    const id = await app.openFile(name);
+    await expect(page.locator(name === "1.png" ? `img[alt="1.png"]` : "video")).toBeVisible();
+
+    await drag([[200, 300]], [[200, 350]]); // Too short
+    await page.waitForTimeout(400);
+    await expectFileDisplayed(id);
+    expect((await pager.boundingBox())!.y).toBe(0);
+
+    await drag([[200, 300]], [[200, 500]]);
+    await page.waitForURL(/\/directory/);
+    await expect(app.row(name)).toBeVisible();
+  }
+
+  // Moves the zoomed image instead
+  const id = await app.openFile("1.png");
+  await expect(page.locator(`img[alt="1.png"]`)).toBeVisible();
+  await expect.poll(() => getScale(id)).toBe(1);
+  await page.mouse.dblclick(200, 400);
+  await expect.poll(() => getScale(id)).toBe(2.5);
+  await drag([[200, 300]], [[200, 500]]);
+  await page.waitForTimeout(400);
+  await expectFileDisplayed(id);
 });
 
 test("opens the information right after a tap on the image", async () => {
@@ -262,6 +301,13 @@ test("plays videos with its own controls", async () => {
   const video = app.page.locator("video");
   const isPaused = () => video.evaluate((element: HTMLVideoElement) => element.paused);
 
+  // Not covered by the footer
+  const footerTop = (await app.page.locator("[data-viewer-footer]").boundingBox())!.y;
+  for (const button of await app.page.locator("input[type=range] ~ button").all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(footerTop);
+  }
+
   // Seeking doesn't move the slides
   const { x, y, width, height } = (await app.page.locator("input[type=range]").boundingBox())!;
   const centerY = y + height / 2;
@@ -278,4 +324,43 @@ test("plays videos with its own controls", async () => {
     .toBeGreaterThan(0);
   await expect.poll(isPaused).toBe(true); // Ended
   await expect(app.page.locator("[data-viewer-footer]")).toBeVisible();
+});
+
+test("plays videos faster while they are held", async () => {
+  const { page } = app;
+  await app.openFile("2.webm");
+  const video = page.locator("video");
+  const getRate = () => video.evaluate((element: HTMLVideoElement) => element.playbackRate);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", points: Point[]) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+  await expect(page.locator("[data-play-button]")).toBeVisible();
+
+  // Paused
+  await touch("touchStart", [[200, 250]]);
+  await page.waitForTimeout(700);
+  expect(await getRate()).toBe(1);
+  await touch("touchEnd", []);
+  await page.waitForTimeout(300);
+  await expect(page.locator("[data-viewer-footer]")).toBeVisible(); // Not a tap
+
+  await video.evaluate((element: HTMLVideoElement) => (element.loop = true));
+  await page.locator("[data-play-button]").click();
+  await expect(page.locator("[data-viewer-footer]")).toBeHidden();
+  await touch("touchStart", [[200, 250]]);
+  await expect.poll(getRate).toBe(2);
+  await expect(page.getByText("2배속")).toBeVisible();
+  await touch("touchMove", [[50, 250]]); // Doesn't move the slides
+  await page.waitForTimeout(100);
+  expect(await getRate()).toBe(2);
+  await touch("touchEnd", []);
+  await expect.poll(getRate).toBe(1);
+  await expect(page.getByText("2배속")).toBeHidden();
+  await expectFileDisplayed(ids[1]!);
+  await expect(page.locator("[data-viewer-footer]")).toBeHidden(); // Not a tap
+
+  // The next tap isn't ignored
+  await tap(200, 250);
+  await expect(page.locator("[data-viewer-footer]")).toBeVisible();
+  await swipeLeft();
+  await expectFileDisplayed(ids[2]!);
 });

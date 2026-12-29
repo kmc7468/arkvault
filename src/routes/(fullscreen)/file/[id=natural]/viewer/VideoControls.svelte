@@ -10,20 +10,20 @@
   import IconVolumeUp from "~icons/material-symbols/volume-up";
 
   interface Props {
+    bottomInset: number;
     children?: Snippet;
     currentTime: number;
     duration: number;
-    isInfoOpen: boolean;
     isMuted: boolean;
     isPaused: boolean;
     onFullscreenClick: () => void;
   }
 
   let {
+    bottomInset,
     children,
     currentTime = $bindable(),
     duration,
-    isInfoOpen,
     isMuted = $bindable(),
     isPaused = $bindable(),
     onFullscreenClick,
@@ -45,10 +45,8 @@
     </button>
   </div>
   <div
-    class={[
-      "pointer-events-auto absolute inset-x-0 space-y-3 px-4",
-      isInfoOpen ? "bottom-1" : "bottom-30",
-    ]}
+    class="pointer-events-auto absolute inset-x-0 space-y-3 px-4 pb-1"
+    style:bottom="{bottomInset}px"
   >
     {@render children?.()}
     <div class="flex items-center gap-x-3 text-xs tabular-nums">

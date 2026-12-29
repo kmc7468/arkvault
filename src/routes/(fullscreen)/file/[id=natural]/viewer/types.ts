@@ -6,12 +6,15 @@ export interface SlideActions {
 }
 
 export interface SlideProps {
+  footerHeight: number;
   isActive: boolean;
   isChromeVisible: boolean;
   isInfoOpen: boolean;
   isNear: boolean;
   isPreloadable: boolean;
   onActionsChange: (actions: SlideActions) => void;
+  onDragDown: (offset: number) => void;
+  onDragEnd: () => void;
   onPlayingChange: (isPlaying: boolean) => void;
   onSceneCapture: (thumbnail: Blob) => void;
   onSettled: () => void;

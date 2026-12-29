@@ -3,11 +3,13 @@
   import { Chip } from "#lib/ui/index.ts";
   import { sortEntries } from "#lib/utils/index.ts";
 
+  type Category = FileInfo["categories"][number];
+
   interface Props {
-    categories: FileInfo["categories"];
+    categories: Category[];
     onAddClick: () => void;
     onCategoryClick: (categoryId: number) => void;
-    onCategoryRemoveClick: (categoryId: number) => void;
+    onCategoryRemoveClick: (category: Category) => void;
   }
 
   let { categories, onAddClick, onCategoryClick, onCategoryRemoveClick }: Props = $props();
@@ -16,13 +18,13 @@
 </script>
 
 <div class="flex flex-wrap gap-2">
-  {#each sortedCategories as { id, name } (id)}
+  {#each sortedCategories as category (category.id)}
     <Chip
       removable
-      onclick={() => onCategoryClick(id)}
-      onRemoveClick={() => onCategoryRemoveClick(id)}
+      onclick={() => onCategoryClick(category.id)}
+      onRemoveClick={() => onCategoryRemoveClick(category)}
     >
-      {name}
+      {category.name}
     </Chip>
   {/each}
   <Chip outlined onclick={onAddClick}>+ 추가</Chip>

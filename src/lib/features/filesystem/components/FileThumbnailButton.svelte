@@ -2,8 +2,7 @@
   import { getFileThumbnail } from "#lib/client/cache/index.ts";
   import type { SummarizedFileInfo } from "#lib/features/filesystem/index.ts";
   import { afterPress } from "#lib/ui/index.ts";
-
-  import IconFavorite from "~icons/material-symbols/favorite";
+  import ThumbnailBadges from "./ThumbnailBadges.svelte";
 
   interface Props {
     info: SummarizedFileInfo;
@@ -24,12 +23,5 @@
   {:else}
     <div class="size-full bg-gray-100"></div>
   {/if}
-  {#if info.isFavorite}
-    <div class={["absolute right-0.5 bottom-0.5"]}>
-      <IconFavorite
-        class="text-sm text-red-500"
-        style="filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px white)"
-      />
-    </div>
-  {/if}
+  <ThumbnailBadges {info} />
 </button>

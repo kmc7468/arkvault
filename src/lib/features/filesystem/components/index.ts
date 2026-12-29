@@ -5,3 +5,4 @@ export { default as DirectoryEntry } from "./DirectoryEntry.svelte";
 export { default as FileEntry } from "./FileEntry.svelte";
 export { default as FileThumbnailButton } from "./FileThumbnailButton.svelte";
 export { default as SubCategories } from "./SubCategories.svelte";
+export { default as ThumbnailBadges } from "./ThumbnailBadges.svelte";

@@ -17,6 +17,7 @@
   } from "#lib/features/filesystem/index.ts";
   import { DragToClose, OverlayGroup, showToast } from "#lib/ui/index.ts";
   import { formatDateTime } from "#lib/utils/index.ts";
+  import CategoryRemoveModal from "../CategoryRemoveModal.svelte";
   import DownloadStatus from "../DownloadStatus.svelte";
   import TopBarMenu from "../TopBarMenu.svelte";
   import Filmstrip from "./Filmstrip.svelte";
@@ -62,10 +63,14 @@
   let isChromeVisible = $state(true);
   let isInfoOpen = $state(false);
   let isMenuOpen = $state(false);
-  const overlays = new OverlayGroup<"categoryCreate" | "thumbnail">();
+  let footerHeight = $state(0);
+  let dragOffset = $state(0);
+  let isDragging = $state(false);
+  const overlays = new OverlayGroup<"categoryCreate" | "categoryRemove" | "thumbnail">();
 
   let isPickingCategory = $state(false);
   let parentCategoryId: CategoryId = $state("root");
+  let removingCategory: FileInfo["categories"][number] | undefined = $state.raw();
   const infoDrag = new DragToClose(() => (isInfoOpen = false));
 
   let reportedActions: { id: number; actions: SlideActions } | undefined = $state.raw();
@@ -94,6 +99,15 @@
     index = newIndex;
     await tick(); // Only rendered slides can be snapped to
     scrollToSlide(newIndex);
+  };
+
+  const handleSwipeDown = () => {
+    if (isInfoOpen) {
+      isInfoOpen = false;
+    } else if (history.length > 1) {
+      dragOffset = window.innerHeight; // Until the previous page is loaded
+      history.back();
+    }
   };
 
   const handleTap = () => {
@@ -164,8 +178,10 @@
     bind:this={pagerElement}
     {@attach () => untrack(() => scrollToSlide(index))}
     onscroll={handleScroll}
+    style:translate="0 {dragOffset}px"
     class={[
-      "relative w-full snap-x snap-mandatory scrollbar-none overflow-x-auto overflow-y-hidden overscroll-none transition-[height] duration-200",
+      "relative w-full snap-x snap-mandatory scrollbar-none overflow-x-auto overflow-y-hidden overscroll-none",
+      !isDragging && "transition-[height,translate] duration-200",
       isInfoOpen ? "h-[55%]" : "h-full",
     ]}
     data-viewer-pager
@@ -185,10 +201,20 @@
           isChromeVisible={isChromeVisible || isInfoOpen}
           {isInfoOpen}
           onActionsChange={(actions) => (reportedActions = { id: slide.id, actions })}
+          {footerHeight}
+          onDragDown={(offset) => {
+            if (isInfoOpen) return;
+            isDragging = true;
+            dragOffset = offset;
+          }}
+          onDragEnd={() => {
+            isDragging = false;
+            dragOffset = 0;
+          }}
           onPlayingChange={(isPlaying) => (isChromeVisible = !isPlaying)}
           onSceneCapture={previewThumbnail}
           onSettled={() => (settledId = slide.id)}
-          onSwipeDown={() => (isInfoOpen = false)}
+          onSwipeDown={handleSwipeDown}
           onSwipeUp={() => (isInfoOpen = true)}
           onTap={handleTap}
         />
@@ -262,11 +288,16 @@
             parentCategoryId = parentId;
             overlays.open("categoryCreate");
           }}
+          onCategoryRemoveClick={(category) => {
+            removingCategory = category;
+            overlays.open("categoryRemove");
+          }}
         />
       </div>
     </div>
   {:else if isChromeVisible}
     <div
+      bind:clientHeight={footerHeight}
       class="absolute inset-x-0 bottom-0 space-y-2 bg-black/60 py-3"
       transition:fade={{ duration: 150 }}
       data-viewer-footer
@@ -313,6 +344,11 @@
   bind:isOpen={overlays.getter("categoryCreate"), overlays.setter("categoryCreate")}
   onCreateClick={(name: string) =>
     tryAction(() => createCategory(parentCategoryId, name), "카테고리를 만들지 못했어요.")}
+/>
+<CategoryRemoveModal
+  bind:isOpen={overlays.getter("categoryRemove"), overlays.setter("categoryRemove")}
+  category={removingCategory}
+  fileId={currentId}
 />
 {#if info?.exists}
   <ThumbnailBottomSheet

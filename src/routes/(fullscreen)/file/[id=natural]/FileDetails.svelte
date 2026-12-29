@@ -5,14 +5,14 @@
   import { showErrorToast, tryAction } from "#lib/features/errors.ts";
   import {
     getFileStreamUrl,
-    removeFileFromCategory,
     setFileFavorite,
     type FileInfo,
     type MaybeFileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { FullscreenDiv, TopBar } from "#lib/ui/index.ts";
+  import { FullscreenDiv, OverlayGroup, TopBar } from "#lib/ui/index.ts";
   import AddToCategoryBottomSheet from "./AddToCategoryBottomSheet.svelte";
   import CategoryChips from "./CategoryChips.svelte";
+  import CategoryRemoveModal from "./CategoryRemoveModal.svelte";
   import DownloadStatus from "./DownloadStatus.svelte";
   import TopBarMenu from "./TopBarMenu.svelte";
 
@@ -28,7 +28,8 @@
   let downloadState = $derived(getFileDownloadState(info.id));
 
   let isMenuOpen = $state(false);
-  let isAddToCategoryBottomSheetOpen = $state(false);
+  const overlays = new OverlayGroup<"addToCategory" | "categoryRemove">();
+  let removingCategory: FileInfo["categories"][number] | undefined = $state.raw();
   let isLoadRequested = false;
   let isLoaded = $state(false);
 
@@ -88,16 +89,23 @@
       <p class="text-lg font-bold">카테고리</p>
       <CategoryChips
         categories={info.categories ?? []}
-        onAddClick={() => (isAddToCategoryBottomSheetOpen = true)}
+        onAddClick={() => overlays.open("addToCategory")}
         onCategoryClick={(id) => goto(`/category/${id}`)}
-        onCategoryRemoveClick={(id) =>
-          tryAction(
-            () => removeFileFromCategory(info.id, id),
-            "카테고리에서 파일을 제거하지 못했어요.",
-          )}
+        onCategoryRemoveClick={(category) => {
+          removingCategory = category;
+          overlays.open("categoryRemove");
+        }}
       />
     </div>
   </div>
 </FullscreenDiv>
 
-<AddToCategoryBottomSheet bind:isOpen={isAddToCategoryBottomSheetOpen} fileId={info.id} />
+<AddToCategoryBottomSheet
+  bind:isOpen={overlays.getter("addToCategory"), overlays.setter("addToCategory")}
+  fileId={info.id}
+/>
+<CategoryRemoveModal
+  bind:isOpen={overlays.getter("categoryRemove"), overlays.setter("categoryRemove")}
+  category={removingCategory}
+  fileId={info.id}
+/>
