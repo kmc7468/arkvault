@@ -50,7 +50,7 @@
     "exifreader": "^4.48.0",
     "file-saver": "^2.0.5",
     "globals": "^17.13.0",
-    "heic2any": "^0.0.4",
+    "heifer-js": "^1.11.0",
     "kysely-ctl": "^0.21.0",
     "lru-cache": "^11.5.3",
     "mediabunny": "^1.66.8",

@@ -1,4 +1,4 @@
-import { convertHeic } from "./heic.ts";
+import { decodeHeicPreview, isHeic } from "./heic.ts";
 
 const scaleSize = (width: number, height: number, targetSize: number) => {
   if (width <= targetSize || height <= targetSize) {
@@ -54,6 +54,17 @@ const generateImageThumbnail = (imageUrl: string) => {
     image.onerror = reject;
     image.src = imageUrl;
   });
+};
+
+const generateHeicThumbnail = async (imageUrl: string) => {
+  const image = await decodeHeicPreview(imageUrl);
+  try {
+    return await capture(image.width, image.height, (context, width, height) => {
+      context.drawImage(image, 0, 0, width, height);
+    });
+  } finally {
+    image.close();
+  }
 };
 
 export const captureVideoThumbnail = (video: HTMLVideoElement) => {
@@ -119,15 +130,7 @@ export const generateThumbnailFromUrl = async (url: string, contentType: string)
       try {
         return await generateImageThumbnail(url);
       } catch {
-        if (contentType !== "image/heic") return null;
-
-        const blob = await (await fetch(url)).blob();
-        const png = URL.createObjectURL(await convertHeic(blob, "image/png"));
-        try {
-          return await generateImageThumbnail(png);
-        } finally {
-          URL.revokeObjectURL(png);
-        }
+        return isHeic(contentType) ? await generateHeicThumbnail(url) : null;
       }
     } else if (contentType.startsWith("video/")) {
       return await generateVideoThumbnail(url);

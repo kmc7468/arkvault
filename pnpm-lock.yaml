@@ -120,9 +120,9 @@ importers:
       globals:
         specifier: ^17.13.0
         version: 17.13.0
-      heic2any:
-        specifier: ^0.0.4
-        version: 0.0.4
+      heifer-js:
+        specifier: ^1.11.0
+        version: 1.11.0
       kysely-ctl:
         specifier: ^0.21.0
         version: 0.21.0(kysely@0.29.6)
@@ -1388,8 +1388,8 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  heic2any@0.0.4:
-    resolution: {integrity: sha512-3lLnZiDELfabVH87htnRolZ2iehX9zwpRyGNz22GKXIu0fznlblf0/ftppXKNqS26dqFSeqfIBhAmAj/uSp0cA==}
+  heifer-js@1.11.0:
+    resolution: {integrity: sha512-6PC5cv63dyTTazidK82Kr6s0eftrvczPXPS07Mr9InAeFMQrVgn0SVYL7khjNZKGee8bQ+R4+xWtDYzXGisyOg==}
 
   hookified@1.15.1:
     resolution: {integrity: sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==}
@@ -3696,7 +3696,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  heic2any@0.0.4: {}
+  heifer-js@1.11.0: {}
 
   hookified@1.15.1: {}
 

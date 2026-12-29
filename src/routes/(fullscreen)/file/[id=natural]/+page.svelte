@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { convertHeic } from "#lib/client/media/heic.ts";
+  import { convertHeicToJpeg, isHeic } from "#lib/client/media/heic.ts";
   import { captureVideoThumbnail } from "#lib/client/media/thumbnail.ts";
   import { saveDecryptedFile } from "#lib/client/service-worker.ts";
   import { getFileDownloadState } from "#lib/client/transfer/index.ts";
@@ -58,12 +58,15 @@
   let interruptedPlayback: { time: number; isPaused: boolean } | undefined;
   let isConvertible = $derived(conversionSupport === "supported" || conversionSupport === "silent");
 
-  const convertHeicToJpeg = async () => {
-    if (info?.contentType !== "image/heic" || !fileUrl || convertedImageUrl) return;
+  const convertImage = async () => {
+    if (!info?.contentType || !isHeic(info.contentType) || !fileUrl || convertedImageUrl) return;
 
+    const { id } = info;
     try {
-      const blob = await (await fetch(fileUrl)).blob();
-      convertedImageUrl = URL.createObjectURL(await convertHeic(blob, "image/jpeg"));
+      const jpeg = await convertHeicToJpeg(fileUrl);
+      if (id === data.id) {
+        convertedImageUrl = URL.createObjectURL(jpeg);
+      }
     } catch (e) {
       showErrorToast(e, "이미지를 표시하지 못했어요.");
     }
@@ -269,7 +272,7 @@
 
         {#if viewerType === "image"}
           {#if fileUrl}
-            <img src={convertedImageUrl ?? fileUrl} alt={info.name} onerror={convertHeicToJpeg} />
+            <img src={convertedImageUrl ?? fileUrl} alt={info.name} onerror={convertImage} />
           {:else}
             {@render viewerLoading("이미지를 불러오고 있어요.")}
           {/if}
