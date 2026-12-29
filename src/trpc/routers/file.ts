@@ -87,6 +87,17 @@ const fileRouter = router({
       const { updatedAt } = await FileService.getFileThumbnail(ctx.session.userId, input.id);
       return { updatedAt };
     }),
+
+  rendition: roleProcedure["activeClient"]
+    .input(
+      z.object({
+        id: IdSchema,
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const rendition = await FileService.getVideoRendition(ctx.session.userId, input.id);
+      return rendition && { contentType: rendition.contentType };
+    }),
 });
 
 export default fileRouter;

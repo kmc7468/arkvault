@@ -12,6 +12,11 @@ export default defineConfig({
       preprocess: vitePreprocess(),
       adapter: adapter(),
     }),
-    Icons({ compiler: "svelte" }),
+    Icons({
+      compiler: "svelte",
+    }),
   ],
+  worker: {
+    format: "es",
+  },
 });

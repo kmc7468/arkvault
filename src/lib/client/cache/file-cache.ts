@@ -4,6 +4,7 @@ import {
   getFileCacheIndexOf,
   storeFileCacheIndex,
   updateFileCacheRetrievedAt,
+  type FileCacheIndex,
 } from "#lib/client/storage/indexed-db/cache-index.ts";
 import {
   createWritable,
@@ -16,6 +17,7 @@ import {
   moveFile,
 } from "#lib/client/storage/opfs.ts";
 import { CHUNK_SIZE, getChunkCount } from "#lib/shared/format/index.ts";
+import type { FileContentId } from "#lib/shared/service-worker.ts";
 
 // Files are cached per `CHUNK_SIZE` of the plaintext, except that legacy files are a single chunk
 // Shared with the service worker, so the index is always read from IndexedDB
@@ -25,42 +27,67 @@ export interface FileCacheLayout {
   chunkCount: number;
 }
 
-const getDirectoryPath = (fileId: number) => `/cache/file/${fileId}`;
-const getChunkPath = (fileId: number, chunkIndex: number) =>
-  `${getDirectoryPath(fileId)}/${chunkIndex}`;
+const getDirectoryPath = ({ fileId, variant }: FileContentId) => {
+  return `/cache/${variant === "rendition" ? "rendition" : "file"}/${fileId}`;
+};
+const getChunkPath = (contentId: FileContentId, chunkIndex: number) =>
+  `${getDirectoryPath(contentId)}/${chunkIndex}`;
 
 const getChunkSize = ({ totalSize, chunkCount }: FileCacheLayout, chunkIndex: number) => {
   return chunkCount === 1 ? totalSize : Math.min(CHUNK_SIZE, totalSize - chunkIndex * CHUNK_SIZE);
 };
 
+// Combines the original files and their renditions
 export const getFileCacheIndex = async () => {
-  return await getAllFileCacheIndexes();
+  const indexes = new Map<number, FileCacheIndex>();
+  for (const index of [
+    ...(await getAllFileCacheIndexes("original")),
+    ...(await getAllFileCacheIndexes("rendition")),
+  ]) {
+    const other = indexes.get(index.fileId);
+    indexes.set(
+      index.fileId,
+      other
+        ? {
+            ...other,
+            lastRetrievedAt: new Date(
+              Math.max(other.lastRetrievedAt.getTime(), index.lastRetrievedAt.getTime()),
+            ),
+            size: other.size + index.size,
+            totalSize: other.totalSize + index.totalSize,
+            chunkCount: other.chunkCount + index.chunkCount,
+            isComplete: other.isComplete && index.isComplete,
+          }
+        : index,
+    );
+  }
+  return [...indexes.values()];
 };
 
-export const getCachedChunkIndexes = async (fileId: number) => {
-  const names = await listFileNames(getDirectoryPath(fileId));
+export const getCachedChunkIndexes = async (contentId: FileContentId) => {
+  const names = await listFileNames(getDirectoryPath(contentId));
   return new Set(names.filter((name) => /^\d+$/.test(name)).map(Number));
 };
 
-export const readCachedChunk = async (fileId: number, chunkIndex: number) => {
-  return await getFile(getChunkPath(fileId, chunkIndex));
+export const readCachedChunk = async (contentId: FileContentId, chunkIndex: number) => {
+  return await getFile(getChunkPath(contentId, chunkIndex));
 };
 
-export const touchFileCache = async (fileId: number) => {
-  await updateFileCacheRetrievedAt(fileId, new Date());
+export const touchFileCache = async (contentId: FileContentId) => {
+  await updateFileCacheRetrievedAt(contentId, new Date());
 };
 
-const updateIndex = async (fileId: number, layout: FileCacheLayout) => {
-  const chunkIndexes = await getCachedChunkIndexes(fileId);
+const updateIndex = async (contentId: FileContentId, layout: FileCacheLayout) => {
+  const chunkIndexes = await getCachedChunkIndexes(contentId);
   const size = chunkIndexes
     .values()
     .filter((chunkIndex) => chunkIndex < layout.chunkCount)
     .reduce((size, chunkIndex) => size + getChunkSize(layout, chunkIndex), 0);
   const now = new Date();
 
-  await storeFileCacheIndex({
-    fileId,
-    cachedAt: (await getFileCacheIndexOf(fileId))?.cachedAt ?? now,
+  await storeFileCacheIndex(contentId.variant, {
+    fileId: contentId.fileId,
+    cachedAt: (await getFileCacheIndexOf(contentId))?.cachedAt ?? now,
     lastRetrievedAt: now,
     size,
     totalSize: layout.totalSize,
@@ -70,34 +97,35 @@ const updateIndex = async (fileId: number, layout: FileCacheLayout) => {
 };
 
 // Serialize writes of the same file to keep the index up-to-date
-const writeQueues = new Map<number, Promise<unknown>>();
+const writeQueues = new Map<string, Promise<unknown>>();
 
-const enqueueWrite = <T>(fileId: number, write: () => Promise<T>) => {
-  const result = (writeQueues.get(fileId) ?? Promise.resolve()).catch(() => {}).then(write);
+const enqueueWrite = <T>(contentId: FileContentId, write: () => Promise<T>) => {
+  const key = getDirectoryPath(contentId);
+  const result = (writeQueues.get(key) ?? Promise.resolve()).catch(() => {}).then(write);
   const settled = result.catch(() => {});
-  writeQueues.set(fileId, settled);
+  writeQueues.set(key, settled);
   void settled.then(() => {
-    if (writeQueues.get(fileId) === settled) {
-      writeQueues.delete(fileId);
+    if (writeQueues.get(key) === settled) {
+      writeQueues.delete(key);
     }
   });
   return result;
 };
 
 export const storeCachedChunk = (
-  fileId: number,
+  contentId: FileContentId,
   chunkIndex: number,
   data: Uint8Array | Blob,
   layout: FileCacheLayout,
-) => enqueueWrite(fileId, () => writeChunk(fileId, chunkIndex, data, layout));
+) => enqueueWrite(contentId, () => writeChunk(contentId, chunkIndex, data, layout));
 
 const writeChunk = async (
-  fileId: number,
+  contentId: FileContentId,
   chunkIndex: number,
   data: Uint8Array | Blob,
   layout: FileCacheLayout,
 ) => {
-  const path = getChunkPath(fileId, chunkIndex);
+  const path = getChunkPath(contentId, chunkIndex);
   const tempPath = `${path}.${crypto.randomUUID()}.tmp`;
 
   // Never expose incomplete chunks
@@ -112,17 +140,21 @@ const writeChunk = async (
     throw e;
   }
 
-  await updateIndex(fileId, layout);
+  await updateIndex(contentId, layout);
 };
 
 const UPLOAD_CACHE_DIRECTORY = "/cache/upload";
 const STALE_UPLOAD_CACHE_AGE = 24 * 3600 * 1000; // 24 hours
 
+// Prefixed with the creation time to find stale ones
+export const createUploadDirectoryPath = () => {
+  return `${UPLOAD_CACHE_DIRECTORY}/${Date.now()}-${crypto.randomUUID()}`;
+};
+
 // Chunks are moved to the cache once the file id is known
 export const createUploadFileCache = (totalSize: number) => {
   const layout = { totalSize, chunkCount: getChunkCount(totalSize) };
-  // Prefixed with the creation time to find stale ones
-  const directoryPath = `${UPLOAD_CACHE_DIRECTORY}/${Date.now()}-${crypto.randomUUID()}`;
+  const directoryPath = createUploadDirectoryPath();
   const writtenChunkIndexes = new Set<number>();
   let isFailed = false;
 
@@ -146,17 +178,17 @@ export const createUploadFileCache = (totalSize: number) => {
         await discard();
       }
     },
-    async commit(fileId: number) {
+    async commit(contentId: FileContentId) {
       if (isFailed || writtenChunkIndexes.size !== layout.chunkCount) {
         await discard();
         return;
       }
 
-      await enqueueWrite(fileId, async () => {
+      await enqueueWrite(contentId, async () => {
         for (const chunkIndex of writtenChunkIndexes) {
-          await moveFile(`${directoryPath}/${chunkIndex}`, getChunkPath(fileId, chunkIndex));
+          await moveFile(`${directoryPath}/${chunkIndex}`, getChunkPath(contentId, chunkIndex));
         }
-        await updateIndex(fileId, layout);
+        await updateIndex(contentId, layout);
       }).finally(discard);
     },
     discard,
@@ -164,8 +196,10 @@ export const createUploadFileCache = (totalSize: number) => {
 };
 
 export const deleteFileCache = async (fileId: number) => {
-  await deleteFileCacheIndex(fileId);
-  await deleteDirectory(getDirectoryPath(fileId));
+  for (const variant of ["original", "rendition"] as const) {
+    await deleteFileCacheIndex({ fileId, variant });
+    await deleteDirectory(getDirectoryPath({ fileId, variant }));
+  }
 };
 
 export const cleanupFileCaches = async () => {

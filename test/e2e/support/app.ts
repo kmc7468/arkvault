@@ -199,6 +199,18 @@ export class App {
     }, fileId);
   }
 
+  // Returns the names of the temporary directories of uploads
+  async listUploadCaches() {
+    return await this.page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const cache = await root.getDirectoryHandle("cache", { create: true });
+      const upload = await cache.getDirectoryHandle("upload", { create: true });
+      const names: string[] = [];
+      for await (const name of upload.keys()) names.push(name);
+      return names;
+    });
+  }
+
   async clearCache(fileId: number) {
     await this.page.evaluate(async (fileId) => {
       const root = await navigator.storage.getDirectory();

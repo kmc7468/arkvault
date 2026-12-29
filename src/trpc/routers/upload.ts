@@ -10,6 +10,12 @@ import {
   toCiphertext,
 } from "#trpc/schemas.ts";
 
+// Codec strings in RFC 6381 (e.g. hvc1.1.6.L93.B0)
+const CodecSchema = z
+  .string()
+  .max(64)
+  .regex(/^[\w-]+(\.[\w-]+)*$/);
+
 const uploadRouter = router({
   startFileUpload: roleProcedure["activeClient"]
     .input(
@@ -96,6 +102,43 @@ const uploadRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       await UploadService.completeFileThumbnailUpload(ctx.session.userId, input.uploadId);
+    }),
+
+  startVideoRenditionUpload: roleProcedure["activeClient"]
+    .input(
+      z.object({
+        file: IdSchema,
+        dekVersion: z.date(),
+        chunks: IdSchema,
+        contentType: z.literal("video/mp4"),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      return await UploadService.startVideoRenditionUpload({
+        userId: ctx.session.userId,
+        fileId: input.file,
+        dekVersion: input.dekVersion,
+        totalChunks: input.chunks,
+        contentType: input.contentType,
+      });
+    }),
+
+  completeVideoRenditionUpload: roleProcedure["activeClient"]
+    .input(
+      z.object({
+        uploadId: z.uuidv4(),
+        encContentHash: Base64Schema,
+        videoCodec: CodecSchema,
+        audioCodec: CodecSchema.optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      await UploadService.completeVideoRenditionUpload(
+        ctx.session.userId,
+        input.uploadId,
+        input.encContentHash,
+        { videoCodec: input.videoCodec, audioCodec: input.audioCodec ?? null },
+      );
     }),
 });
 

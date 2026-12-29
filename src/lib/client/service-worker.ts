@@ -1,8 +1,9 @@
 import { LRUCache } from "lru-cache";
 import { handleDownloadProgress } from "#lib/client/transfer/download.svelte.ts";
 import {
-  DECRYPTED_FILE_URL_PREFIX,
   MAX_PREPARED_FILES,
+  getDecryptedFileUrl,
+  type FileContentId,
   type FileMetadata,
   type ServiceWorkerMessage,
   type ServiceWorkerResponse,
@@ -11,7 +12,7 @@ import {
 const PREPARE_TIMEOUT_MS = 5000;
 
 // The service worker loses its metadata when terminated
-const preparedFiles = new LRUCache<number, FileMetadata>({ max: MAX_PREPARED_FILES });
+const preparedFiles = new LRUCache<string, FileMetadata>({ max: MAX_PREPARED_FILES });
 let isListening = false;
 
 export const listenForServiceWorkerMessages = () => {
@@ -23,7 +24,7 @@ export const listenForServiceWorkerMessages = () => {
     (event: MessageEvent<ServiceWorkerResponse>) => {
       switch (event.data.type) {
         case "decryption-metadata-request":
-          event.ports[0]?.postMessage(preparedFiles.get(event.data.fileId) ?? null);
+          event.ports[0]?.postMessage(preparedFiles.get(getDecryptedFileUrl(event.data)) ?? null);
           break;
         case "download-progress":
           handleDownloadProgress(event.data);
@@ -42,37 +43,36 @@ const getServiceWorker = async () => {
   return sw;
 };
 
-export const prepareFileDecryption = async (id: number, metadata: FileMetadata) => {
-  preparedFiles.set(id, metadata);
+export const prepareFileDecryption = async (contentId: FileContentId, metadata: FileMetadata) => {
+  const url = getDecryptedFileUrl(contentId);
+  preparedFiles.set(url, metadata);
   listenForServiceWorkerMessages();
 
   const sw = await getServiceWorker();
-  return new Promise<void>((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     const timeout = setTimeout(
       () => reject(new Error("Service worker timeout")),
       PREPARE_TIMEOUT_MS,
     );
     const handler = (event: MessageEvent<ServiceWorkerResponse>) => {
-      if (event.data.type === "decryption-ready" && event.data.fileId === id) {
+      if (event.data.type === "decryption-ready" && getDecryptedFileUrl(event.data) === url) {
         clearTimeout(timeout);
         navigator.serviceWorker.removeEventListener("message", handler);
-        resolve();
+        resolve(url);
       }
     };
     navigator.serviceWorker.addEventListener("message", handler);
 
     sw.postMessage({
       type: "decryption-prepare",
-      fileId: id,
+      ...contentId,
       ...metadata,
     } satisfies ServiceWorkerMessage);
   });
 };
 
-export const getDecryptedFileUrl = (id: number) => `${DECRYPTED_FILE_URL_PREFIX}${id}`;
-
 export const saveDecryptedFile = (id: number, filename: string) => {
   const link = document.createElement("a");
-  link.href = `${getDecryptedFileUrl(id)}?download=${encodeURIComponent(filename)}`;
+  link.href = `${getDecryptedFileUrl({ fileId: id, variant: "original" })}?download=${encodeURIComponent(filename)}`;
   link.click();
 };

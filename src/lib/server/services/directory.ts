@@ -3,6 +3,7 @@ import {
   FileDeletionRepo,
   FileRepo,
   LogRepo,
+  MediaRepo,
   UploadRepo,
   db,
   transaction,
@@ -84,12 +85,14 @@ export const deleteDirectory = async (userId: number, directoryId: number) => {
 
     const files = await FileRepo.lockFilesInDirectoriesForDeletion(trx, directoryIds);
     const fileIds = files.map(({ id }) => id);
+    const renditionPaths = await MediaRepo.getVideoRenditionPaths(trx, fileIds);
     const uploadPaths = await UploadRepo.deleteUploadSessionsOf(trx, { directoryIds, fileIds });
     await FileRepo.deleteFiles(trx, fileIds);
     await DirectoryRepo.deleteDirectories(trx, directoryIds);
 
     await FileDeletionRepo.enqueueFileDeletions(trx, [
       ...files.flatMap(({ path, thumbnailPath }) => [path, thumbnailPath]),
+      ...renditionPaths,
       ...uploadPaths,
     ]);
     return fileIds;

@@ -10,18 +10,26 @@
   import { Categories } from "#lib/features/filesystem/components/index.ts";
   import {
     addFileToCategory,
+    cancelRendition,
+    getVideoRenditionStreamUrl,
+    getConversionSupport,
     getFileStreamUrl,
+    getRenditionState,
     removeFileFromCategory,
+    requestRendition,
     setFileFavorite,
     uploadFileThumbnail,
     useFile,
+    type ConversionSupport,
     type DataKey,
     type FileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { FullscreenDiv, IconEntryButton, TopBar } from "#lib/ui/index.ts";
+  import { FullscreenDiv, IconEntryButton, TopBar, showToast } from "#lib/ui/index.ts";
   import AddToCategoryBottomSheet from "./AddToCategoryBottomSheet.svelte";
   import DownloadStatus from "./DownloadStatus.svelte";
+  import RenditionStatus from "./RenditionStatus.svelte";
   import TopBarMenu from "./TopBarMenu.svelte";
+  import UnplayableNotice from "./UnplayableNotice.svelte";
 
   import IconMoreVert from "~icons/material-symbols/more-vert";
   import IconCamera from "~icons/material-symbols/camera";
@@ -33,6 +41,8 @@
   const file = useFile(() => data.id);
   let info = $derived(file.current);
   let downloadState = $derived(getFileDownloadState(data.id));
+  let renditionState = $derived(getRenditionState(data.id));
+  let isConverting = $derived(!!renditionState);
 
   let isMenuOpen = $state(false);
   let isAddToCategoryBottomSheetOpen = $state(false);
@@ -42,6 +52,11 @@
   let fileUrl: string | undefined = $state();
   let convertedImageUrl: string | undefined = $state();
   let videoElement: HTMLVideoElement | undefined = $state();
+  let renditionUrl: string | undefined = $state();
+  let unplayableTrack: "video" | "audio" | undefined = $state();
+  let conversionSupport: ConversionSupport | undefined = $state();
+  let interruptedPlayback: { time: number; isPaused: boolean } | undefined;
+  let isConvertible = $derived(conversionSupport === "supported" || conversionSupport === "silent");
 
   const convertHeicToJpeg = async () => {
     if (info?.contentType !== "image/heic" || !fileUrl || convertedImageUrl) return;
@@ -53,6 +68,68 @@
       showErrorToast(e, "이미지를 표시하지 못했어요.");
     }
   };
+
+  const loadRendition = async (file: FileInfo) => {
+    // The original file may still be playable (e.g. offline)
+    const url = await getVideoRenditionStreamUrl(file).catch(() => null);
+    if (url && file.id === data.id) {
+      if (videoElement?.videoWidth) {
+        interruptedPlayback = { time: videoElement.currentTime, isPaused: videoElement.paused };
+      }
+      renditionUrl = url;
+      unplayableTrack = undefined;
+      conversionSupport = undefined;
+    }
+  };
+
+  const resumePlayback = () => {
+    if (!interruptedPlayback || !videoElement) return;
+
+    const { time, isPaused } = interruptedPlayback;
+    interruptedPlayback = undefined;
+    videoElement.currentTime = time;
+    if (!isPaused) {
+      void videoElement.play().catch(console.error);
+    }
+  };
+
+  // Browsers ignore unsupported tracks instead of failing, as long as another one is playable
+  const checkPlayability = async (isVideoPlayable: boolean) => {
+    if (renditionUrl) {
+      if (!isVideoPlayable) {
+        unplayableTrack = "video";
+        conversionSupport = "unsupported"; // Already converted
+      }
+      return;
+    }
+
+    const file = info as FileInfo;
+    // Let the user try if unknown (e.g. offline)
+    const support = await getConversionSupport(file, isVideoPlayable).catch(() =>
+      isVideoPlayable ? "unnecessary" : "supported",
+    );
+    if (file.id !== data.id || renditionUrl) return;
+
+    conversionSupport = support;
+    if (support !== "unnecessary") {
+      unplayableTrack = isVideoPlayable ? "audio" : "video";
+    }
+  };
+
+  const handleVideoError = () => {
+    unplayableTrack = "video";
+    void checkPlayability(false);
+  };
+
+  const convertVideo = () =>
+    tryAction(async () => {
+      const result = await requestRendition(info as FileInfo);
+      if (result === "unnecessary") {
+        showToast("변환하지 않아도 재생할 수 있는 동영상이에요.");
+      } else if (result === "unsupported") {
+        showToast("변환을 지원하지 않는 동영상이에요.");
+      }
+    }, "동영상을 변환하지 못했어요.");
 
   const saveFile = () => {
     if (info?.exists) {
@@ -95,6 +172,10 @@
     viewerType = undefined;
     fileUrl = undefined;
     convertedImageUrl = undefined;
+    renditionUrl = undefined;
+    unplayableTrack = undefined;
+    conversionSupport = undefined;
+    interruptedPlayback = undefined;
   });
 
   $effect(() => {
@@ -110,9 +191,12 @@
         if (isLoadRequested) return;
         isLoadRequested = true;
 
+        const file = info as FileInfo;
         const isAlreadyDownloading = !!downloadState;
-        getFileStreamUrl(info as FileInfo)
-          .then((url) => {
+        Promise.all([getFileStreamUrl(file), viewerType === "video" && loadRendition(file)])
+          .then(([url]) => {
+            if (file.id !== data.id) return;
+
             fileUrl = url;
             if (!viewerType && !isAlreadyDownloading) {
               saveFile();
@@ -121,6 +205,12 @@
           .catch((e) => showErrorToast(e, "파일을 불러오지 못했어요."));
       });
     }
+  });
+
+  $effect(() => {
+    if (!isConverting) return;
+    const file = untrack(() => info as FileInfo);
+    return () => void loadRendition(file);
   });
 
   $effect(() => {
@@ -151,6 +241,13 @@
         ? info?.parentId
         : undefined}
       onDownloadClick={fileUrl ? saveFile : undefined}
+      onConvertClick={viewerType === "video" &&
+      fileUrl &&
+      !renditionUrl &&
+      !isConverting &&
+      isConvertible
+        ? convertVideo
+        : undefined}
       isFavorite={info?.isFavorite}
       onToggleFavorite={toggleFavorite}
     />
@@ -161,7 +258,10 @@
     {#if downloadState}
       <DownloadStatus state={downloadState} />
     {/if}
-    {#if info && viewerType}
+    {#if renditionState}
+      <RenditionStatus state={renditionState} onCancelClick={() => cancelRendition(data.id)} />
+    {/if}
+    {#if info && viewerType && !(unplayableTrack === "video" && isConverting)}
       <div class="flex w-full justify-center">
         {#snippet viewerLoading(message: string)}
           <p class="text-gray-500">{message}</p>
@@ -174,9 +274,31 @@
             {@render viewerLoading("이미지를 불러오고 있어요.")}
           {/if}
         {:else if viewerType === "video"}
-          {#if fileUrl}
-            <div class="flex flex-col space-y-2">
-              <video bind:this={videoElement} src={fileUrl} controls muted></video>
+          {#if fileUrl && unplayableTrack === "video"}
+            <UnplayableNotice
+              track="video"
+              support={conversionSupport}
+              onConvertClick={convertVideo}
+            />
+          {:else if fileUrl}
+            <div class="flex w-full flex-col space-y-2">
+              <video
+                bind:this={videoElement}
+                src={renditionUrl ?? fileUrl}
+                onloadedmetadata={resumePlayback}
+                onloadeddata={() => checkPlayability(videoElement!.videoWidth > 0)}
+                onerror={handleVideoError}
+                controls
+                muted
+                class="aspect-[auto_16/9] max-h-[60svh] w-full bg-black object-contain"
+              ></video>
+              {#if unplayableTrack === "audio" && !isConverting}
+                <UnplayableNotice
+                  track="audio"
+                  support={conversionSupport}
+                  onConvertClick={convertVideo}
+                />
+              {/if}
               <IconEntryButton
                 icon={IconCamera}
                 onclick={() => updateThumbnail(info!.dataKey!)}

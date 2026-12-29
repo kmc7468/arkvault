@@ -71,11 +71,13 @@ export const deleteFile = async (userId: number, fileId: number) => {
       throw fileNotFoundError();
     }
 
+    const renditionPaths = await MediaRepo.getVideoRenditionPaths(trx, [fileId]);
     const uploadPaths = await UploadRepo.deleteUploadSessionsOf(trx, { fileIds: [fileId] });
     await FileRepo.deleteFiles(trx, [fileId]);
     await FileDeletionRepo.enqueueFileDeletions(trx, [
       file.path,
       file.thumbnailPath,
+      ...renditionPaths,
       ...uploadPaths,
     ]);
   });
@@ -111,6 +113,14 @@ export const getFileThumbnail = async (userId: number, fileId: number) => {
   return thumbnail;
 };
 
+export const getVideoRendition = async (userId: number, fileId: number) => {
+  const rendition = await MediaRepo.getVideoRendition(db, userId, fileId);
+  if (!rendition && !(await FileRepo.getFile(db, userId, fileId))) {
+    throw fileNotFoundError();
+  }
+  return rendition;
+};
+
 const decodeIv = (iv: string | null) => (iv ? Buffer.from(iv, "base64") : undefined);
 
 export const getFileStream = async (userId: number, fileId: number, range?: RangeRequest) => {
@@ -128,4 +138,16 @@ export const getFileThumbnailStream = async (
 ) => {
   const thumbnail = await getFileThumbnail(userId, fileId);
   return await createEncContentStream(thumbnail.path, decodeIv(thumbnail.encContentIv), range);
+};
+
+export const getVideoRenditionStream = async (
+  userId: number,
+  fileId: number,
+  range?: RangeRequest,
+) => {
+  const rendition = await getVideoRendition(userId, fileId);
+  if (!rendition) {
+    throw new AppError("NOT_FOUND", "Rendition not found");
+  }
+  return await createEncContentStream(rendition.path, undefined, range);
 };

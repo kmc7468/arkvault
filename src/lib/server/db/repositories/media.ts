@@ -8,6 +8,16 @@ interface FileThumbnail {
   encContentIv: string | null;
 }
 
+export interface VideoRendition {
+  fileId: number;
+  path: string;
+  contentType: string;
+  videoCodec: string;
+  audioCodec: string | null;
+  encContentHash: string;
+  createdAt: Date;
+}
+
 export const getFileThumbnail = async (executor: Executor, userId: number, fileId: number) => {
   const thumbnail = await executor
     .selectFrom("thumbnail")
@@ -55,5 +65,61 @@ export const upsertFileThumbnail = async (
     .insertInto("thumbnail")
     .values({ file_id: fileId, ...values })
     .onConflict((oc) => oc.column("file_id").doUpdateSet(values))
+    .execute();
+};
+
+export const getVideoRendition = async (executor: Executor, userId: number, fileId: number) => {
+  const rendition = await executor
+    .selectFrom("video_rendition")
+    .innerJoin("file", "video_rendition.file_id", "file.id")
+    .select([
+      "video_rendition.path",
+      "video_rendition.content_type",
+      "video_rendition.video_codec",
+      "video_rendition.audio_codec",
+      "video_rendition.encrypted_content_hash",
+      "video_rendition.created_at",
+    ])
+    .where("file.id", "=", fileId)
+    .where("file.user_id", "=", userId)
+    .limit(1)
+    .executeTakeFirst();
+  return rendition
+    ? ({
+        fileId,
+        path: rendition.path,
+        contentType: rendition.content_type,
+        videoCodec: rendition.video_codec,
+        audioCodec: rendition.audio_codec,
+        encContentHash: rendition.encrypted_content_hash,
+        createdAt: rendition.created_at,
+      } satisfies VideoRendition)
+    : null;
+};
+
+export const getVideoRenditionPaths = async (executor: Executor, fileIds: number[]) => {
+  const renditions = await executor
+    .selectFrom("video_rendition")
+    .select("path")
+    .where("file_id", "=", (eb) => eb.fn.any(eb.val(fileIds)))
+    .execute();
+  return renditions.map(({ path }) => path);
+};
+
+export const createVideoRendition = async (
+  executor: Executor,
+  params: Omit<VideoRendition, "createdAt">,
+) => {
+  await executor
+    .insertInto("video_rendition")
+    .values({
+      file_id: params.fileId,
+      path: params.path,
+      content_type: params.contentType,
+      video_codec: params.videoCodec,
+      audio_codec: params.audioCodec,
+      encrypted_content_hash: params.encContentHash,
+      created_at: new Date(),
+    })
     .execute();
 };

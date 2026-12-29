@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "bash test/e2e/run.sh",
+    "build:libav": "docker build --output vendor/libav vendor/libav",
     "db:up": "docker compose -f docker-compose.dev.yaml -p arkvault-dev up -d",
     "db:down": "docker compose -f docker-compose.dev.yaml -p arkvault-dev down",
     "db:migrate": "kysely migrate"
@@ -23,6 +24,8 @@
     "@eslint/compat": "^2.1.1",
     "@eslint/js": "^10.0.1",
     "@iconify-json/material-symbols": "^1.2.95",
+    "@mediabunny/ac3": "^1.66.8",
+    "@mediabunny/dts": "^1.66.8",
     "@noble/hashes": "^2.4.0",
     "@playwright/test": "1.64.0",
     "@sveltejs/adapter-node": "^6.0.0",
@@ -50,6 +53,7 @@
     "heic2any": "^0.0.4",
     "kysely-ctl": "^0.21.0",
     "lru-cache": "^11.5.3",
+    "mediabunny": "^1.66.8",
     "mime": "^4.1.0",
     "p-limit": "^7.3.3",
     "prettier": "^3.9.10",
@@ -81,6 +85,7 @@
   "imports": {
     "#lib/*": "./src/lib/*",
     "#trpc/*": "./src/trpc/*",
-    "#workers/*": "./src/workers/*"
+    "#workers/*": "./src/workers/*",
+    "#vendor/*": "./vendor/*"
   }
 }
