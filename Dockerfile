@@ -1,31 +1,22 @@
-# Base Image
-FROM node:26-alpine AS base
+# Build Stage
+FROM node:26-alpine AS build
 WORKDIR /app
 
 RUN npm install -g pnpm@12
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-
-# Build Stage
-FROM base AS build
 RUN pnpm fetch
 
 COPY . .
 RUN pnpm install --offline && \
-    pnpm build
-
-# Dependencies Stage
-FROM base AS dependencies
-RUN pnpm fetch --prod
-
-COPY package.json .
-RUN pnpm install --offline --prod
+    pnpm build && \
+    pnpm prune --prod
 
 # Deploy Stage
 FROM node:26-alpine
 WORKDIR /app
 
 COPY package.json .
-COPY --from=dependencies /app/node_modules ./node_modules
+COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 
 EXPOSE 3000
