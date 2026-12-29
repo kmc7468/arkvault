@@ -3,8 +3,14 @@
   import { page } from "$app/state";
   import { getDownloadingFiles, getUploadingFiles } from "#lib/client/transfer/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
-  import { createDirectory, uploadFile, useDirectory } from "#lib/features/filesystem/index.ts";
+  import {
+    createDirectory,
+    openFile,
+    uploadFile,
+    useDirectory,
+  } from "#lib/features/filesystem/index.ts";
   import { FloatingButton, OverlayGroup, TopBar } from "#lib/ui/index.ts";
+  import { sortEntries } from "#lib/utils/index.ts";
   import DirectoryCreateModal from "./DirectoryCreateModal.svelte";
   import DirectoryEntries from "./directory-entries/index.ts";
   import DuplicateFileModal from "./DuplicateFileModal.svelte";
@@ -105,7 +111,10 @@
       {#key info.id}
         <DirectoryEntries
           {info}
-          onEntryClick={({ type, id }) => goto(`/${type}/${id}`)}
+          onEntryClick={({ type, id }) =>
+            type === "file"
+              ? openFile(id, sortEntries([...info!.files!]))
+              : goto(`/directory/${id}`)}
           onEntryMenuClick={(entry) => {
             context.selectedEntry = entry;
             overlays.open("entryMenu");

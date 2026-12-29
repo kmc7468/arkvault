@@ -8,6 +8,7 @@
     type FavoriteEntry,
   } from "#lib/features/favorites/index.ts";
   import { DirectoryEntry, FileEntry } from "#lib/features/filesystem/components/index.ts";
+  import { openFile } from "#lib/features/filesystem/index.ts";
   import { RowVirtualizer, TopBar } from "#lib/ui/index.ts";
 
   import IconClose from "~icons/material-symbols/close";
@@ -35,11 +36,15 @@
   };
 
   const handleClick = (entry: FavoriteEntry) => {
-    goto(
-      entry.type === "file"
-        ? `/file/${entry.details.id}?from=favorite`
-        : `/directory/${entry.details.id}?from=favorite`,
-    );
+    if (entry.type === "file") {
+      openFile(
+        entry.details.id,
+        entries.filter((entry) => entry.type === "file").map(({ details }) => details),
+        "favorite",
+      );
+    } else {
+      goto(`/directory/${entry.details.id}?from=favorite`);
+    }
   };
 </script>
 

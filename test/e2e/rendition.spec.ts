@@ -46,14 +46,13 @@ const expectRenditionPlayed = async (fileId: number) => {
 
 const expectOriginalDownloaded = async ({ buffer }: Asset) => {
   const download = app.page.waitForEvent("download");
-  await app.page.locator("div.sticky button").last().click();
-  await app.text("다운로드").click();
+  await app.viewerButton(1).click();
   expect(sha256(await readFile(await (await download).path()))).toBe(sha256(buffer));
 };
 
 const expectNotConvertible = async () => {
-  await app.page.locator("div.sticky button").last().click();
-  await expect(app.text("다운로드")).toBeVisible();
+  await app.viewerMenuButton.click();
+  await expect(app.text("썸네일로 설정")).toBeVisible();
   await expect(app.text("재생용으로 변환")).toBeHidden();
 };
 
@@ -127,7 +126,7 @@ test("doesn't offer to convert playable videos", async () => {
   await app.upload([{ ...video, name: "playable.webm" }]);
 
   await app.openFile("playable.webm");
-  await expect(app.page.locator("video")).toBeVisible();
+  await expect(app.page.locator("[data-play-button]")).toBeVisible();
   await app.page.waitForTimeout(1000); // Until the codecs are checked
   await expectNotConvertible();
 });
@@ -162,7 +161,7 @@ test("offers to convert videos which are played without sound", async () => {
   const video = app.page.locator("video");
   await video.evaluate((element: HTMLVideoElement) => (element.currentTime = 0.5));
 
-  await app.page.locator("div.sticky button").last().click();
+  await app.viewerMenuButton.click();
   await app.text("재생용으로 변환").click();
   await expectRenditionPlayed(fileId);
   expect(await video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBe(0.5);
@@ -199,7 +198,8 @@ test("doesn't offer to convert videos which can't be decoded", async () => {
   await expect(app.text("이 기기에서 재생할 수 없는 동영상이에요.")).toBeVisible();
   await expect(app.page.getByText("변환할 수 없는 형식이에요.")).toBeVisible();
   await expect(app.text("변환하기")).toBeHidden();
-  await expectNotConvertible();
+  await expect(app.page.locator("[data-viewer-header] button")).toHaveCount(1); // Without a menu
+  await expect(app.viewerButton(1)).toBeVisible();
 });
 
 test("doesn't offer to convert videos whose audio can't be decoded", async () => {

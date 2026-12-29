@@ -8,6 +8,7 @@
   import { DirectoryEntry, FileEntry } from "#lib/features/filesystem/components/index.ts";
   import {
     getDirectoryInfo,
+    openFile,
     type LocalCategoryInfo,
     type MaybeDirectoryInfo,
   } from "#lib/features/filesystem/index.ts";
@@ -237,7 +238,15 @@
               {#if info.type === "directory"}
                 <DirectoryEntry {info} onclick={() => goto(`/directory/${info.id}?from=search`)} />
               {:else}
-                <FileEntry {info} onclick={() => goto(`/file/${info.id}?from=search`)} />
+                <FileEntry
+                  {info}
+                  onclick={() =>
+                    openFile(
+                      info.id,
+                      result.filter((entry) => entry.type === "file"),
+                      "search",
+                    )}
+                />
               {/if}
             {/snippet}
           </RowVirtualizer>

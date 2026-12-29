@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { goto } from "$app/navigation";
   import { FileThumbnailButton } from "#lib/features/filesystem/components/index.ts";
   import {
     bulkGetFileInfo,
+    isMediaFile,
+    openFile,
     type MaybeFileInfo,
     type SummarizedFileInfo,
   } from "#lib/features/filesystem/index.ts";
@@ -21,9 +22,7 @@
     const groups = Map.groupBy(
       files
         .filter((file) => file.exists)
-        .filter(
-          (file) => file.contentType.startsWith("image/") || file.contentType.startsWith("video/"),
-        )
+        .filter(isMediaFile)
         .map((file) => ({ ...file, date: file.createdAt ?? file.lastModifiedAt })),
       (file) => formatDateSortable(file.date),
     );
@@ -48,6 +47,8 @@
         ];
       });
   });
+
+  let sortedFiles = $derived(rows.flatMap((row) => (row.type === "items" ? row.files : [])));
 
   onMount(async () => {
     files = Array.from((await bulkGetFileInfo(data.files)).values());
@@ -75,7 +76,7 @@
           {#each row.files as file (file.id)}
             <FileThumbnailButton
               info={file}
-              onclick={() => goto(`/file/${file.id}?from=gallery`)}
+              onclick={() => openFile(file.id, sortedFiles, "gallery")}
             />
           {/each}
         </div>

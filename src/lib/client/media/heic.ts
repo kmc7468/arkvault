@@ -6,8 +6,24 @@ import HeicWorker from "#workers/heic.ts?worker";
 const limit = pLimit(1);
 let worker: Worker | undefined;
 
-const requestHeicWorker = <T extends Blob | ImageBitmap>(request: HeicRequest) =>
+// WebAssembly memory never shrinks
+const releaseWorker = () => {
+  worker?.terminate();
+  worker = undefined;
+};
+
+const requestHeicWorker = <T extends Blob | ImageBitmap>(
+  request: HeicRequest,
+  signal?: AbortSignal,
+) =>
   limit(async () => {
+    if (signal?.aborted) {
+      if (limit.pendingCount === 0) {
+        releaseWorker();
+      }
+      throw signal.reason;
+    }
+
     const currentWorker = (worker ??= new HeicWorker());
     let isReusable = false;
 
@@ -27,10 +43,8 @@ const requestHeicWorker = <T extends Blob | ImageBitmap>(request: HeicRequest) =
       isReusable = limit.pendingCount > 0;
       return result;
     } finally {
-      // WebAssembly memory never shrinks
       if (!isReusable) {
-        worker = undefined;
-        currentWorker.terminate();
+        releaseWorker();
       }
     }
   });
@@ -40,8 +54,9 @@ export const isHeic = (contentType: string) => {
   return contentType === "image/heic" || contentType === "image/heif";
 };
 
-export const convertHeicToJpeg = (url: string) => {
-  return requestHeicWorker<Blob>({ type: "jpeg", url });
+// Conversions already started aren't aborted
+export const convertHeicToJpeg = (url: string, signal?: AbortSignal) => {
+  return requestHeicWorker<Blob>({ type: "jpeg", url }, signal);
 };
 
 // Larger than thumbnails, but much smaller than the original

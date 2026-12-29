@@ -8,6 +8,7 @@
   import IconFavoriteOutline from "~icons/material-symbols/favorite-outline";
   import IconFolderOpen from "~icons/material-symbols/folder-open";
   import IconCloudDownload from "~icons/material-symbols/cloud-download";
+  import IconCamera from "~icons/material-symbols/camera";
   import IconVideoSettings from "~icons/material-symbols/video-settings";
 
   interface Props {
@@ -16,6 +17,7 @@
     isOpen: boolean;
     onConvertClick?: () => void;
     onDownloadClick?: () => void;
+    onThumbnailClick?: () => void;
     onToggleFavorite?: () => void;
   }
 
@@ -25,13 +27,14 @@
     isOpen = $bindable(),
     onConvertClick,
     onDownloadClick,
+    onThumbnailClick,
     onToggleFavorite,
   }: Props = $props();
 </script>
 
 <svelte:window onclick={() => (isOpen = false)} />
 
-{#if isOpen && (directoryId || onDownloadClick || isFavorite !== undefined)}
+{#if isOpen}
   <div
     class="absolute top-full right-2 z-20 min-w-44 space-y-1 rounded-lg bg-white px-1 py-2 shadow-2xl"
     transition:fly={{ y: -8, duration: 200 }}
@@ -69,6 +72,9 @@
       {/if}
       {#if onDownloadClick}
         {@render menuButton(IconCloudDownload, "다운로드", onDownloadClick)}
+      {/if}
+      {#if onThumbnailClick}
+        {@render menuButton(IconCamera, "썸네일로 설정", onThumbnailClick)}
       {/if}
       {#if onConvertClick}
         {@render menuButton(IconVideoSettings, "재생용으로 변환", onConvertClick)}

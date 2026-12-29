@@ -1,0 +1,241 @@
+<script module lang="ts">
+  let isMuted = $state(true); // Shared by all videos
+</script>
+
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { fade } from "svelte/transition";
+  import { captureVideoThumbnail } from "#lib/client/media/thumbnail.ts";
+  import { saveDecryptedFile } from "#lib/client/service-worker.ts";
+  import { showErrorToast, tryAction } from "#lib/features/errors.ts";
+  import {
+    getConversionSupport,
+    getFileStreamUrl,
+    getRenditionState,
+    getVideoRenditionStreamUrl,
+    requestRendition,
+    type ConversionSupport,
+    type FileInfo,
+  } from "#lib/features/filesystem/index.ts";
+  import { SlideGestures, showToast } from "#lib/ui/index.ts";
+  import UnplayableNotice from "./UnplayableNotice.svelte";
+  import VideoControls from "./VideoControls.svelte";
+  import type { SlideProps } from "./types.ts";
+
+  interface Props extends SlideProps {
+    info: FileInfo;
+    thumbnailUrl: string | undefined;
+  }
+
+  let {
+    info,
+    isActive,
+    isChromeVisible,
+    isInfoOpen,
+    isNear,
+    onActionsChange,
+    onPlayingChange,
+    onSceneCapture,
+    onSettled,
+    onSwipeDown,
+    onSwipeUp,
+    onTap,
+    thumbnailUrl,
+  }: Props = $props();
+
+  let isConverting = $derived(!!getRenditionState(info.id));
+
+  let isLoadRequested = false;
+  let isLoaded = $state(false);
+  let hasFrame = $state(false);
+  let element: HTMLVideoElement | undefined = $state();
+  let fileUrl: string | undefined = $state();
+  let renditionUrl: string | undefined = $state();
+  let unplayableTrack: "video" | "audio" | undefined = $state();
+  let conversionSupport: ConversionSupport | undefined = $state();
+  let interruptedPlayback: { time: number; isPaused: boolean } | undefined;
+  let isConvertible = $derived(conversionSupport === "supported" || conversionSupport === "silent");
+
+  let isPaused = $state(true);
+  let currentTime = $state(0);
+  let duration = $state(0);
+
+  const gestures = new SlideGestures({
+    onSwipeDown: () => onSwipeDown(),
+    onSwipeUp: () => onSwipeUp(),
+    onTap: () => onTap(),
+  });
+
+  const loadRendition = async () => {
+    // The original file may still be playable (e.g. offline)
+    const url = await getVideoRenditionStreamUrl(info).catch(() => null);
+    if (url) {
+      if (element?.videoWidth) {
+        interruptedPlayback = { time: element.currentTime, isPaused: element.paused };
+      }
+      renditionUrl = url;
+      unplayableTrack = undefined;
+      conversionSupport = undefined;
+    }
+  };
+
+  const resumePlayback = () => {
+    if (!interruptedPlayback || !element) return;
+
+    const { time, isPaused: wasPaused } = interruptedPlayback;
+    interruptedPlayback = undefined;
+    element.currentTime = time;
+    if (!wasPaused && isActive) {
+      void element.play().catch(console.error);
+    }
+  };
+
+  // Browsers ignore unsupported tracks instead of failing, as long as another one is playable
+  const checkPlayability = async (isVideoPlayable: boolean) => {
+    if (renditionUrl) {
+      if (!isVideoPlayable) {
+        unplayableTrack = "video";
+        conversionSupport = "unsupported"; // Already converted
+      }
+      return;
+    }
+
+    // Let the user try if unknown (e.g. offline)
+    const support = await getConversionSupport(info, isVideoPlayable).catch(() =>
+      isVideoPlayable ? "unnecessary" : "supported",
+    );
+    if (renditionUrl) return;
+
+    conversionSupport = support;
+    if (support !== "unnecessary") {
+      unplayableTrack = isVideoPlayable ? "audio" : "video";
+    }
+  };
+
+  const handleVideoError = () => {
+    unplayableTrack = "video";
+    void checkPlayability(false);
+  };
+
+  const convertVideo = () =>
+    tryAction(async () => {
+      const result = await requestRendition(info);
+      if (result === "unnecessary") {
+        showToast("변환하지 않아도 재생할 수 있는 동영상이에요.");
+      } else if (result === "unsupported") {
+        showToast("변환을 지원하지 않는 동영상이에요.");
+      }
+    }, "동영상을 변환하지 못했어요.");
+
+  const captureScene = () =>
+    tryAction(async () => {
+      element!.pause();
+      onSceneCapture(await captureVideoThumbnail(element!));
+    }, "이 장면을 불러오지 못했어요.");
+
+  $effect(() => {
+    if (!info.dataKey || isLoadRequested || !isActive) return;
+    isLoadRequested = true;
+
+    Promise.all([getFileStreamUrl(info), loadRendition()])
+      .then(([url]) => {
+        if (isNear) fileUrl = url;
+      })
+      .catch((e) => showErrorToast(e, "파일을 불러오지 못했어요."));
+  });
+
+  // Decoders are limited
+  $effect(() => {
+    if (!isNear) {
+      isLoadRequested = false;
+      isLoaded = false;
+      hasFrame = false;
+      fileUrl = undefined;
+      interruptedPlayback = undefined;
+    }
+  });
+
+  $effect(() => {
+    if (!isActive) {
+      element?.pause();
+    } else if (isLoaded || unplayableTrack) {
+      untrack(onSettled);
+    }
+  });
+
+  $effect(() => {
+    if (!isActive) return;
+
+    const { id, name } = info;
+    const actions = {
+      onDownloadClick: fileUrl ? () => saveDecryptedFile(id, name) : undefined,
+      onThumbnailClick: element ? captureScene : undefined,
+      onConvertClick: !renditionUrl && !isConverting && isConvertible ? convertVideo : undefined,
+    };
+    untrack(() => onActionsChange(actions));
+  });
+
+  $effect(() => {
+    if (!isConverting) return;
+    return () => void loadRendition();
+  });
+</script>
+
+<div {@attach gestures.attach} class="relative h-full touch-pan-x">
+  {#if fileUrl && unplayableTrack !== "video"}
+    <!-- svelte-ignore a11y_media_has_caption -->
+    <video
+      bind:this={element}
+      {@attach (element) => {
+        // The first frame is painted later than it is loaded
+        element.requestVideoFrameCallback(() => (hasFrame = true));
+      }}
+      bind:paused={isPaused}
+      bind:currentTime
+      bind:duration
+      bind:muted={isMuted}
+      src={renditionUrl ?? fileUrl}
+      onloadedmetadata={resumePlayback}
+      onloadeddata={() => {
+        isLoaded = true;
+        void checkPlayability(element!.videoWidth > 0);
+      }}
+      onerror={handleVideoError}
+      onplay={() => onPlayingChange(true)}
+      onended={() => onPlayingChange(false)}
+      playsinline
+      class="absolute inset-0 size-full object-contain"
+    ></video>
+  {/if}
+  {#if thumbnailUrl && !hasFrame}
+    <img
+      src={thumbnailUrl}
+      alt=""
+      out:fade={{ duration: 200 }}
+      class="absolute inset-0 size-full object-contain"
+    />
+  {/if}
+</div>
+
+{#if fileUrl && unplayableTrack === "video" && !isConverting}
+  <div class="pointer-events-none absolute inset-0 flex items-center px-4 text-black">
+    <div class="pointer-events-auto w-full">
+      <UnplayableNotice track="video" support={conversionSupport} onConvertClick={convertVideo} />
+    </div>
+  </div>
+{:else if isLoaded && isActive && isChromeVisible}
+  <VideoControls
+    bind:isPaused
+    bind:currentTime
+    bind:isMuted
+    {duration}
+    {isInfoOpen}
+    onFullscreenClick={() => element?.requestFullscreen()}
+  >
+    {#if unplayableTrack === "audio" && !isConverting && !isInfoOpen}
+      <div class="text-black">
+        <UnplayableNotice track="audio" support={conversionSupport} onConvertClick={convertVideo} />
+      </div>
+    {/if}
+  </VideoControls>
+{/if}

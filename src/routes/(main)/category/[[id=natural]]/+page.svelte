@@ -9,6 +9,7 @@
   import {
     createCategory,
     deleteCategory,
+    openFile,
     removeFileFromCategory,
     renameCategory,
     setCategoryFileRecursive,
@@ -93,7 +94,12 @@
               {@const { details } = files[index]!}
               <FileEntry
                 info={details}
-                onclick={() => goto(`/file/${details.id}?from=category`)}
+                onclick={() =>
+                  openFile(
+                    details.id,
+                    files.map(({ details }) => details),
+                    "category",
+                  )}
                 action={!details.isRecursive
                   ? {
                       icon: IconClose,

@@ -1,0 +1,33 @@
+<script lang="ts">
+  import { getFileThumbnail } from "#lib/client/cache/index.ts";
+  import { useFile } from "#lib/features/filesystem/index.ts";
+
+  interface Props {
+    id: number;
+    isSelected: boolean;
+    onclick: () => void;
+  }
+
+  let { id, isSelected, onclick }: Props = $props();
+
+  const file = useFile(() => id);
+  let info = $derived(file.current);
+  let thumbnail = $derived(
+    info?.exists
+      ? getFileThumbnail({ id, contentType: info.contentType, dataKey: info.dataKey })
+      : undefined,
+  );
+</script>
+
+<button {onclick} class="flex size-full items-center justify-center" data-filmstrip-item={id}>
+  <div
+    class={[
+      "overflow-hidden rounded-sm bg-gray-800 transition-all",
+      isSelected ? "size-10 outline-2 -outline-offset-2 outline-white" : "h-9 w-8 opacity-70",
+    ]}
+  >
+    {#if thumbnail?.url}
+      <img src={thumbnail.url} alt="" class="size-full object-cover" />
+    {/if}
+  </div>
+</button>
