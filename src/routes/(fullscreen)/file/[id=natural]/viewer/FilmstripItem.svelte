@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getFileThumbnail } from "#lib/client/cache/index.ts";
   import { ThumbnailBadges } from "#lib/features/filesystem/components/index.ts";
-  import { useFile } from "#lib/features/filesystem/index.ts";
+  import { useLoadedFile } from "#lib/features/filesystem/index.ts";
 
   interface Props {
     id: number;
@@ -11,7 +11,7 @@
 
   let { id, isSelected, onclick }: Props = $props();
 
-  const file = useFile(() => id);
+  const file = useLoadedFile(() => id);
   let info = $derived(file.current);
   let thumbnail = $derived(
     info?.exists

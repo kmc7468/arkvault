@@ -40,11 +40,12 @@
   onscroll={() => (scrollLeft = element!.scrollLeft)}
   class="relative h-12 scrollbar-none overflow-x-auto overflow-y-hidden overscroll-none"
 >
-  <div class="h-full" style:width="{width + (fileIds.length - 1) * ITEM_WIDTH}px"></div>
+  <!-- `width` is still outdated when the initial position is set -->
+  <div class="h-full" style:width="calc(100% + {(fileIds.length - 1) * ITEM_WIDTH}px)"></div>
   {#each items as item (item.id)}
     <div
       class="absolute inset-y-0"
-      style:left="{(width - ITEM_WIDTH) / 2 + item.index * ITEM_WIDTH}px"
+      style:left="calc(50% + {(item.index - 0.5) * ITEM_WIDTH}px)"
       style:width="{ITEM_WIDTH}px"
     >
       <FilmstripItem

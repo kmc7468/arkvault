@@ -52,6 +52,16 @@ describe("FilesystemCache", () => {
     expect(fetchFromServer).toHaveBeenCalledTimes(2);
   });
 
+  it("peeks at loaded values without revalidating them", async () => {
+    const { cache, fetchFromServer } = createCache({ server: { 1: "a" } });
+    expect(cache.peek(1)).toBeUndefined();
+
+    await cache.get(1);
+    expect(cache.peek(1)).toEqual({ id: 1, name: "a" });
+    await flush();
+    expect(fetchFromServer).toHaveBeenCalledTimes(1);
+  });
+
   it("revalidates only invalidated entries after a pending bulk request", async () => {
     const pending = Promise.withResolvers<Map<number, Entry>>();
     const fetchFromServer = vi.fn(async (id: number) => ({ id, name: "new" }));

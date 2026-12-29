@@ -47,6 +47,11 @@ export class FilesystemCache<K, V extends object> {
     }
   }
 
+  // Returns only what is already loaded
+  peek(key: K) {
+    return untrack(() => this.map.get(key)?.value);
+  }
+
   // Returns synchronously if cached
   get(key: K, options?: { fetchFromServer?: (cachedValue: V | undefined) => Promise<V> }) {
     return untrack(() => {

@@ -144,6 +144,14 @@ export const useFile = (getId: () => number) => {
   return useResource(getId, (id) => getFileInfo(id));
 };
 
+// Doesn't request files already loaded from the server again, as there can be a lot of them
+export const useLoadedFile = (getId: () => number) => {
+  return useResource(getId, (id) => {
+    const file = cache.peek(id);
+    return file?.dataKey ? file : getFileInfo(id); // The key isn't stored locally
+  });
+};
+
 export const invalidateFile = (id: number) => {
   cache.invalidate(id);
 };

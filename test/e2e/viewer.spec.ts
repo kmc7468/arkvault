@@ -1,4 +1,4 @@
-import { expect, test, type CDPSession } from "@playwright/test";
+import { expect, test, type CDPSession, type Request } from "@playwright/test";
 import { App } from "./support/app.ts";
 import { createLargeAsset, createMediaAssets } from "./support/assets.ts";
 
@@ -143,6 +143,57 @@ test("jumps to a file from the filmstrip", async () => {
   await expectFileDisplayed(ids[3]!);
   await expect(app.page.locator(`[data-viewer-slide] img[alt="10.png"]`)).toBeVisible();
   await expect(app.page.locator("[data-filmstrip-item] [data-video-icon]")).toHaveCount(1);
+});
+
+test("centers the opened file in the filmstrip", async () => {
+  for (const [i, name] of ["1.png", "2.webm", "3.png", "10.png"].entries()) {
+    await app.openFile(name);
+    const item = app.page.locator(`[data-filmstrip-item="${ids[i]}"]`);
+    await expect(item).toBeVisible();
+    await app.page.waitForTimeout(500);
+    const { x, width } = (await item.boundingBox())!;
+    expect(x + width / 2).toBeCloseTo(210, 0);
+  }
+});
+
+test("doesn't request files already loaded by the gallery again", async () => {
+  const { page } = app;
+  const requestedIds = new Set<number>();
+  const handleRequest = (request: Request) => {
+    if (!/\/api\/trpc\/[^?]*file\.get(,|\?|$)/.test(request.url())) return;
+    const inputs = request.postDataJSON() as Record<string, { json: { id: number } }>;
+    Object.values(inputs).forEach(({ json }) => requestedIds.add(json.id));
+  };
+
+  const response = page.waitForResponse(/\/api\/trpc\/[^?]*file\.bulkGet/);
+  await page.goto("/gallery");
+  await (await response).finished();
+  await page.waitForTimeout(500);
+
+  const galleryIds = await page
+    .locator("img[data-thumbnail]")
+    .evaluateAll((elements) =>
+      elements.map((element) => Number(element.getAttribute("data-thumbnail"))),
+    );
+  expect(galleryIds.length).toBe(4);
+  page.on("request", handleRequest);
+  try {
+    await page.locator("img[data-thumbnail]").first().click();
+    await expect(page.locator("[data-filmstrip-item]")).toHaveCount(4);
+    await expectFileDisplayed(galleryIds[0]!);
+    await page.waitForTimeout(500);
+    expect(requestedIds).toContain(galleryIds[0]);
+    expect(requestedIds).not.toContain(galleryIds[3]); // Only in the filmstrip
+
+    requestedIds.clear();
+    await swipeLeft();
+    await expectFileDisplayed(galleryIds[1]!);
+    await page.waitForTimeout(500);
+    expect(requestedIds).toContain(galleryIds[1]);
+    expect(requestedIds).not.toContain(galleryIds[0]);
+  } finally {
+    page.off("request", handleRequest);
+  }
 });
 
 test("hides everything but the image on tap", async () => {
