@@ -13,6 +13,7 @@
   import IconFolder from "~icons/material-symbols/folder";
 
   interface Props {
+    height: number; // Percentage
     info: MaybeFileInfo | undefined;
     isPickingCategory: boolean;
     onCategoryCreateClick: (parentId: CategoryId) => void;
@@ -20,6 +21,7 @@
   }
 
   let {
+    height,
     info,
     isPickingCategory = $bindable(),
     onCategoryCreateClick,
@@ -32,7 +34,7 @@
     goto(id === "root" ? "/directory?from=file" : `/directory/${id}?from=file`);
 </script>
 
-<div class="flex h-full flex-col rounded-t-2xl bg-white text-black">
+<div class="flex flex-col text-black" style:height="{height}%">
   <div class="flex shrink-0 justify-center py-3">
     <div class="h-1 w-10 rounded-full bg-gray-300"></div>
   </div>

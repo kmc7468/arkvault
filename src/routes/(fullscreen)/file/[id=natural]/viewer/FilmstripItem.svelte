@@ -23,8 +23,8 @@
 <button {onclick} class="flex size-full items-center justify-center" data-filmstrip-item={id}>
   <div
     class={[
-      "relative overflow-hidden rounded-sm bg-gray-800 transition-all",
-      isSelected ? "size-10 outline-2 outline-white" : "h-9 w-8 opacity-70",
+      "relative size-10 overflow-hidden rounded-sm bg-gray-800 transition-[scale,opacity]",
+      isSelected ? "outline-2 outline-white" : "scale-85 opacity-70",
     ]}
   >
     {#if thumbnail?.url}

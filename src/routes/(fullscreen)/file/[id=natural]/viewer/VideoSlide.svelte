@@ -17,7 +17,7 @@
     type ConversionSupport,
     type FileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { SlideGestures, showToast } from "#lib/ui/index.ts";
+  import { FADE_DURATION, SlideGestures, showToast } from "#lib/ui/index.ts";
   import UnplayableNotice from "./UnplayableNotice.svelte";
   import VideoControls from "./VideoControls.svelte";
   import type { SlideProps } from "./types.ts";
@@ -35,6 +35,7 @@
     isActive,
     isChromeVisible,
     isInfoOpen,
+    isLoadable,
     isNear,
     onActionsChange,
     onDragDown,
@@ -74,14 +75,14 @@
 
   const gestures = new SlideGestures({
     onDragDown: (offset) => onDragDown(offset),
-    onDragEnd: () => onDragEnd(),
+    onDragEnd: (velocity) => onDragEnd(velocity),
     onHoldEnd: () => (playbackRate = 1),
     onHoldStart: () => {
       if (isPaused) return false;
       playbackRate = FAST_PLAYBACK_RATE;
       return true;
     },
-    onSwipeDown: (offset) => onSwipeDown(offset),
+    onSwipeDown: (offset, velocity) => onSwipeDown(offset, velocity),
     onSwipeUp: () => onSwipeUp(),
     onTap: () => onTap(),
   });
@@ -154,7 +155,7 @@
     }, "이 장면을 불러오지 못했어요.");
 
   $effect(() => {
-    if (!info.dataKey || isLoadRequested || !isActive) return;
+    if (!info.dataKey || isLoadRequested || !isActive || !isLoadable) return;
     isLoadRequested = true;
 
     Promise.all([getFileStreamUrl(info), loadRendition()])
@@ -204,57 +205,60 @@
 <div {@attach gestures.attach} class="@container-size relative h-full touch-pan-x">
   <!-- Fits the video exactly, as it is animated when the viewer is opened and closed -->
   <div
-    class="absolute inset-0 m-auto"
+    class="absolute inset-0 m-auto overflow-clip"
     style:width={aspectRatio && `min(100cqw, 100cqh * ${aspectRatio})`}
     style:height={aspectRatio && `min(100cqh, 100cqw / ${aspectRatio})`}
     data-viewer-media={isActive && aspectRatio ? info.id : undefined}
+    data-viewer-moving
   >
-    {#if fileUrl && unplayableTrack !== "video"}
-      <!-- svelte-ignore a11y_media_has_caption -->
-      <video
-        bind:this={element}
-        {@attach (element) => {
-          // The first frame is painted later than it is loaded
-          element.requestVideoFrameCallback(() => (hasFrame = true));
-        }}
-        bind:paused={isPaused}
-        bind:currentTime
-        bind:duration
-        bind:muted={isMuted}
-        bind:playbackRate
-        src={renditionUrl ?? fileUrl}
-        onloadedmetadata={resumePlayback}
-        onloadeddata={() => {
-          isLoaded = true;
-          videoAspectRatio = element!.videoWidth / element!.videoHeight || undefined;
-          void checkPlayability(element!.videoWidth > 0);
-        }}
-        onerror={handleVideoError}
-        onplay={() => onPlayingChange(true)}
-        onended={() => onPlayingChange(false)}
-        playsinline
-        class="absolute inset-0 size-full object-contain"
-      ></video>
-    {/if}
-    {#if thumbnailUrl && !hasFrame}
-      <img
-        src={thumbnailUrl}
-        alt=""
-        onload={(e) => {
-          const { naturalWidth, naturalHeight } = e.currentTarget as HTMLImageElement;
-          thumbnailAspectRatio = naturalWidth / naturalHeight;
-        }}
-        out:fade={{ duration: 200 }}
-        class="absolute inset-0 size-full object-contain"
-      />
-    {/if}
+    <div class="relative size-full">
+      {#if fileUrl && unplayableTrack !== "video"}
+        <!-- svelte-ignore a11y_media_has_caption -->
+        <video
+          bind:this={element}
+          {@attach (element) => {
+            // The first frame is painted later than it is loaded
+            element.requestVideoFrameCallback(() => (hasFrame = true));
+          }}
+          bind:paused={isPaused}
+          bind:currentTime
+          bind:duration
+          bind:muted={isMuted}
+          bind:playbackRate
+          src={renditionUrl ?? fileUrl}
+          onloadedmetadata={resumePlayback}
+          onloadeddata={() => {
+            isLoaded = true;
+            videoAspectRatio = element!.videoWidth / element!.videoHeight || undefined;
+            void checkPlayability(element!.videoWidth > 0);
+          }}
+          onerror={handleVideoError}
+          onplay={() => onPlayingChange(true)}
+          onended={() => onPlayingChange(false)}
+          playsinline
+          class="absolute inset-0 size-full object-contain"
+        ></video>
+      {/if}
+      {#if thumbnailUrl && !hasFrame}
+        <img
+          src={thumbnailUrl}
+          alt=""
+          onload={(e) => {
+            const { naturalWidth, naturalHeight } = e.currentTarget as HTMLImageElement;
+            thumbnailAspectRatio = naturalWidth / naturalHeight;
+          }}
+          out:fade={{ duration: FADE_DURATION }}
+          class="absolute inset-0 size-full object-contain"
+        />
+      {/if}
+    </div>
   </div>
 </div>
 
 {#if playbackRate > 1}
   <div
     class="pointer-events-none absolute inset-x-0 top-20 flex justify-center"
-    transition:fade={{ duration: 150 }}
+    transition:fade={{ duration: FADE_DURATION }}
   >
     <p class="flex items-center gap-x-1 rounded-full bg-black/60 px-4 py-2 text-sm font-medium">
       {FAST_PLAYBACK_RATE}배속

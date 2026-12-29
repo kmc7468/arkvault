@@ -44,7 +44,7 @@ test("lists uploaded files with their thumbnails", async () => {
 test("displays an image decrypted by the service worker", async () => {
   await app.openFile(image.name);
 
-  const img = app.page.locator(`img[alt="${image.name}"]`);
+  const img = app.page.locator(`[data-viewer-slide] img[alt="${image.name}"]`);
   await expect(img).toHaveAttribute("src", /^\/_internal\/decrypted-file\/\d+$/);
   await expect
     .poll(() => img.evaluate((element: HTMLImageElement) => element.naturalWidth))

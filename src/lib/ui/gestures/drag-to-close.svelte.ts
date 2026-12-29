@@ -1,3 +1,6 @@
+import { MOVE, releaseMotion, toTransition, type Motion } from "../motion.ts";
+import { VelocityTracker } from "./velocity.ts";
+
 const CLOSE_DISTANCE = 80;
 const CLOSE_SPEED = 0.5; // px/ms
 
@@ -5,13 +8,15 @@ const CLOSE_SPEED = 0.5; // px/ms
 export class DragToClose {
   offset = $state(0);
   isDragging = $state(false);
+  private motion: Motion = $state.raw(MOVE);
+  transition = $derived(this.isDragging ? "none" : toTransition("transform", this.motion));
 
+  private readonly velocity = new VelocityTracker();
   private isDecided = false;
   private startX = 0;
   private startY = 0;
-  private startTime = 0;
 
-  constructor(private readonly onClose: () => void) {}
+  constructor(private readonly onClose: (velocity: number) => void) {}
 
   attach = (element: HTMLElement) => {
     const controller = new AbortController();
@@ -28,13 +33,14 @@ export class DragToClose {
   reset() {
     this.isDragging = false;
     this.offset = 0;
+    this.motion = MOVE;
   }
 
-  private handleTouchStart = ({ touches, timeStamp }: TouchEvent) => {
+  private handleTouchStart = ({ touches }: TouchEvent) => {
     this.isDecided = false;
+    this.velocity.reset();
     this.startX = touches[0]!.clientX;
     this.startY = touches[0]!.clientY;
-    this.startTime = timeStamp;
   };
 
   private handleTouchMove = (event: TouchEvent) => {
@@ -51,15 +57,18 @@ export class DragToClose {
 
     event.preventDefault();
     this.offset = Math.max(0, y);
+    this.velocity.add(event.timeStamp, { x, y: this.offset });
   };
 
   private handleTouchEnd = ({ timeStamp }: TouchEvent) => {
     if (!this.isDragging) return;
     this.isDragging = false;
 
-    if (this.offset > CLOSE_DISTANCE || this.offset / (timeStamp - this.startTime) > CLOSE_SPEED) {
-      this.onClose();
+    const { y: velocity } = this.velocity.get(timeStamp);
+    if (velocity > CLOSE_SPEED || (this.offset > CLOSE_DISTANCE && velocity > -CLOSE_SPEED)) {
+      this.onClose(velocity);
     } else {
+      this.motion = releaseMotion(-this.offset, velocity);
       this.offset = 0;
     }
   };

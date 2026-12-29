@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { fade } from "svelte/transition";
+  import { FADE_DURATION } from "#lib/ui/index.ts";
   import { formatDuration } from "#lib/utils/index.ts";
 
   import IconFullscreen from "~icons/material-symbols/fullscreen";
@@ -30,11 +31,16 @@
   }: Props = $props();
 </script>
 
-<div class="pointer-events-none absolute inset-0" transition:fade={{ duration: 150 }}>
+<div
+  class="pointer-events-none absolute inset-0"
+  transition:fade={{ duration: FADE_DURATION }}
+  data-viewer-fading
+>
   <div class="absolute inset-0 flex items-center justify-center">
     <button
       onclick={() => (isPaused = !isPaused)}
       class="pointer-events-auto rounded-full bg-black/50 p-3 text-4xl active:bg-black/70"
+      data-viewer-moving
       data-play-button
     >
       {#if isPaused}
@@ -49,7 +55,7 @@
     style:bottom="{bottomInset}px"
   >
     {@render children?.()}
-    <div class="flex items-center gap-x-3 text-xs tabular-nums">
+    <div class="flex items-center gap-x-3 text-xs tabular-nums" data-viewer-moving>
       <span>{formatDuration(currentTime)}</span>
       <!-- Dragging it doesn't scroll the slides -->
       <input

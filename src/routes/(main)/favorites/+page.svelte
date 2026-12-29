@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { showErrorToast, tryAction } from "#lib/features/errors.ts";
   import {
     getFavoriteEntries,
@@ -17,13 +18,22 @@
   let entries: FavoriteEntry[] = $state([]);
   let isLoading = $state(true);
 
-  onMount(async () => {
+  let isViewerOpen = $derived(!!page.shallow);
+
+  const loadEntries = async () => {
     try {
       entries = await getFavoriteEntries();
     } catch (e) {
       showErrorToast(e, "즐겨찾기를 불러오지 못했어요.");
     } finally {
       isLoading = false;
+    }
+  };
+
+  // Favorites can be changed in the viewer
+  $effect(() => {
+    if (!isViewerOpen || untrack(() => isLoading)) {
+      void loadEntries();
     }
   });
 

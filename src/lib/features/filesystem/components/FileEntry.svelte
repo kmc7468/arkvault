@@ -33,6 +33,7 @@
   <DirectoryEntryLabel
     type="file"
     thumbnail={thumbnail?.url}
+    thumbnailId={info.id}
     name={info.name}
     subtext={subtext ?? formatDateTime(info.createdAt ?? info.lastModifiedAt)}
     isFavorite={info.isFavorite}

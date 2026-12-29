@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { fade, fly } from "svelte/transition";
+  import { fade, type TransitionConfig } from "svelte/transition";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { getFileDownloadState } from "#lib/client/transfer/index.ts";
@@ -15,16 +15,29 @@
     useFile,
     type FileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { DragToClose, OverlayGroup, showToast } from "#lib/ui/index.ts";
+  import {
+    DragToClose,
+    FADE_DURATION,
+    MOVE,
+    OverlayGroup,
+    coastDistance,
+    releaseMotion,
+    showToast,
+    toTransition,
+    type Motion,
+  } from "#lib/ui/index.ts";
   import { formatDateTime } from "#lib/utils/index.ts";
   import CategoryRemoveModal from "../CategoryRemoveModal.svelte";
   import DownloadStatus from "../DownloadStatus.svelte";
   import TopBarMenu from "../TopBarMenu.svelte";
+  import { getDirectoryId } from "../directory-id.ts";
   import Filmstrip from "./Filmstrip.svelte";
   import InfoPanel from "./InfoPanel.svelte";
   import RenditionStatus from "./RenditionStatus.svelte";
   import Slide from "./Slide.svelte";
   import ThumbnailBottomSheet from "./ThumbnailBottomSheet.svelte";
+  import { animateLayout, captureLayout } from "./layout-motion.ts";
+  import { closeViewer, dropViewer } from "./overlay-motion.ts";
   import type { SlideActions } from "./types.ts";
 
   import IconArrowBack from "~icons/material-symbols/arrow-back";
@@ -36,15 +49,20 @@
 
   interface Props {
     fileIds: number[];
-    getDirectoryId: (parentId: DirectoryId | undefined) => DirectoryId | undefined;
     id: number;
+    isOpened?: boolean; // Animations are janky if heavy work is done at the same time
+    isOverlay?: boolean; // The previous page is behind the viewer
   }
 
-  let { fileIds, getDirectoryId, id }: Props = $props();
+  let { fileIds, id, isOpened = true, isOverlay = false }: Props = $props();
 
+  // Percentages of the screen
+  const INFO_HEIGHT = 45;
+  const PICKER_HEIGHT = 65;
   const RENDERED_SLIDES = 2; // On each side
   const URL_UPDATE_DELAY = 300;
 
+  let rootElement: HTMLElement | undefined = $state();
   let pagerElement: HTMLElement | undefined = $state();
   let index = $state(untrack(() => fileIds.indexOf(id)));
   let currentId = $derived(fileIds[index]!);
@@ -66,12 +84,15 @@
   let footerHeight = $state(0);
   let dragOffset = $state(0);
   let isDragging = $state(false);
+  let dragMotion: Motion = $state.raw(MOVE);
   const overlays = new OverlayGroup<"categoryCreate" | "categoryRemove" | "thumbnail">();
 
   let isPickingCategory = $state(false);
   let parentCategoryId: CategoryId = $state("root");
   let removingCategory: FileInfo["categories"][number] | undefined = $state.raw();
-  const infoDrag = new DragToClose(() => (isInfoOpen = false));
+  const infoDrag = new DragToClose((velocity) => closeInfo(velocity));
+  let infoMotion = MOVE;
+  let finishDrop: (() => void) | undefined;
 
   let reportedActions: { id: number; actions: SlideActions } | undefined = $state.raw();
   // The next slide may not be loaded yet
@@ -101,24 +122,42 @@
     scrollToSlide(newIndex);
   };
 
-  const handleSwipeDown = (offset: number) => {
+  const openInfo = () => {
+    infoMotion = MOVE;
+    isInfoOpen = true;
+  };
+
+  const closeInfo = (velocity = 0) => {
+    infoMotion = velocity
+      ? releaseMotion((window.innerHeight * INFO_HEIGHT) / 100, velocity)
+      : MOVE;
+    isInfoOpen = false;
+  };
+
+  const slideUp: (element: Element) => () => TransitionConfig = () => () => ({
+    ...infoMotion,
+    css: (_, u) => `transform: translateY(${u * 100}%)`,
+  });
+
+  const handleSwipeDown = (offset: number, velocity: number) => {
     if (isInfoOpen) {
-      isInfoOpen = false;
+      closeInfo(velocity);
     } else if (history.length > 1) {
-      // Until the previous page is loaded
-      if (["gallery", "home"].includes(page.url.searchParams.get("from") ?? "")) {
-        isDragging = true;
-        dragOffset = offset; // Shrinks from here
+      // Until the viewer is closed
+      if (isOverlay) {
+        dragMotion = MOVE;
+        dragOffset = offset + coastDistance(Math.max(0, velocity));
       } else {
-        dragOffset = window.innerHeight;
+        dragOffset = offset;
+        finishDrop = dropViewer(rootElement!, offset, velocity);
       }
-      history.back();
+      closeViewer(velocity);
     }
   };
 
   const handleTap = () => {
     if (isInfoOpen) {
-      isInfoOpen = false;
+      closeInfo();
     } else {
       isChromeVisible = !isChromeVisible;
     }
@@ -147,6 +186,19 @@
     }
   };
 
+  let previousLayout: ReturnType<typeof captureLayout> | undefined;
+
+  $effect.pre(() => {
+    void isInfoOpen;
+    previousLayout = untrack(() => pagerElement && captureLayout(pagerElement));
+  });
+
+  $effect(() => {
+    void isInfoOpen;
+    // Slides are also updated by their effects
+    void tick().then(() => previousLayout && animateLayout(previousLayout, infoMotion));
+  });
+
   $effect(() => {
     void currentId;
     void isInfoOpen;
@@ -157,14 +209,20 @@
     if (currentId === id) return;
 
     const timeout = setTimeout(() => {
+      if (isOverlay && !page.shallow) return; // Being closed
+
       // The back button always returns to the list
-      void goto(`/file/${currentId}${page.url.search}`, {
+      const { search } = page.shallow?.url ?? page.url;
+      void goto(`/file/${currentId}${search}`, {
         replace: true,
         reset: false,
+        shallow: isOverlay,
       });
     }, URL_UPDATE_DELAY);
     return () => clearTimeout(timeout);
   });
+
+  $effect(() => () => finishDrop?.());
 
   $effect(() => {
     const url = newThumbnail?.url;
@@ -175,55 +233,54 @@
 <!-- The initial position, and that after the screen is rotated -->
 <svelte:window onresize={() => scrollToSlide(index)} />
 
-<svelte:head>
-  <meta name="theme-color" content="#000000" />
-</svelte:head>
-
-<div class="fixed inset-0 z-0 overflow-hidden bg-black text-white select-none">
+<div bind:this={rootElement} class="fixed inset-0 z-0 overflow-hidden text-white select-none">
+  <div class="absolute inset-0 bg-black" data-viewer-backdrop data-viewer-fading></div>
   <div
     bind:this={pagerElement}
     {@attach () => untrack(() => scrollToSlide(index))}
     onscroll={handleScroll}
     style:translate="0 {dragOffset}px"
-    class={[
-      "relative w-full snap-x snap-mandatory scrollbar-none overflow-x-auto overflow-y-hidden overscroll-none",
-      !isDragging && "transition-[height,translate] duration-200",
-      isInfoOpen ? "h-[55%]" : "h-full",
-    ]}
+    style:transition={isDragging ? "none" : toTransition("translate", dragMotion)}
+    class="relative size-full snap-x snap-mandatory scrollbar-none overflow-x-auto overflow-y-hidden overscroll-none"
     data-viewer-pager
   >
     <div class="h-full" style:width="{fileIds.length * 100}vw"></div>
     {#each slides as slide (slide.id)}
       <div
-        class="absolute inset-y-0 w-screen snap-center snap-always"
+        class="absolute inset-y-0 w-screen snap-center snap-always overflow-hidden"
         style:left="{slide.index * 100}vw"
         data-viewer-slide={slide.id}
       >
-        <Slide
-          id={slide.id}
-          isActive={slide.id === currentId}
-          isNear={Math.abs(slide.index - index) <= 1}
-          isPreloadable={settledId === currentId}
-          isChromeVisible={isChromeVisible || isInfoOpen}
-          {isInfoOpen}
-          onActionsChange={(actions) => (reportedActions = { id: slide.id, actions })}
-          {footerHeight}
-          onDragDown={(offset) => {
-            if (isInfoOpen) return;
-            isDragging = true;
-            dragOffset = offset;
-          }}
-          onDragEnd={() => {
-            isDragging = false;
-            dragOffset = 0;
-          }}
-          onPlayingChange={(isPlaying) => (isChromeVisible = !isPlaying)}
-          onSceneCapture={previewThumbnail}
-          onSettled={() => (settledId = slide.id)}
-          onSwipeDown={handleSwipeDown}
-          onSwipeUp={() => (isInfoOpen = true)}
-          onTap={handleTap}
-        />
+        <div class="relative" style:height="{isInfoOpen ? 100 - INFO_HEIGHT : 100}%">
+          <Slide
+            id={slide.id}
+            isActive={slide.id === currentId}
+            isNear={Math.abs(slide.index - index) <= 1}
+            isLoadable={isOpened &&
+              (slide.id === currentId ||
+                (settledId === currentId && Math.abs(slide.index - index) <= 1))}
+            isChromeVisible={isChromeVisible || isInfoOpen}
+            {isInfoOpen}
+            onActionsChange={(actions) => (reportedActions = { id: slide.id, actions })}
+            {footerHeight}
+            onDragDown={(offset) => {
+              if (isInfoOpen) return;
+              isDragging = true;
+              dragOffset = offset;
+            }}
+            onDragEnd={(velocity) => {
+              isDragging = false;
+              dragMotion = releaseMotion(-dragOffset, velocity);
+              dragOffset = 0;
+            }}
+            onPlayingChange={(isPlaying) => (isChromeVisible = !isPlaying)}
+            onSceneCapture={previewThumbnail}
+            onSettled={() => (settledId = slide.id)}
+            onSwipeDown={handleSwipeDown}
+            onSwipeUp={openInfo}
+            onTap={handleTap}
+          />
+        </div>
       </div>
     {/each}
   </div>
@@ -231,9 +288,9 @@
   {#if isChromeVisible || isInfoOpen}
     <div
       class="absolute inset-x-0 top-0 flex items-center justify-between gap-x-2 bg-linear-to-b from-black/60 to-transparent px-2 pt-3 pb-6"
-      style:view-transition-name="viewer-header"
-      transition:fade={{ duration: 150 }}
+      transition:fade={{ duration: FADE_DURATION }}
       data-viewer-header
+      data-viewer-fading
     >
       <button
         onclick={() => history.back()}
@@ -261,12 +318,12 @@
   {/if}
 
   {#if renditionState || downloadState}
-    <div class="absolute inset-x-4 top-16 text-black">
+    <div class="absolute inset-x-4 top-16 text-black" data-viewer-fading>
       {#if renditionState}
         <RenditionStatus state={renditionState} onCancelClick={() => cancelRendition(currentId)} />
       {:else if downloadState}
         <!-- Most files are loaded shortly -->
-        <div in:fade={{ delay: 1000, duration: 150 }}>
+        <div in:fade={{ delay: 1000, duration: FADE_DURATION }}>
           <DownloadStatus state={downloadState} />
         </div>
       {/if}
@@ -275,20 +332,25 @@
 
   {#if isInfoOpen}
     <div
-      class={[
-        "absolute inset-x-0 bottom-0 transition-[height] duration-200",
-        isPickingCategory ? "h-[65%]" : "h-[45%]",
-      ]}
-      transition:fly={{ y: 100, duration: 200 }}
+      class="absolute inset-x-0 bottom-0"
+      style:height="{INFO_HEIGHT}%"
+      transition:slideUp
       onintrostart={() => infoDrag.reset()}
       data-viewer-info
+      data-viewer-fading
     >
       <div
         {@attach infoDrag.attach}
-        class={["h-full", !infoDrag.isDragging && "transition-transform duration-200"]}
-        style:transform="translateY({infoDrag.offset}px)"
+        class="rounded-t-2xl bg-white"
+        style:height="{(PICKER_HEIGHT / INFO_HEIGHT) * 100}%"
+        style:transition={infoDrag.transition}
+        style:transform="translateY(calc({infoDrag.offset}px - {isPickingCategory
+          ? (1 - INFO_HEIGHT / PICKER_HEIGHT) * 100
+          : 0}%))"
       >
+        <!-- The bottom is outside the screen unless a category is being picked -->
         <InfoPanel
+          height={isPickingCategory ? 100 : (INFO_HEIGHT / PICKER_HEIGHT) * 100}
           {info}
           bind:isPickingCategory
           onCategoryCreateClick={(parentId) => {
@@ -306,12 +368,18 @@
     <div
       bind:clientHeight={footerHeight}
       class="absolute inset-x-0 bottom-0 space-y-2 bg-black/60 py-3"
-      style:view-transition-name="viewer-footer"
-      transition:fade={{ duration: 150 }}
+      transition:fade={{ duration: FADE_DURATION }}
       data-viewer-footer
+      data-viewer-fading
     >
       {#if fileIds.length > 1}
-        <Filmstrip {fileIds} {index} onSelect={selectFile} />
+        <div class="h-12">
+          {#if isOpened}
+            <div in:fade={{ duration: FADE_DURATION }}>
+              <Filmstrip {fileIds} {index} onSelect={selectFile} />
+            </div>
+          {/if}
+        </div>
       {/if}
       <div class="flex justify-around text-2xl">
         <button
@@ -327,7 +395,7 @@
         <button onclick={slideActions?.onDownloadClick} class="rounded-full p-2 active:bg-white/20">
           <IconCloudDownload />
         </button>
-        <button onclick={() => (isInfoOpen = true)} class="rounded-full p-2 active:bg-white/20">
+        <button onclick={openInfo} class="rounded-full p-2 active:bg-white/20">
           <IconInfoOutline />
         </button>
       </div>
@@ -337,7 +405,7 @@
   {#if isMenuOpen}
     <!-- Prevents the slide from being tapped -->
     <div class="absolute inset-0"></div>
-    <div class="absolute inset-x-0 top-14">
+    <div class="absolute inset-x-0 top-14" data-viewer-fading>
       <TopBarMenu
         bind:isOpen={isMenuOpen}
         {directoryId}

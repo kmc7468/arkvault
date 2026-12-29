@@ -1,3 +1,5 @@
+import { MOVE, coastDistance, releaseMotion, toTransition, type Motion } from "../motion.ts";
+import { VelocityTracker } from "./velocity.ts";
 import {
   IDENTITY,
   clampPosition,
@@ -10,6 +12,7 @@ import {
 
 const DOUBLE_TAP_DELAY_MS = 250;
 const DOUBLE_TAP_SCALE = 2.5;
+const FLING_DURATION_MS = 600;
 const HOLD_DELAY_MS = 500;
 const MIN_MOVE_DISTANCE = 3;
 const MIN_MAX_SCALE = 4;
@@ -20,10 +23,10 @@ interface SlideGesturesOptions {
   // Zooming is disabled if there is no size
   getContentSize?: () => Size | undefined;
   onDragDown?: (offset: number) => void;
-  onDragEnd?: () => void; // Called before `onSwipeDown`
+  onDragEnd?: (velocity: number) => void; // Called before `onSwipeDown`
   onHoldEnd?: () => void;
   onHoldStart?: () => boolean; // Returns whether it is handled
-  onSwipeDown: (offset: number) => void;
+  onSwipeDown: (offset: number, velocity: number) => void;
   onSwipeUp: () => void;
   onTap: () => void;
 }
@@ -31,10 +34,14 @@ interface SlideGesturesOptions {
 // Horizontal swipes are handled by the browser, as slides are in a scroll container
 export class SlideGestures {
   transform: Transform = $state.raw(IDENTITY);
-  isAnimated = $state(false);
   isZoomed = $derived(this.transform.scale > 1);
+  private motion: Motion | undefined = $state.raw();
+  transition = $derived(this.motion ? toTransition("transform", this.motion) : "none");
 
   private element: HTMLElement | undefined;
+  private content: HTMLElement | undefined;
+  private readonly velocity = new VelocityTracker();
+  private isFlung = false;
   private type: "swipe" | "horizontal-swipe" | "vertical-swipe" | "hold" | "pan" | "pinch" =
     "swipe";
   private hasPinched = false;
@@ -71,8 +78,14 @@ export class SlideGestures {
     };
   };
 
+  // To which `transform` and `transition` are applied
+  attachContent = (element: HTMLElement) => {
+    this.content = element;
+    return () => (this.content = undefined);
+  };
+
   reset() {
-    this.isAnimated = false;
+    this.motion = undefined;
     this.transform = IDENTITY;
   }
 
@@ -110,12 +123,39 @@ export class SlideGestures {
     }
   }
 
+  private fling({ x, y }: Point) {
+    const from = this.transform;
+    this.setTransform({
+      scale: from.scale,
+      x: from.x + coastDistance(x, FLING_DURATION_MS),
+      y: from.y + coastDistance(y, FLING_DURATION_MS),
+    });
+    const distanceX = this.transform.x - from.x;
+    const distanceY = this.transform.y - from.y;
+    const distance = Math.hypot(distanceX, distanceY);
+    if (distance === 0) return;
+
+    const speed = (x * distanceX + y * distanceY) / distance;
+    this.motion = releaseMotion(distance, speed, FLING_DURATION_MS);
+    this.isFlung = true;
+  }
+
+  private stopMoving() {
+    if (this.motion && this.isFlung && this.content) {
+      const { a, e, f } = new DOMMatrix(getComputedStyle(this.content).transform);
+      this.transform = { scale: a, x: e, y: f };
+    }
+    this.motion = undefined;
+    this.isFlung = false;
+  }
+
   private begin(touches: TouchList) {
     const { point, distance } = this.measure(touches);
     this.type = distance > 0 ? "pinch" : this.isZoomed ? "pan" : "swipe";
     this.startTransform = this.transform;
     this.startPoint = point;
     this.startDistance = distance;
+    this.velocity.reset();
     this.swipeStart = { x: touches[0]!.clientX, y: touches[0]!.clientY };
   }
 
@@ -154,12 +194,12 @@ export class SlideGestures {
     this.cancelHold();
     if (this.type === "vertical-swipe") {
       this.type = "horizontal-swipe"; // Ignore the rest
-      this.options.onDragEnd?.();
+      this.options.onDragEnd?.(0);
     }
   };
 
   private handleTouchStart = (event: TouchEvent) => {
-    this.isAnimated = false;
+    this.stopMoving();
     this.handleTouchCancel(); // Another finger
     if (event.touches.length === 1) {
       this.hasPinched = false;
@@ -177,6 +217,8 @@ export class SlideGestures {
   };
 
   private handleTouchMove = (event: TouchEvent) => {
+    const { clientX: x, clientY: y } = event.touches[0]!;
+    this.velocity.add(event.timeStamp, { x, y });
     this.decideDirection(event.touches[0]!);
     if (this.type === "swipe" || this.type === "horizontal-swipe") return;
 
@@ -209,14 +251,18 @@ export class SlideGestures {
     // Moves may not be reported while the slides are still moving
     const touch = event.changedTouches[0]!;
     this.decideDirection(touch);
+    const velocity = this.velocity.get(event.timeStamp);
+    if (this.type === "pan") {
+      this.fling(velocity);
+    }
     if (this.type !== "vertical-swipe") return;
 
     const y = touch.clientY - this.swipeStart.y;
-    this.options.onDragEnd?.();
+    this.options.onDragEnd?.(velocity.y);
     if (y <= -SWIPE_UP_THRESHOLD) {
       this.options.onSwipeUp();
     } else if (y >= SWIPE_DOWN_THRESHOLD) {
-      this.options.onSwipeDown(y);
+      this.options.onSwipeDown(y, velocity.y);
     }
   };
 
@@ -242,7 +288,8 @@ export class SlideGestures {
     if (this.tapTimeout !== undefined) {
       clearTimeout(this.tapTimeout);
       this.tapTimeout = undefined;
-      this.isAnimated = true;
+      this.motion = MOVE;
+      this.isFlung = false;
       this.setTransform(
         this.isZoomed ? IDENTITY : zoomAt(IDENTITY, DOUBLE_TAP_SCALE, this.toPoint(event)),
       );

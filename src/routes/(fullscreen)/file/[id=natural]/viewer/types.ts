@@ -10,15 +10,15 @@ export interface SlideProps {
   isActive: boolean;
   isChromeVisible: boolean;
   isInfoOpen: boolean;
+  isLoadable: boolean;
   isNear: boolean;
-  isPreloadable: boolean;
   onActionsChange: (actions: SlideActions) => void;
   onDragDown: (offset: number) => void;
-  onDragEnd: () => void;
+  onDragEnd: (velocity: number) => void;
   onPlayingChange: (isPlaying: boolean) => void;
   onSceneCapture: (thumbnail: Blob) => void;
   onSettled: () => void;
-  onSwipeDown: (offset: number) => void;
+  onSwipeDown: (offset: number, velocity: number) => void;
   onSwipeUp: () => void;
   onTap: () => void;
 }

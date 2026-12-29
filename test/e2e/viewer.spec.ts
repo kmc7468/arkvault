@@ -141,7 +141,7 @@ test("jumps to a file from the filmstrip", async () => {
   await app.openFile("1.png");
   await app.page.locator(`[data-filmstrip-item="${ids[3]}"]`).click();
   await expectFileDisplayed(ids[3]!);
-  await expect(app.page.locator(`img[alt="10.png"]`)).toBeVisible();
+  await expect(app.page.locator(`[data-viewer-slide] img[alt="10.png"]`)).toBeVisible();
   await expect(app.page.locator("[data-filmstrip-item] [data-video-icon]")).toHaveCount(1);
 });
 
@@ -158,7 +158,7 @@ test("hides everything but the image on tap", async () => {
 test("keeps the information open while swiping", async () => {
   const panel = app.page.locator("[data-viewer-info]");
   await app.openFile("1.png");
-  await expect(app.page.locator(`img[alt="1.png"]`)).toBeVisible();
+  await expect(app.page.locator(`[data-viewer-slide] img[alt="1.png"]`)).toBeVisible();
   await swipeUp();
   await expect(panel).toContainText("1.png");
   await expect(panel).toContainText("내 파일");
@@ -172,7 +172,7 @@ test("keeps the information open while swiping", async () => {
 test("keeps the information open even if swiped while it is opening", async () => {
   const panel = app.page.locator("[data-viewer-info]");
   await app.openFile("1.png");
-  await expect(app.page.locator(`img[alt="1.png"]`)).toBeVisible();
+  await expect(app.page.locator(`[data-viewer-slide] img[alt="1.png"]`)).toBeVisible();
   await swipeUp();
   await drag([[350, 250]], [[50, 250]]);
   await app.page.waitForTimeout(500);
@@ -182,7 +182,7 @@ test("keeps the information open even if swiped while it is opening", async () =
 test("closes the information by dragging any part of it", async () => {
   const panel = app.page.locator("[data-viewer-info]");
   await app.openFile("1.png");
-  await expect(app.page.locator(`img[alt="1.png"]`)).toBeVisible();
+  await expect(app.page.locator(`[data-viewer-slide] img[alt="1.png"]`)).toBeVisible();
 
   // The handle, the content, and the image
   for (const y of [507, 700, 200]) {
@@ -208,7 +208,9 @@ test("returns to the list by dragging a file down", async () => {
   const pager = page.locator("[data-viewer-pager]");
   for (const name of ["1.png", "2.webm"]) {
     const id = await app.openFile(name);
-    await expect(page.locator(name === "1.png" ? `img[alt="1.png"]` : "video")).toBeVisible();
+    await expect(
+      page.locator(name === "1.png" ? `[data-viewer-slide] img[alt="1.png"]` : "video"),
+    ).toBeVisible();
 
     await drag([[200, 300]], [[200, 350]]); // Too short
     await page.waitForTimeout(400);
@@ -222,7 +224,7 @@ test("returns to the list by dragging a file down", async () => {
 
   // Moves the zoomed image instead
   const id = await app.openFile("1.png");
-  await expect(page.locator(`img[alt="1.png"]`)).toBeVisible();
+  await expect(page.locator(`[data-viewer-slide] img[alt="1.png"]`)).toBeVisible();
   await expect.poll(() => getScale(id)).toBe(1);
   await page.mouse.dblclick(200, 400);
   await expect.poll(() => getScale(id)).toBe(2.5);
@@ -233,7 +235,7 @@ test("returns to the list by dragging a file down", async () => {
 
 test("opens the information right after a tap on the image", async () => {
   await app.openFile("1.png");
-  await expect(app.page.locator(`img[alt="1.png"]`)).toBeVisible();
+  await expect(app.page.locator(`[data-viewer-slide] img[alt="1.png"]`)).toBeVisible();
   await tap(200, 400);
   await tapInfoButton();
   await app.page.waitForTimeout(600);
@@ -263,7 +265,7 @@ test("picks a category inside the information", async () => {
 test("zooms images by double taps and pinches", async () => {
   const id = ids[0]!;
   await app.openFile("1.png");
-  await expect(app.page.locator(`img[alt="1.png"]`)).toBeVisible();
+  await expect(app.page.locator(`[data-viewer-slide] img[alt="1.png"]`)).toBeVisible();
   await expect.poll(() => getScale(id)).toBe(1);
 
   await app.page.mouse.dblclick(200, 400);
@@ -297,6 +299,33 @@ test("zooms images by double taps and pinches", async () => {
   await expect.poll(() => getScale(id)).toBe(1);
   await swipeLeft();
   await expectFileDisplayed(ids[1]!);
+});
+
+test("keeps moving the zoomed image after it is released", async () => {
+  const id = ids[0]!;
+  const getX = () =>
+    app.page.locator(`[data-viewer-slide="${id}"] img[alt="1.png"]`).evaluate((element) => {
+      const { transform } = getComputedStyle(element.closest("[style*=transform]")!);
+      return new DOMMatrix(transform).e;
+    });
+  await app.openFile("1.png");
+  await expect(app.page.locator(`[data-viewer-slide] img[alt="1.png"]`)).toBeVisible();
+  await expect.poll(() => getScale(id)).toBe(1);
+  await app.page.mouse.dblclick(210, 450);
+  await expect.poll(() => getScale(id)).toBe(2.5);
+
+  await drag([[250, 450]], [[200, 450]], 5);
+  await app.page.waitForTimeout(800);
+  const x = await getX();
+  expect(x).toBeLessThan(-60);
+
+  // Stops if it is touched again
+  await drag([[150, 450]], [[250, 450]], 5);
+  await tap(210, 450);
+  const stoppedX = await getX();
+  expect(stoppedX).toBeGreaterThan(x + 90);
+  await app.page.waitForTimeout(800);
+  expect(await getX()).toBeCloseTo(stoppedX, 0);
 });
 
 test("plays videos with its own controls", async () => {
@@ -373,68 +402,245 @@ test("grows from the thumbnail and shrinks back to it", async () => {
   await page.goto("/gallery");
   await expect(page.locator("img[data-thumbnail]")).toHaveCount(4);
 
-  // Records the widths of the animated file at the beginning and the end
+  // Records the positions of the file while it is moving
   await page.evaluate(() => {
-    const widths: number[][] = ((window as unknown as { widths: number[][] }).widths = []);
-    const startViewTransition = document.startViewTransition.bind(document);
-    document.startViewTransition = (update) => {
-      const transition = startViewTransition(update);
-      void transition.ready.then(() => {
-        const animation = document
-          .getAnimations()
-          .find(
-            ({ effect }) =>
-              (effect as KeyframeEffect).pseudoElement === "::view-transition-group(viewer-media)",
-          )!;
-        const getWidth = () =>
-          parseFloat(
-            getComputedStyle(document.documentElement, "::view-transition-group(viewer-media)")
-              .width,
-          );
-        animation.pause();
-        animation.currentTime = 0;
-        const start = getWidth();
-        animation.currentTime = 249.9;
-        widths.push([Math.round(start), Math.round(getWidth())]);
-        animation.finish();
-      });
-      return transition;
+    const rects: DOMRect[] = [];
+    Object.assign(window, { rects });
+    const record = () => {
+      const media = document.querySelector("[data-viewer-media]");
+      if (media && media.closest("[style*=opacity]") === null) {
+        rects.push(media.getBoundingClientRect());
+      }
+      requestAnimationFrame(record);
     };
+    record();
   });
-  const getWidths = () => page.evaluate(() => (window as unknown as { widths: number[][] }).widths);
+  const takeRects = () =>
+    page.evaluate(() => (window as unknown as { rects: DOMRect[] }).rects.splice(0));
+  const getThumbnailRect = async (id: number) =>
+    (await page.locator(`img[data-thumbnail="${id}"]`).boundingBox())!;
 
-  const thumbnailWidth = (await page.locator("img[data-thumbnail]").first().boundingBox())!.width;
-  const expectWidths = async (index: number, expected: [number, number]) => {
-    await expect.poll(async () => (await getWidths()).length).toBe(index + 1);
-    const widths = (await getWidths())[index]!;
-    expect(Math.abs(widths[0]! - expected[0])).toBeLessThanOrEqual(2);
-    expect(Math.abs(widths[1]! - expected[1])).toBeLessThanOrEqual(2);
-  };
-
+  const thumbnail = await getThumbnailRect(ids[0]!);
   await page.locator(`img[data-thumbnail="${ids[0]}"]`).click();
   await page.waitForURL(/\/file\//);
-  await expectWidths(0, [thumbnailWidth, 420]);
+  await page.waitForTimeout(600);
+  const opening = await takeRects();
+  expect(opening[0]!.width).toBeLessThan(200);
+  expect(Math.abs(opening[0]!.y - thumbnail.y)).toBeLessThan(150);
+  expect(opening.at(-1)!.width).toBe(420);
 
   // Another file than the opened one
-  await page.locator("[data-filmstrip-item]:not(:has([data-video-icon]))").last().click();
-  await page.waitForTimeout(600);
-  const id = await page.locator("[data-viewer-media]").getAttribute("data-viewer-media");
+  const id = ids[2]!;
+  await page.locator(`[data-filmstrip-item="${id}"]`).click();
+  await expectFileDisplayed(id);
+  await takeRects();
   await drag([[200, 300]], [[200, 500]]);
   await page.waitForURL(/\/gallery/);
-  await expectWidths(1, [420, thumbnailWidth]);
+  await expect(page.locator("[data-viewer-pager]")).toHaveCount(0);
+  const closing = (await takeRects()).at(-1)!;
+  const target = await getThumbnailRect(id);
+  for (const key of ["x", "y", "width", "height"] as const) {
+    expect(Math.abs(closing[key] - target[key])).toBeLessThanOrEqual(2);
+  }
   await expect(page.locator(`img[data-thumbnail="${id}"]`)).toBeVisible();
+});
 
-  // Isn't left on the thumbnail
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          [...document.querySelectorAll<HTMLElement>("img")].filter(
-            ({ style }) => style.viewTransitionName,
-          ).length,
-      ),
-    )
-    .toBe(0);
+test("grows from the thumbnails of other lists as well", async () => {
+  const { page } = app;
+  const id = ids[0]!;
+  const media = page.locator("[data-viewer-media]");
+
+  const expectAnimated = async () => {
+    const thumbnail = page.locator(`img[data-thumbnail="${id}"]`);
+    await expect(thumbnail).toBeVisible();
+    const url = page.url();
+    await page.evaluate(() => {
+      const widths: number[] = [];
+      Object.assign(window, { widths });
+      const record = () => {
+        const media = document.querySelector("[data-viewer-media]");
+        if (media && media.closest("[style*=opacity]") === null) {
+          widths.push(media.getBoundingClientRect().width);
+        }
+        requestAnimationFrame(record);
+      };
+      record();
+    });
+    const takeWidths = () =>
+      page.evaluate(() => (window as unknown as { widths: number[] }).widths.splice(0));
+
+    await thumbnail.click();
+    await page.waitForURL(/\/file\//);
+    await expect(media).toBeVisible();
+    await page.waitForTimeout(600);
+    const opening = await takeWidths();
+    expect(opening[0]).toBeLessThan(200);
+    expect(opening.at(-1)).toBe(420);
+
+    await drag([[200, 300]], [[200, 500]]);
+    await page.waitForURL(url);
+    await expect(media).toHaveCount(0);
+    expect((await takeWidths()).at(-1)).toBeCloseTo(40, 0);
+    await expect(thumbnail).toBeVisible();
+  };
+
+  await page.goto("/directory");
+  await expectAnimated();
+
+  await page.goto("/category");
+  await page.locator("[data-entry-container]", { hasText: "여행" }).click();
+  await expectAnimated();
+
+  await page.goto("/search");
+  await page.getByText("사진", { exact: true }).click();
+  await expectAnimated();
+});
+
+test("updates the lists behind the viewer", async () => {
+  const { page } = app;
+  const id = ids[0]!;
+  const thumbnail = page.locator(`img[data-thumbnail="${id}"]`);
+  // The heart, and the menu or the play icon
+  const icons = page.locator("[data-entry-container], button", { has: thumbnail }).locator("svg");
+  const toggleFavorite = async () => {
+    await thumbnail.click();
+    await expect(app.viewerButton(0)).toBeVisible();
+    await page.waitForTimeout(500);
+    await app.viewerButton(0).click();
+    await page.waitForTimeout(500);
+    await page.goBack();
+    await expect(page.locator("[data-viewer-pager]")).toHaveCount(0);
+  };
+
+  for (const path of ["/home", "/directory", "/category"]) {
+    await page.goto(path);
+    if (path === "/category") {
+      await page.locator("[data-entry-container]", { hasText: "여행" }).click();
+    }
+    await expect(thumbnail).toBeVisible();
+    await page.waitForTimeout(500);
+    const count = await icons.count();
+    await toggleFavorite();
+    await expect(icons).toHaveCount(count + 1);
+    await toggleFavorite();
+    await expect(icons).toHaveCount(count);
+  }
+
+  await toggleFavorite();
+  await page.goto("/favorites");
+  await toggleFavorite();
+  await expect(page.getByText("즐겨찾기한 항목이 없어요.")).toBeVisible();
+});
+
+test("opens another file while the viewer is being closed", async () => {
+  const { page } = app;
+  await page.goto("/gallery");
+  await page.locator(`img[data-thumbnail="${ids[0]}"]`).click();
+  await expect(page.locator("[data-viewer-footer]")).toBeVisible();
+  await page.waitForTimeout(500);
+
+  await page.evaluate((id) => {
+    history.back();
+    addEventListener(
+      "popstate",
+      () =>
+        setTimeout(
+          () => document.querySelector<HTMLElement>(`img[data-thumbnail="${id}"]`)!.click(),
+          100,
+        ),
+      { once: true },
+    );
+  }, ids[2]!);
+  await page.waitForURL(new RegExp(`/file/${ids[2]}`));
+  await expect(page.locator("[data-viewer-pager]")).toHaveCount(1);
+  await expectFileDisplayed(ids[2]!);
+  await expect(page.locator(`[data-viewer-slide] img[alt="3.png"]`)).toBeVisible();
+
+  await page.goBack();
+  await expect(page.locator("[data-viewer-pager]")).toHaveCount(0);
+  for (const id of ids) {
+    await expect(page.locator(`img[data-thumbnail="${id}"]`)).toBeVisible();
+  }
+});
+
+test("keeps the gallery up to date behind the viewer", async () => {
+  const { page } = app;
+  await page.goto("/gallery");
+  const thumbnail = page.locator("button", {
+    has: page.locator(`img[data-thumbnail="${ids[0]}"]`),
+  });
+  const icons = await thumbnail.locator("svg").count();
+  await thumbnail.click();
+  await expect(app.viewerButton(0)).toBeVisible();
+  await app.viewerButton(0).click();
+  await page.waitForTimeout(500);
+  await page.goBack();
+  await expect(page.locator("[data-viewer-pager]")).toHaveCount(0);
+  await expect(thumbnail.locator("svg")).toHaveCount(icons + 1);
+});
+
+test("drops the file if there is no list behind the viewer", async () => {
+  const { page } = app;
+  const id = await app.openFile("10.png");
+  await page.reload();
+  await expectFileDisplayed(id);
+  await expect(page.locator(`[data-viewer-slide] img[alt="10.png"]`)).toBeVisible();
+
+  // Records the positions of the file, and whether the list is already displayed
+  await page.evaluate((id) => {
+    const positions: { left: number; top: number; hasList: boolean }[] = [];
+    Object.assign(window, { positions });
+    const record = () => {
+      const slide = document.querySelector(`[data-viewer-slide="${id}"]`);
+      if (slide) {
+        const { left, top } = slide.getBoundingClientRect();
+        const hasList = !!document.querySelector("[data-entry-container]");
+        positions.push({ left, top, hasList });
+      }
+      requestAnimationFrame(record);
+    };
+    record();
+  }, id);
+  await drag([[200, 300]], [[200, 500]]);
+  await page.waitForURL(/\/directory/);
+  await expect(page.locator("[data-viewer-pager]")).toHaveCount(0);
+  await expect(app.row("1.png")).toBeVisible();
+
+  const positions = await page.evaluate(
+    () =>
+      (window as unknown as { positions: { left: number; top: number; hasList: boolean }[] })
+        .positions,
+  );
+  const tops = positions.map(({ top }) => top);
+  expect(tops).toEqual(tops.toSorted((a, b) => a - b)); // Doesn't jump
+  expect(tops.at(-1)).toBeGreaterThan(700);
+  expect(positions.at(-1)!.hasList).toBe(true);
+  expect(positions.every(({ left }) => Math.abs(left) < 1)).toBe(true); // Not another file
+
+  await app.row("1.png").click(); // The list isn't covered
+  await page.waitForURL(/\/file\//);
+});
+
+test("restores the viewer after a reload or a visit to another page", async () => {
+  const { page } = app;
+  await page.goto("/gallery");
+  await page.locator(`img[data-thumbnail="${ids[3]}"]`).click();
+  await expect(page.locator("[data-viewer-footer]")).toBeVisible();
+  await page.waitForTimeout(500);
+
+  await app.viewerButton(2).click();
+  await page.locator("[data-viewer-info]").getByText("내 파일").click();
+  await page.waitForURL(/\/directory/);
+  await page.goBack();
+  await expectFileDisplayed(ids[3]!);
+  await expect(page.locator("[data-viewer-footer]")).toBeVisible();
+
+  await page.reload();
+  await expectFileDisplayed(ids[3]!);
+  await page.goBack();
+  await page.waitForURL(/\/gallery/);
+  await expect(page.locator("img[data-thumbnail]")).toHaveCount(4);
+  await expect(page.locator("[data-viewer-pager]")).toHaveCount(0);
 });
 
 test("returns to the gallery even if the viewer is still being opened", async () => {

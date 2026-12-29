@@ -1,7 +1,6 @@
 <script lang="ts">
   import { getFileThumbnail } from "#lib/client/cache/index.ts";
   import type { SummarizedFileInfo } from "#lib/features/filesystem/index.ts";
-  import { afterPress } from "#lib/ui/index.ts";
   import ThumbnailBadges from "./ThumbnailBadges.svelte";
 
   interface Props {
@@ -15,7 +14,7 @@
 </script>
 
 <button
-  onclick={afterPress(onclick && (() => onclick(info)))}
+  onclick={() => onclick?.(info)}
   class="relative aspect-square overflow-hidden rounded-sm transition active:scale-95 active:brightness-90"
 >
   {#if thumbnail?.url}

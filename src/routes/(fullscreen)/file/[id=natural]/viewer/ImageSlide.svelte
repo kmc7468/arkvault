@@ -4,7 +4,7 @@
   import { convertHeicToJpeg, isHeic } from "#lib/client/media/heic.ts";
   import { saveDecryptedFile } from "#lib/client/service-worker.ts";
   import { getFileStreamUrl, type FileInfo } from "#lib/features/filesystem/index.ts";
-  import { SlideGestures } from "#lib/ui/index.ts";
+  import { FADE_DURATION, SlideGestures } from "#lib/ui/index.ts";
   import type { SlideProps } from "./types.ts";
 
   interface Props extends SlideProps {
@@ -16,8 +16,7 @@
     info,
     isActive,
     isInfoOpen,
-    isNear,
-    isPreloadable,
+    isLoadable,
     onActionsChange,
     onDragDown,
     onDragEnd,
@@ -39,9 +38,9 @@
 
   const gestures = new SlideGestures({
     onDragDown: (offset) => onDragDown(offset),
-    onDragEnd: () => onDragEnd(),
+    onDragEnd: (velocity) => onDragEnd(velocity),
     getContentSize: () => imageSize,
-    onSwipeDown: (offset) => onSwipeDown(offset),
+    onSwipeDown: (offset, velocity) => onSwipeDown(offset, velocity),
     onSwipeUp: () => onSwipeUp(),
     onTap: () => onTap(),
   });
@@ -72,7 +71,7 @@
   };
 
   $effect(() => {
-    if (!info.dataKey || isLoadRequested || !(isActive || (isNear && isPreloadable))) return;
+    if (!info.dataKey || isLoadRequested || !isLoadable) return;
     isLoadRequested = true;
 
     getFileStreamUrl(info)
@@ -117,45 +116,47 @@
 
 <div
   {@attach gestures.attach}
-  class={[
-    "@container-size h-full overflow-hidden",
-    gestures.isZoomed ? "touch-none" : "touch-pan-x",
-  ]}
+  class={["@container-size h-full", gestures.isZoomed ? "touch-none" : "touch-pan-x"]}
 >
   <div
-    class={["relative h-full", gestures.isAnimated && "transition-transform duration-200"]}
+    {@attach gestures.attachContent}
+    class="relative h-full"
+    style:transition={gestures.transition}
     style:transform="translate({gestures.transform.x}px, {gestures.transform.y}px) scale({gestures
       .transform.scale})"
   >
     <!-- Fits the image exactly, as it is animated when the viewer is opened and closed -->
     <div
-      class="absolute inset-0 m-auto"
+      class="absolute inset-0 m-auto overflow-clip"
       style:width={aspectRatio && `min(100cqw, 100cqh * ${aspectRatio})`}
       style:height={aspectRatio && `min(100cqh, 100cqw / ${aspectRatio})`}
       data-viewer-media={isActive && aspectRatio ? info.id : undefined}
+      data-viewer-moving
     >
-      {#if fileUrl}
-        <img
-          src={convertedUrl ?? fileUrl}
-          alt={info.name}
-          onload={(e) => showImage(e.currentTarget as HTMLImageElement)}
-          onerror={convertImage}
-          draggable="false"
-          class={["absolute inset-0 size-full object-contain", !imageSize && "opacity-0"]}
-        />
-      {/if}
-      {#if thumbnailUrl && !imageSize}
-        <img
-          src={thumbnailUrl}
-          alt=""
-          onload={(e) => {
-            const { naturalWidth, naturalHeight } = e.currentTarget as HTMLImageElement;
-            thumbnailAspectRatio = naturalWidth / naturalHeight;
-          }}
-          out:fade={{ duration: 200 }}
-          class="absolute inset-0 size-full object-contain"
-        />
-      {/if}
+      <div class="relative size-full">
+        {#if fileUrl}
+          <img
+            src={convertedUrl ?? fileUrl}
+            alt={info.name}
+            onload={(e) => showImage(e.currentTarget as HTMLImageElement)}
+            onerror={convertImage}
+            draggable="false"
+            class={["absolute inset-0 size-full object-contain", !imageSize && "opacity-0"]}
+          />
+        {/if}
+        {#if thumbnailUrl && !imageSize}
+          <img
+            src={thumbnailUrl}
+            alt=""
+            onload={(e) => {
+              const { naturalWidth, naturalHeight } = e.currentTarget as HTMLImageElement;
+              thumbnailAspectRatio = naturalWidth / naturalHeight;
+            }}
+            out:fade={{ duration: FADE_DURATION }}
+            class="absolute inset-0 size-full object-contain"
+          />
+        {/if}
+      </div>
     </div>
   </div>
   {#if hasFailed}

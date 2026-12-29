@@ -14,6 +14,7 @@
     subtext?: string;
     textClass?: ClassValue;
     thumbnail?: string;
+    thumbnailId?: number;
     type: "directory" | "parent-directory" | "file";
   }
 
@@ -24,6 +25,7 @@
     subtext,
     textClass: textClassName,
     thumbnail,
+    thumbnailId,
     type,
   }: Props = $props();
 </script>
@@ -36,6 +38,7 @@
         alt={name}
         loading="lazy"
         class="aspect-square rounded-sm object-cover"
+        data-thumbnail={thumbnailId}
       />
     {:else if type === "directory"}
       <IconFolder />

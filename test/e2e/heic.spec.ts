@@ -45,7 +45,7 @@ for (const [name, mimeType] of [
     await expectThumbnailVisible(name);
     await app.openFile(name);
 
-    const image = app.page.locator(`img[alt="${name}"]`);
+    const image = app.page.locator(`[data-viewer-slide] img[alt="${name}"]`);
     await expect(image).toHaveAttribute("src", /^blob:/);
     await expect
       .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))

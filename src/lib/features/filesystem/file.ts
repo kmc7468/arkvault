@@ -188,8 +188,7 @@ export const setFileFavorite = async (
 };
 
 export const getRecentMediaFileInfos = async (limit: number) => {
-  const files = await IndexedDB.getAllFileInfos();
-  return files
+  const files = (await IndexedDB.getAllFileInfos())
     .filter(
       ({ contentType }) => contentType.startsWith("image/") || contentType.startsWith("video/"),
     )
@@ -198,4 +197,5 @@ export const getRecentMediaFileInfos = async (limit: number) => {
         (b.createdAt ?? b.lastModifiedAt).getTime() - (a.createdAt ?? a.lastModifiedAt).getTime(),
     )
     .slice(0, limit);
+  return [...cache.prime(await toLocalFileInfos(files)).values()].filter((file) => file.exists);
 };
