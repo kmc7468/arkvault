@@ -36,7 +36,7 @@ services:
 
   playwright:
     # Must match the version of @playwright/test
-    image: mcr.microsoft.com/playwright:v1.64.0-noble
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
     user: ${E2E_UID:-0}:${E2E_GID:-0}
     # Shares the network with the app, so that it is served from a secure context (127.0.0.1)
     # which service workers require

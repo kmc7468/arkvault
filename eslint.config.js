@@ -1,7 +1,6 @@
-import { includeIgnoreFile } from "@eslint/compat";
 import js from "@eslint/js";
 import { loadConfig } from "@sveltejs/load-config";
-import { defineConfig, globalIgnores } from "eslint/config";
+import { defineConfig, globalIgnores, includeIgnoreFile } from "eslint/config";
 import prettier from "eslint-config-prettier";
 import svelte from "eslint-plugin-svelte";
 import tailwind from "eslint-plugin-tailwindcss";
