@@ -21,6 +21,15 @@ export const formatDateTime = (date: Date) => {
   return `${dateFormatted} ${pad2(hours)}:${pad2(minutes)}`;
 };
 
+export const formatDuration = (seconds: number) => {
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return hours > 0
+    ? `${hours}:${pad2(minutes)}:${pad2(total % 60)}`
+    : `${minutes}:${pad2(total % 60)}`;
+};
+
 export const formatFileSize = (size: number) => {
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`;

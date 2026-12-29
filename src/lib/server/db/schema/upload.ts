@@ -1,9 +1,9 @@
 import type { Generated } from "kysely";
-import type { Ciphertext } from "./utils";
+import type { Ciphertext } from "./utils.ts";
 
 export interface UploadSessionTable {
   id: string;
-  type: "file" | "thumbnail" | "migration";
+  type: "file" | "thumbnail" | "rendition";
   user_id: number;
   path: string;
   bitmap: Buffer;

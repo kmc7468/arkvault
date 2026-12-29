@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { goto } from "$app/navigation";
-  import { FileThumbnailButton, FullscreenDiv, RowVirtualizer } from "$lib/components/atoms";
-  import { TopBar } from "$lib/components/molecules";
+  import { onMount, untrack } from "svelte";
+  import { showErrorToast } from "#lib/features/errors.ts";
+  import { FileThumbnailButton } from "#lib/features/filesystem/components/index.ts";
   import {
-    bulkGetFileInfo,
+    isMediaFile,
+    openFile,
+    syncFileInfos,
     type MaybeFileInfo,
     type SummarizedFileInfo,
-  } from "$lib/modules/filesystem";
-  import { masterKeyStore } from "$lib/stores";
-  import { formatDate, formatDateSortable, SortBy, sortEntries } from "$lib/utils";
+  } from "#lib/features/filesystem/index.ts";
+  import { FullscreenDiv, RowVirtualizer, TopBar } from "#lib/ui/index.ts";
+  import { formatDate, formatDateSortable, SortBy, sortEntries } from "#lib/utils/index.ts";
+  import { ViewerOverlay } from "../file/[id=natural]/viewer/index.ts";
 
   let { data } = $props();
 
@@ -17,14 +19,19 @@
     | { type: "header"; label: string }
     | { type: "items"; files: SummarizedFileInfo[]; isLast: boolean };
 
-  let files: MaybeFileInfo[] = $state([]);
+  const COLUMNS = 4;
+  const GAP = 4;
+  const HORIZONTAL_PADDING = 32;
+  const MAX_WIDTH = 768; // `AdaptiveDiv`
+
+  // Rendered before the response of the server
+  let files: MaybeFileInfo[] = $state.raw(untrack(() => data.localFiles));
+  let isSyncing = $state(true);
   let rows: Row[] = $derived.by(() => {
     const groups = Map.groupBy(
       files
         .filter((file) => file.exists)
-        .filter(
-          (file) => file.contentType.startsWith("image/") || file.contentType.startsWith("video/"),
-        )
+        .filter(isMediaFile)
         .map((file) => ({ ...file, date: file.createdAt ?? file.lastModifiedAt })),
       (file) => formatDateSortable(file.date),
     );
@@ -37,9 +44,9 @@
             type: "header",
             label: formatDate(sortedEntries[0]!.date),
           },
-          ...Array.from({ length: Math.ceil(sortedEntries.length / 4) }, (_, i) => {
-            const start = i * 4;
-            const end = start + 4;
+          ...Array.from({ length: Math.ceil(sortedEntries.length / COLUMNS) }, (_, i) => {
+            const start = i * COLUMNS;
+            const end = start + COLUMNS;
             return {
               type: "items" as const,
               files: sortedEntries.slice(start, end),
@@ -50,8 +57,21 @@
       });
   });
 
+  const getThumbnailSize = () => {
+    const width = Math.min(window.innerWidth, MAX_WIDTH) - HORIZONTAL_PADDING;
+    return (width - GAP * (COLUMNS - 1)) / COLUMNS;
+  };
+
+  let sortedFiles = $derived(rows.flatMap((row) => (row.type === "items" ? row.files : [])));
+
   onMount(async () => {
-    files = Array.from((await bulkGetFileInfo(data.files, $masterKeyStore?.get(1)?.key!)).values());
+    try {
+      files = await syncFileInfos(data.localFiles);
+    } catch (e) {
+      showErrorToast(e, "최신 목록을 불러오지 못했어요.");
+    } finally {
+      isSyncing = false;
+    }
   });
 </script>
 
@@ -64,8 +84,8 @@
   <RowVirtualizer
     count={rows.length}
     estimateItemHeight={(index) =>
-      rows[index]!.type === "header" ? 28 : 181 + (rows[index]!.isLast ? 16 : 4)}
-    class="flex flex-grow flex-col"
+      rows[index]!.type === "header" ? 28 : getThumbnailSize() + (rows[index]!.isLast ? 16 : GAP)}
+    class="flex grow flex-col"
   >
     {#snippet item(index)}
       {@const row = rows[index]!}
@@ -76,16 +96,18 @@
           {#each row.files as file (file.id)}
             <FileThumbnailButton
               info={file}
-              onclick={() => goto(`/file/${file.id}?from=gallery`)}
+              onclick={() => openFile(file.id, sortedFiles, "gallery")}
             />
           {/each}
         </div>
       {/if}
     {/snippet}
     {#snippet placeholder()}
-      <div class="flex h-full flex-grow items-center justify-center">
+      <div class="flex h-full grow items-center justify-center">
         <p class="text-gray-500">
-          {#if files.length === 0}
+          {#if isSyncing}
+            사진 및 동영상을 불러오고 있어요.
+          {:else if files.length === 0}
             업로드된 파일이 없어요.
           {:else}
             사진 또는 동영상이 없어요.
@@ -95,3 +117,5 @@
     {/snippet}
   </RowVirtualizer>
 </FullscreenDiv>
+
+<ViewerOverlay />

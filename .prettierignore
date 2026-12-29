@@ -5,3 +5,6 @@ yarn.lock
 
 # Documents
 *.md
+
+# Build Artifacts
+/vendor/libav/libav.mjs
