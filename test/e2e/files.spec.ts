@@ -179,3 +179,50 @@ test("deletes a directory", async () => {
 
   await expect(app.row("보관함")).toBeHidden();
 });
+
+test("keeps the screen on during uploads except while asking about duplicates", async () => {
+  const { page } = app;
+  await page.goto("/directory");
+  await page.evaluate(() => {
+    const wakeLocks = { acquired: 0, held: 0 };
+    navigator.wakeLock.request = async () => {
+      wakeLocks.acquired++;
+      wakeLocks.held++;
+      return Object.assign(new EventTarget(), {
+        type: "screen" as const,
+        released: false,
+        onrelease: null,
+        release: async () => void wakeLocks.held--,
+      });
+    };
+    Object.assign(window, { wakeLocks });
+  });
+  const getWakeLocks = () =>
+    page.evaluate(
+      () => (window as unknown as { wakeLocks: { acquired: number; held: number } }).wakeLocks,
+    );
+
+  let continueUpload = () => {};
+  const isBlocked = new Promise<void>((resolve) => (continueUpload = resolve));
+  await page.route("**/api/upload/*/chunks/*", async (route) => {
+    await isBlocked;
+    await route.continue();
+  });
+
+  try {
+    await page.locator("input[type=file]").setInputFiles([image]);
+    await expect(app.text("업로드할게요")).toBeVisible();
+    await expect.poll(getWakeLocks).toEqual({ acquired: 1, held: 0 });
+
+    const request = page.waitForRequest("**/api/upload/*/chunks/*");
+    await app.text("업로드할게요").click();
+    await request;
+    expect(await getWakeLocks()).toEqual({ acquired: 2, held: 1 });
+
+    continueUpload();
+    await expect.poll(getWakeLocks).toEqual({ acquired: 2, held: 0 });
+  } finally {
+    continueUpload();
+    await page.unroute("**/api/upload/*/chunks/*");
+  }
+});

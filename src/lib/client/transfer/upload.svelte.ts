@@ -11,6 +11,7 @@ import { getContentType } from "#lib/client/media/content-type.ts";
 import { readExifDateTime } from "#lib/client/media/exif.ts";
 import { generateThumbnail } from "#lib/client/media/thumbnail.ts";
 import { uploadBlob } from "#lib/client/transfer/chunked-upload.ts";
+import { withWakeLock } from "#lib/client/wake-lock.ts";
 import {
   encodeToBase64,
   generateDataKey,
@@ -77,11 +78,16 @@ const requestDuplicateFileScan = limitFunction(
   ) => {
     state.status = "encryption-pending";
 
-    const fileSigned = encodeToBase64(await signMessageHmac(file, hmacSecret.secret));
-    const files = await trpc.file.listByHash.query({
-      hskVersion: hmacSecret.version,
-      contentHmac: fileSigned,
+    const { fileSigned, files } = await withWakeLock(async () => {
+      const fileSigned = encodeToBase64(await signMessageHmac(file, hmacSecret.secret));
+      const files = await trpc.file.listByHash.query({
+        hskVersion: hmacSecret.version,
+        contentHmac: fileSigned,
+      });
+      return { fileSigned, files };
     });
+
+    // Without the wake lock, as the user may be away
     if (files.length === 0 || (await onDuplicate())) {
       return { fileSigned };
     } else {
@@ -239,20 +245,22 @@ export const uploadFile = async (
 
       const blob = new Blob([file], { type: fileType });
 
-      const { uploadId, thumbnailBuffer, dataKey, dataKeyVersion } =
-        await requestFileMetadataEncryption(state, blob, fileMetadata, masterKey, hmacSecret);
+      return await withWakeLock(async () => {
+        const { uploadId, thumbnailBuffer, dataKey, dataKeyVersion } =
+          await requestFileMetadataEncryption(state, blob, fileMetadata, masterKey, hmacSecret);
 
-      const { fileId } = await requestFileUpload(
-        state,
-        uploadId,
-        blob,
-        fileSigned,
-        thumbnailBuffer,
-        dataKey,
-        dataKeyVersion,
-      );
+        const { fileId } = await requestFileUpload(
+          state,
+          uploadId,
+          blob,
+          fileSigned,
+          thumbnailBuffer,
+          dataKey,
+          dataKeyVersion,
+        );
 
-      return { fileId, contentType: fileType, dataKey, dataKeyVersion, thumbnailBuffer };
+        return { fileId, contentType: fileType, dataKey, dataKeyVersion, thumbnailBuffer };
+      });
     } catch (e) {
       state.status = "error";
       throw e;
