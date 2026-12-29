@@ -31,6 +31,8 @@
   let fileUrl: string | undefined = $state();
   let convertedUrl: string | undefined = $state();
   let imageSize: { width: number; height: number } | undefined = $state.raw();
+  let thumbnailAspectRatio: number | undefined = $state();
+  let aspectRatio = $derived(imageSize ? imageSize.width / imageSize.height : thumbnailAspectRatio);
   let hasFailed = $state(false);
   let isLoadRequested = false;
   const abortController = new AbortController();
@@ -39,7 +41,7 @@
     onDragDown: (offset) => onDragDown(offset),
     onDragEnd: () => onDragEnd(),
     getContentSize: () => imageSize,
-    onSwipeDown: () => onSwipeDown(),
+    onSwipeDown: (offset) => onSwipeDown(offset),
     onSwipeUp: () => onSwipeUp(),
     onTap: () => onTap(),
   });
@@ -115,31 +117,46 @@
 
 <div
   {@attach gestures.attach}
-  class={["h-full overflow-hidden", gestures.isZoomed ? "touch-none" : "touch-pan-x"]}
+  class={[
+    "@container-size h-full overflow-hidden",
+    gestures.isZoomed ? "touch-none" : "touch-pan-x",
+  ]}
 >
   <div
     class={["relative h-full", gestures.isAnimated && "transition-transform duration-200"]}
     style:transform="translate({gestures.transform.x}px, {gestures.transform.y}px) scale({gestures
       .transform.scale})"
   >
-    {#if fileUrl}
-      <img
-        src={convertedUrl ?? fileUrl}
-        alt={info.name}
-        onload={(e) => showImage(e.currentTarget as HTMLImageElement)}
-        onerror={convertImage}
-        draggable="false"
-        class={["absolute inset-0 size-full object-contain", !imageSize && "opacity-0"]}
-      />
-    {/if}
-    {#if thumbnailUrl && !imageSize}
-      <img
-        src={thumbnailUrl}
-        alt=""
-        out:fade={{ duration: 200 }}
-        class="absolute inset-0 size-full object-contain"
-      />
-    {/if}
+    <!-- Fits the image exactly, as it is animated when the viewer is opened and closed -->
+    <div
+      class="absolute inset-0 m-auto"
+      style:width={aspectRatio && `min(100cqw, 100cqh * ${aspectRatio})`}
+      style:height={aspectRatio && `min(100cqh, 100cqw / ${aspectRatio})`}
+      data-viewer-media={isActive && aspectRatio ? info.id : undefined}
+    >
+      {#if fileUrl}
+        <img
+          src={convertedUrl ?? fileUrl}
+          alt={info.name}
+          onload={(e) => showImage(e.currentTarget as HTMLImageElement)}
+          onerror={convertImage}
+          draggable="false"
+          class={["absolute inset-0 size-full object-contain", !imageSize && "opacity-0"]}
+        />
+      {/if}
+      {#if thumbnailUrl && !imageSize}
+        <img
+          src={thumbnailUrl}
+          alt=""
+          onload={(e) => {
+            const { naturalWidth, naturalHeight } = e.currentTarget as HTMLImageElement;
+            thumbnailAspectRatio = naturalWidth / naturalHeight;
+          }}
+          out:fade={{ duration: 200 }}
+          class="absolute inset-0 size-full object-contain"
+        />
+      {/if}
+    </div>
   </div>
   {#if hasFailed}
     <div class="pointer-events-none absolute inset-0 flex items-center justify-center">

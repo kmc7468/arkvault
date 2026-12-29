@@ -132,6 +132,19 @@ export class FilesystemCache<K, V extends object> {
     });
   }
 
+  // Prefers the values already loaded, and doesn't load the others from the server
+  prime(values: Map<K, V>) {
+    return untrack(
+      () =>
+        new Map(
+          [...values].map(([key, value]) => {
+            const entry = this.getOrCreateEntry(key);
+            return [key, entry.value ?? this.settle(entry, value)];
+          }),
+        ),
+    );
+  }
+
   invalidate(key: K) {
     const entry = this.map.get(key);
     if (entry) {

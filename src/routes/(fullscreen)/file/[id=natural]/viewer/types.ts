@@ -18,7 +18,7 @@ export interface SlideProps {
   onPlayingChange: (isPlaying: boolean) => void;
   onSceneCapture: (thumbnail: Blob) => void;
   onSettled: () => void;
-  onSwipeDown: () => void;
+  onSwipeDown: (offset: number) => void;
   onSwipeUp: () => void;
   onTap: () => void;
 }

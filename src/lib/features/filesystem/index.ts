@@ -5,4 +5,5 @@ export * from "./file.ts";
 export * from "./rendition.svelte.ts";
 export * from "./types.ts";
 export * from "./upload.ts";
+export * from "./viewer-transition.ts";
 export * from "./viewer.ts";

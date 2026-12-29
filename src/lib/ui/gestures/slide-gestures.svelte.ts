@@ -23,7 +23,7 @@ interface SlideGesturesOptions {
   onDragEnd?: () => void; // Called before `onSwipeDown`
   onHoldEnd?: () => void;
   onHoldStart?: () => boolean; // Returns whether it is handled
-  onSwipeDown: () => void;
+  onSwipeDown: (offset: number) => void;
   onSwipeUp: () => void;
   onTap: () => void;
 }
@@ -216,7 +216,7 @@ export class SlideGestures {
     if (y <= -SWIPE_UP_THRESHOLD) {
       this.options.onSwipeUp();
     } else if (y >= SWIPE_DOWN_THRESHOLD) {
-      this.options.onSwipeDown();
+      this.options.onSwipeDown(y);
     }
   };
 

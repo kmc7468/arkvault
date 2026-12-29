@@ -29,7 +29,7 @@
     {#if mediaFiles.length > 0}
       <div class="grid grid-cols-4 gap-2 p-2">
         {#each mediaFiles as file (file.id)}
-          <FileThumbnailButton info={file} onclick={({ id }) => openFile(id, mediaFiles)} />
+          <FileThumbnailButton info={file} onclick={({ id }) => openFile(id, mediaFiles, "home")} />
         {/each}
       </div>
     {/if}

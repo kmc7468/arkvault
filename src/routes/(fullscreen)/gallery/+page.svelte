@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { showErrorToast } from "#lib/features/errors.ts";
   import { FileThumbnailButton } from "#lib/features/filesystem/components/index.ts";
   import {
-    bulkGetFileInfo,
     isMediaFile,
     openFile,
+    syncFileInfos,
     type MaybeFileInfo,
     type SummarizedFileInfo,
   } from "#lib/features/filesystem/index.ts";
@@ -17,7 +18,9 @@
     | { type: "header"; label: string }
     | { type: "items"; files: SummarizedFileInfo[]; isLast: boolean };
 
-  let files: MaybeFileInfo[] = $state([]);
+  // Rendered before the response of the server
+  let files: MaybeFileInfo[] = $state.raw(untrack(() => data.localFiles));
+  let isSyncing = $state(true);
   let rows: Row[] = $derived.by(() => {
     const groups = Map.groupBy(
       files
@@ -48,10 +51,26 @@
       });
   });
 
+  const COLUMNS = 4;
+  const GAP = 4;
+  const HORIZONTAL_PADDING = 32;
+  const MAX_WIDTH = 768; // `AdaptiveDiv`
+
+  const getThumbnailSize = () => {
+    const width = Math.min(window.innerWidth, MAX_WIDTH) - HORIZONTAL_PADDING;
+    return (width - GAP * (COLUMNS - 1)) / COLUMNS;
+  };
+
   let sortedFiles = $derived(rows.flatMap((row) => (row.type === "items" ? row.files : [])));
 
   onMount(async () => {
-    files = Array.from((await bulkGetFileInfo(data.files)).values());
+    try {
+      files = await syncFileInfos(data.localFiles);
+    } catch (e) {
+      showErrorToast(e, "최신 목록을 불러오지 못했어요.");
+    } finally {
+      isSyncing = false;
+    }
   });
 </script>
 
@@ -64,7 +83,7 @@
   <RowVirtualizer
     count={rows.length}
     estimateItemHeight={(index) =>
-      rows[index]!.type === "header" ? 28 : 181 + (rows[index]!.isLast ? 16 : 4)}
+      rows[index]!.type === "header" ? 28 : getThumbnailSize() + (rows[index]!.isLast ? 16 : GAP)}
     class="flex grow flex-col"
   >
     {#snippet item(index)}
@@ -85,7 +104,9 @@
     {#snippet placeholder()}
       <div class="flex h-full grow items-center justify-center">
         <p class="text-gray-500">
-          {#if files.length === 0}
+          {#if isSyncing}
+            사진 및 동영상을 불러오고 있어요.
+          {:else if files.length === 0}
             업로드된 파일이 없어요.
           {:else}
             사진 또는 동영상이 없어요.

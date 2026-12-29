@@ -55,7 +55,10 @@ const expectFileDisplayed = async (id: number) => {
 const getScale = async (id: number) => {
   return await app.page
     .locator(`[data-viewer-slide="${id}"] img[alt$=".png"]`)
-    .evaluate((element) => new DOMMatrix(getComputedStyle(element.parentElement!).transform).a);
+    .evaluate((element) => {
+      const { transform } = getComputedStyle(element.closest("[style*=transform]")!);
+      return new DOMMatrix(transform).a;
+    });
 };
 
 test.describe.configure({ mode: "serial" });
@@ -363,4 +366,111 @@ test("plays videos faster while they are held", async () => {
   await expect(page.locator("[data-viewer-footer]")).toBeVisible();
   await swipeLeft();
   await expectFileDisplayed(ids[2]!);
+});
+
+test("grows from the thumbnail and shrinks back to it", async () => {
+  const { page } = app;
+  await page.goto("/gallery");
+  await expect(page.locator("img[data-thumbnail]")).toHaveCount(4);
+
+  // Records the widths of the animated file at the beginning and the end
+  await page.evaluate(() => {
+    const widths: number[][] = ((window as unknown as { widths: number[][] }).widths = []);
+    const startViewTransition = document.startViewTransition.bind(document);
+    document.startViewTransition = (update) => {
+      const transition = startViewTransition(update);
+      void transition.ready.then(() => {
+        const animation = document
+          .getAnimations()
+          .find(
+            ({ effect }) =>
+              (effect as KeyframeEffect).pseudoElement === "::view-transition-group(viewer-media)",
+          )!;
+        const getWidth = () =>
+          parseFloat(
+            getComputedStyle(document.documentElement, "::view-transition-group(viewer-media)")
+              .width,
+          );
+        animation.pause();
+        animation.currentTime = 0;
+        const start = getWidth();
+        animation.currentTime = 249.9;
+        widths.push([Math.round(start), Math.round(getWidth())]);
+        animation.finish();
+      });
+      return transition;
+    };
+  });
+  const getWidths = () => page.evaluate(() => (window as unknown as { widths: number[][] }).widths);
+
+  const thumbnailWidth = (await page.locator("img[data-thumbnail]").first().boundingBox())!.width;
+  const expectWidths = async (index: number, expected: [number, number]) => {
+    await expect.poll(async () => (await getWidths()).length).toBe(index + 1);
+    const widths = (await getWidths())[index]!;
+    expect(Math.abs(widths[0]! - expected[0])).toBeLessThanOrEqual(2);
+    expect(Math.abs(widths[1]! - expected[1])).toBeLessThanOrEqual(2);
+  };
+
+  await page.locator(`img[data-thumbnail="${ids[0]}"]`).click();
+  await page.waitForURL(/\/file\//);
+  await expectWidths(0, [thumbnailWidth, 420]);
+
+  // Another file than the opened one
+  await page.locator("[data-filmstrip-item]:not(:has([data-video-icon]))").last().click();
+  await page.waitForTimeout(600);
+  const id = await page.locator("[data-viewer-media]").getAttribute("data-viewer-media");
+  await drag([[200, 300]], [[200, 500]]);
+  await page.waitForURL(/\/gallery/);
+  await expectWidths(1, [420, thumbnailWidth]);
+  await expect(page.locator(`img[data-thumbnail="${id}"]`)).toBeVisible();
+
+  // Isn't left on the thumbnail
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          [...document.querySelectorAll<HTMLElement>("img")].filter(
+            ({ style }) => style.viewTransitionName,
+          ).length,
+      ),
+    )
+    .toBe(0);
+});
+
+test("returns to the gallery even if the viewer is still being opened", async () => {
+  const { page } = app;
+  for (let i = 0; i < 10; i++) {
+    await page.goto("/gallery");
+    await expect(page.locator("img[data-thumbnail]")).toHaveCount(4);
+    await page.locator("img[data-thumbnail]").last().click();
+    await page.waitForURL(/\/file\//);
+    await page.evaluate(() => history.back());
+    await page.waitForURL(/\/gallery/);
+    await page.waitForTimeout(200);
+    await expect(page.locator("img[data-thumbnail]")).toHaveCount(4, { timeout: 2000 });
+    await expect(page.locator("[data-viewer-pager]")).toBeHidden();
+  }
+});
+
+test("restores the scroll position of the gallery", async () => {
+  const { page } = app;
+  await page.setViewportSize({ width: 420, height: 120 }); // Few files are enough to scroll
+  try {
+    await page.goto("/gallery");
+    await expect(page.locator("img[data-thumbnail]").first()).toBeVisible();
+    await page.evaluate(() => scrollTo(0, 1000));
+    const scrollY = await page.evaluate(() => window.scrollY);
+    expect(scrollY).toBeGreaterThan(50);
+    // Clicks of Playwright may scroll the page
+    await page
+      .locator("img[data-thumbnail]")
+      .last()
+      .evaluate((element: HTMLElement) => element.click());
+    await page.waitForURL(/\/file\//);
+    await page.goBack();
+    await page.waitForURL(/\/gallery/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
+  } finally {
+    await page.setViewportSize({ width: 420, height: 900 });
+  }
 });

@@ -101,11 +101,17 @@
     scrollToSlide(newIndex);
   };
 
-  const handleSwipeDown = () => {
+  const handleSwipeDown = (offset: number) => {
     if (isInfoOpen) {
       isInfoOpen = false;
     } else if (history.length > 1) {
-      dragOffset = window.innerHeight; // Until the previous page is loaded
+      // Until the previous page is loaded
+      if (["gallery", "home"].includes(page.url.searchParams.get("from") ?? "")) {
+        isDragging = true;
+        dragOffset = offset; // Shrinks from here
+      } else {
+        dragOffset = window.innerHeight;
+      }
       history.back();
     }
   };
@@ -225,6 +231,7 @@
   {#if isChromeVisible || isInfoOpen}
     <div
       class="absolute inset-x-0 top-0 flex items-center justify-between gap-x-2 bg-linear-to-b from-black/60 to-transparent px-2 pt-3 pb-6"
+      style:view-transition-name="viewer-header"
       transition:fade={{ duration: 150 }}
       data-viewer-header
     >
@@ -299,6 +306,7 @@
     <div
       bind:clientHeight={footerHeight}
       class="absolute inset-x-0 bottom-0 space-y-2 bg-black/60 py-3"
+      style:view-transition-name="viewer-footer"
       transition:fade={{ duration: 150 }}
       data-viewer-footer
     >

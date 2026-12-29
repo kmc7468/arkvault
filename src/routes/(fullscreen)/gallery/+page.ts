@@ -1,8 +1,7 @@
-import { trpc } from "#trpc/client.ts";
+import { getLocalFileInfos } from "#lib/features/filesystem/index.ts";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ parent }) => {
   await parent(); // Wait for the key guard
-  const files = await trpc.file.list.query();
-  return { files };
+  return { localFiles: await getLocalFileInfos() };
 };

@@ -19,7 +19,12 @@
   class="relative aspect-square overflow-hidden rounded-sm transition active:scale-95 active:brightness-90"
 >
   {#if thumbnail?.url}
-    <img src={thumbnail?.url} alt={info.name} class="size-full object-cover" />
+    <img
+      src={thumbnail?.url}
+      alt={info.name}
+      class="size-full object-cover"
+      data-thumbnail={info.id}
+    />
   {:else}
     <div class="size-full bg-gray-100"></div>
   {/if}

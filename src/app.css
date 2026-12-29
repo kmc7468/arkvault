@@ -50,3 +50,30 @@
 @utility scrollbar-none {
   scrollbar-width: none;
 }
+
+/* See `viewer-transition.ts` */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(viewer-media) {
+  animation-duration: 250ms;
+}
+
+/* Only the uncropped one is displayed, as the cropped thumbnail can't be aligned with it */
+::view-transition-old(viewer-media),
+::view-transition-new(viewer-media) {
+  height: 100%;
+  overflow: clip;
+  object-fit: cover;
+}
+
+:active-view-transition-type(viewer-open)::view-transition-new(viewer-media):not(:only-child),
+:active-view-transition-type(viewer-close)::view-transition-old(viewer-media):not(:only-child) {
+  animation: none;
+}
+
+:active-view-transition-type(viewer-open)::view-transition-old(viewer-media):not(:only-child),
+:active-view-transition-type(viewer-close)::view-transition-new(viewer-media):not(:only-child) {
+  display: none;
+}
