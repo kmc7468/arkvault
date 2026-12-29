@@ -7,7 +7,9 @@ import {
 import { prepareFileDecryption, saveDecryptedFile } from "#lib/client/service-worker.ts";
 import { getAllFileInfos } from "#lib/client/storage/indexed-db/index.ts";
 import { uploadBlob } from "#lib/client/transfer/chunked-upload.ts";
+import { uploadThumbnail } from "#lib/client/transfer/thumbnail-upload.ts";
 import { getChunkCount } from "#lib/shared/format/index.ts";
+import { showToast } from "#lib/ui/index.ts";
 import { trpc } from "#trpc/client.ts";
 import type { DataKey } from "./types.ts";
 
@@ -45,19 +47,13 @@ export const getVideoRenditionStreamUrl = async ({ id, dataKey }: StreamableFile
   );
 };
 
-export const saveFile = async (file: StreamableFile & { name: string }) => {
-  await getFileStreamUrl(file);
-  saveDecryptedFile(file.id, file.name);
+// The file must be prepared by `getFileStreamUrl`
+export const saveFile = ({ id, name }: { id: number; name: string }) => {
+  saveDecryptedFile(id, name, () => showToast("파일을 다운로드하지 못했어요."));
 };
 
 export const uploadFileThumbnail = async (fileId: number, thumbnail: Blob, dataKey: DataKey) => {
-  const { uploadId } = await trpc.upload.startFileThumbnailUpload.mutate({
-    file: fileId,
-    dekVersion: dataKey.version,
-  });
-  await uploadBlob(uploadId, thumbnail, dataKey.key);
-  await trpc.upload.completeFileThumbnailUpload.mutate({ uploadId });
-
+  await uploadThumbnail(fileId, thumbnail, dataKey.key, dataKey.version);
   await storeFileThumbnailCache(fileId, await thumbnail.arrayBuffer());
 };
 

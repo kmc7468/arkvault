@@ -13,13 +13,19 @@ COPY . .
 RUN pnpm install --offline && \
     pnpm build
 
-# Deploy Stage
-FROM base
+# Dependencies Stage
+FROM base AS dependencies
 RUN pnpm fetch --prod
 
 COPY package.json .
 RUN pnpm install --offline --prod
 
+# Deploy Stage
+FROM node:26-alpine
+WORKDIR /app
+
+COPY package.json .
+COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 
 EXPOSE 3000

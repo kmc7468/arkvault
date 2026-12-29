@@ -1,3 +1,5 @@
+import { clamp } from "#lib/utils/math.ts";
+
 export const FADE_DURATION = 150;
 const MOVE_DURATION = 300;
 const MIN_DURATION = 100;
@@ -19,8 +21,6 @@ const createMotion = (duration: number, startSpeed: number): Motion => ({
 });
 
 export const MOVE: Motion = createMotion(MOVE_DURATION, MAX_START_SPEED);
-
-const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 // Continues at the speed of the finger. `velocity` is in px/ms
 export const releaseMotion = (

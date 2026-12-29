@@ -1,10 +1,10 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { saveDecryptedFile } from "#lib/client/service-worker.ts";
   import { getFileDownloadState } from "#lib/client/transfer/index.ts";
   import { showErrorToast, tryAction } from "#lib/features/errors.ts";
   import {
     getFileStreamUrl,
+    saveFile,
     setFileFavorite,
     type FileInfo,
     type MaybeFileInfo,
@@ -33,9 +33,9 @@
   let isLoadRequested = false;
   let isLoaded = $state(false);
 
-  const saveFile = () => {
+  const downloadFile = () => {
     if (info.exists) {
-      saveDecryptedFile(info.id, info.name);
+      saveFile(info);
     }
   };
 
@@ -54,7 +54,7 @@
       .then(() => {
         isLoaded = true;
         if (!isAlreadyDownloading) {
-          saveFile();
+          downloadFile();
         }
       })
       .catch((e) => showErrorToast(e, "파일을 불러오지 못했어요."));
@@ -74,7 +74,7 @@
     <TopBarMenu
       bind:isOpen={isMenuOpen}
       {directoryId}
-      onDownloadClick={isLoaded ? saveFile : undefined}
+      onDownloadClick={isLoaded ? downloadFile : undefined}
       isFavorite={info.isFavorite}
       onToggleFavorite={toggleFavorite}
     />

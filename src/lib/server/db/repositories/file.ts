@@ -129,7 +129,9 @@ export const lockFileForDeletion = async (trx: Tx, userId: number, fileId: numbe
 
 export const lockFilesInDirectoriesForDeletion = async (trx: Tx, directoryIds: number[]) => {
   if (directoryIds.length === 0) return [];
-  return await selectFilesForDeletion(trx).where("file.parent_id", "in", directoryIds).execute();
+  return await selectFilesForDeletion(trx)
+    .where("file.parent_id", "=", (eb) => eb.fn.any(eb.val(directoryIds)))
+    .execute();
 };
 
 export const getAllFilesByParent = async (
@@ -394,7 +396,10 @@ export const setFileFavorite = async (
 
 export const deleteFiles = async (executor: Executor, fileIds: number[]) => {
   if (fileIds.length > 0) {
-    await executor.deleteFrom("file").where("id", "in", fileIds).execute();
+    await executor
+      .deleteFrom("file")
+      .where("id", "=", (eb) => eb.fn.any(eb.val(fileIds)))
+      .execute();
   }
 };
 

@@ -171,6 +171,9 @@ export const lockDirectoryTree = async (trx: Tx, userId: number, directoryId: nu
 
 export const deleteDirectories = async (executor: Executor, directoryIds: number[]) => {
   if (directoryIds.length > 0) {
-    await executor.deleteFrom("directory").where("id", "in", directoryIds).execute();
+    await executor
+      .deleteFrom("directory")
+      .where("id", "=", (eb) => eb.fn.any(eb.val(directoryIds)))
+      .execute();
   }
 };

@@ -1,36 +1,44 @@
-const getFileHandle = async (path: string, create = true) => {
+const splitPath = (path: string) => {
   if (path[0] !== "/") {
     throw new Error("Path must be absolute");
   }
 
-  const parts = path.split("/");
-  if (parts.length <= 1) {
+  const parts = path.split("/").filter((part) => part);
+  if (parts.length === 0) {
     throw new Error("Invalid path");
   }
+  return { parentParts: parts.slice(0, -1), name: parts.at(-1)! };
+};
 
-  try {
-    let directoryHandle = await navigator.storage.getDirectory();
-    for (const part of parts.slice(0, -1)) {
-      if (!part) continue;
-      directoryHandle = await directoryHandle.getDirectoryHandle(part, { create });
-    }
-
-    const filename = parts[parts.length - 1]!;
-    const fileHandle = await directoryHandle.getFileHandle(filename, { create });
-    return { parentHandle: directoryHandle, filename, fileHandle };
-  } catch (e) {
-    if (e instanceof DOMException && e.name === "NotFoundError") {
-      return {};
-    }
-    throw e;
+const getParentHandle = async (path: string, create = false) => {
+  const { parentParts, name } = splitPath(path);
+  let parentHandle = await navigator.storage.getDirectory();
+  for (const part of parentParts) {
+    parentHandle = await parentHandle.getDirectoryHandle(part, { create });
   }
+  return { parentHandle, name };
+};
+
+const ignoreNotFound = (e: unknown) => {
+  if (e instanceof DOMException && e.name === "NotFoundError") {
+    return undefined;
+  }
+  throw e;
+};
+
+const getFileHandle = async (path: string, create = false) => {
+  const { parentHandle, name } = await getParentHandle(path, create);
+  return await parentHandle.getFileHandle(name, { create });
+};
+
+const getDirectoryHandle = async (path: string) => {
+  const { parentHandle, name } = await getParentHandle(path);
+  return await parentHandle.getDirectoryHandle(name);
 };
 
 export const getFile = async (path: string) => {
-  const { fileHandle } = await getFileHandle(path, false);
-  if (!fileHandle) return null;
-
-  return await fileHandle.getFile();
+  const fileHandle = await getFileHandle(path).catch(ignoreNotFound);
+  return fileHandle ? await fileHandle.getFile() : null;
 };
 
 export const readFile = async (path: string) => {
@@ -38,8 +46,7 @@ export const readFile = async (path: string) => {
 };
 
 export const writeFile = async (path: string, data: ArrayBuffer) => {
-  const { fileHandle } = await getFileHandle(path);
-  const writable = await fileHandle!.createWritable();
+  const writable = await createWritable(path);
 
   try {
     await writable.write(data);
@@ -50,53 +57,25 @@ export const writeFile = async (path: string, data: ArrayBuffer) => {
 
 // Changes are applied when closed, and discarded if aborted
 export const createWritable = async (path: string) => {
-  const { fileHandle } = await getFileHandle(path);
-  return await fileHandle!.createWritable();
+  const fileHandle = await getFileHandle(path, true);
+  return await fileHandle.createWritable();
+};
+
+const deleteEntry = async (path: string, options?: FileSystemRemoveOptions) => {
+  const { parentHandle, name } = await getParentHandle(path);
+  await parentHandle.removeEntry(name, options);
 };
 
 export const deleteFile = async (path: string) => {
-  const { parentHandle, filename } = await getFileHandle(path, false);
-  if (!parentHandle) return;
-
-  await parentHandle.removeEntry(filename);
-};
-
-const getDirectoryHandle = async (path: string) => {
-  if (path[0] !== "/") {
-    throw new Error("Path must be absolute");
-  }
-
-  const parts = path.split("/");
-  if (parts.length <= 1) {
-    throw new Error("Invalid path");
-  }
-
-  try {
-    let directoryHandle = await navigator.storage.getDirectory();
-    let parentHandle;
-    for (const part of parts.slice(1)) {
-      if (!part) continue;
-      parentHandle = directoryHandle;
-      directoryHandle = await directoryHandle.getDirectoryHandle(part);
-    }
-    return { directoryHandle, parentHandle };
-  } catch (e) {
-    if (e instanceof DOMException && e.name === "NotFoundError") {
-      return {};
-    }
-    throw e;
-  }
+  await deleteEntry(path).catch(ignoreNotFound);
 };
 
 export const deleteDirectory = async (path: string) => {
-  const { directoryHandle, parentHandle } = await getDirectoryHandle(path);
-  if (!parentHandle) return;
-
-  await parentHandle.removeEntry(directoryHandle.name, { recursive: true });
+  await deleteEntry(path, { recursive: true }).catch(ignoreNotFound);
 };
 
 const listEntryNames = async (path: string, kind: FileSystemHandleKind) => {
-  const { directoryHandle } = await getDirectoryHandle(path);
+  const directoryHandle = await getDirectoryHandle(path).catch(ignoreNotFound);
   if (!directoryHandle) return [];
 
   const names: string[] = [];
@@ -113,7 +92,7 @@ export const listFileNames = (path: string) => listEntryNames(path, "file");
 export const listDirectoryNames = (path: string) => listEntryNames(path, "directory");
 
 export const deleteFilesInDirectory = async (path: string) => {
-  const { directoryHandle } = await getDirectoryHandle(path);
+  const directoryHandle = await getDirectoryHandle(path).catch(ignoreNotFound);
   if (!directoryHandle) return;
 
   for (const name of await listFileNames(path)) {
@@ -122,21 +101,13 @@ export const deleteFilesInDirectory = async (path: string) => {
 };
 
 export const moveFile = async (path: string, newPath: string) => {
-  const { fileHandle } = await getFileHandle(path, false);
-  if (!fileHandle) {
-    throw new Error("File not found");
-  }
-
-  let directoryHandle = await navigator.storage.getDirectory();
-  const parts = newPath.split("/").filter((part) => part);
-  for (const part of parts.slice(0, -1)) {
-    directoryHandle = await directoryHandle.getDirectoryHandle(part, { create: true });
-  }
+  const fileHandle = await getFileHandle(path);
+  const { parentHandle, name } = await getParentHandle(newPath, true);
 
   // Supported by Chromium for OPFS
   await (
     fileHandle as FileSystemFileHandle & {
       move(destination: FileSystemDirectoryHandle, name: string): Promise<void>;
     }
-  ).move(directoryHandle, parts.at(-1)!);
+  ).move(parentHandle, name);
 };

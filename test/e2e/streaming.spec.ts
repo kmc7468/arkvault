@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { readFile } from "fs/promises";
+import { readFile, rename } from "fs/promises";
 import { App, sha256 } from "./support/app.ts";
-import { createLargeAsset, createMediaAssets, type Asset } from "./support/assets.ts";
+import {
+  createLargeAsset,
+  createLongVideoAsset,
+  createMediaAssets,
+  type Asset,
+} from "./support/assets.ts";
 
 // Values of `HTMLMediaElement.readyState`, as DOM globals aren't available in tests
 const HAVE_METADATA = 1;
@@ -128,4 +133,116 @@ test("saves a large file intact and reports the progress up to its size", async 
       ),
     )
     .toMatchObject({ loaded: large.buffer.length, total: large.buffer.length });
+});
+
+test("downloads files without leaving the page while uploading", async () => {
+  const { page } = app;
+  let isDialogOpened = false;
+  page.on("dialog", async (dialog) => {
+    isDialogOpened = true;
+    await dialog.dismiss();
+  });
+  let continueUpload = () => {};
+  const isBlocked = new Promise<void>((resolve) => (continueUpload = resolve));
+  await page.route("**/api/upload/*/chunks/*", async (route) => {
+    await isBlocked;
+    await route.continue();
+  });
+
+  try {
+    await page.goto("/directory");
+    await page
+      .locator("input[type=file]")
+      .setInputFiles([{ name: "slow.txt", mimeType: "text/plain", buffer: Buffer.from("slow") }]);
+    await expect(app.text("진행 중인 업로드")).toBeVisible();
+
+    const download = page.waitForEvent("download", { timeout: 30_000 });
+    await app.row(large.name).click();
+    expect(sha256(await readFile(await (await download).path()))).toBe(sha256(large.buffer));
+    expect(isDialogOpened).toBe(false);
+    expect(await app.text("파일을 다운로드하지 못했어요.").count()).toBe(0);
+
+    continueUpload();
+    await page.goBack();
+    await expect(app.row("slow.txt")).toBeVisible();
+    await expect(app.text("진행 중인 업로드")).toBeHidden();
+  } finally {
+    continueUpload();
+    await page.unroute("**/api/upload/*/chunks/*");
+  }
+});
+
+test("stays in the app when a download fails", async () => {
+  const { page } = app;
+  await app.upload([{ name: "lost.txt", mimeType: "text/css", buffer: Buffer.from("lost") }]);
+  const id = (await app.getFileIds()).get("text/css")!;
+  await app.clearCache(id);
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        indexedDB.open("cacheIndex").onsuccess = ({ target }) => {
+          const db = (target as IDBOpenDBRequest).result;
+          const trx = db.transaction("fileCache", "readwrite");
+          trx.objectStore("fileCache").clear();
+          trx.oncomplete = resolve;
+        };
+      }),
+  );
+
+  const path = await app.getFilePath(id);
+  await rename(path, `${path}.lost`);
+  await page.goto("/directory");
+  await app.row("lost.txt").click();
+
+  await expect(app.text("파일을 다운로드하지 못했어요.")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(`/file/${id}`);
+});
+
+test("offers to retry instead of converting when the network fails during playback", async () => {
+  const { page } = app;
+  const long = await createLongVideoAsset(page);
+  await app.upload([long]);
+  const { rows } = await app.db.query<{ id: number }>(
+    `SELECT max(f.id) AS id FROM file f JOIN "user" u ON f.user_id = u.id WHERE u.email = $1`,
+    [app.email],
+  );
+  await app.clearCache(rows[0]!.id);
+  await page.goto("/directory");
+  await app.openListedFile(long.name);
+  await expect(page.locator("[data-play-button]")).toBeVisible();
+
+  await app.context.setOffline(true);
+  try {
+    await page.locator("[data-play-button]").click();
+    await expect(app.text("동영상을 불러오지 못했어요.")).toBeVisible();
+    await expect(app.text("변환하기")).toBeHidden();
+  } finally {
+    await app.context.setOffline(false);
+  }
+
+  await app.text("다시 시도").click();
+  await expect(app.text("동영상을 불러오지 못했어요.")).toBeHidden();
+  await expect
+    .poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.currentTime))
+    .toBeGreaterThan(1);
+});
+
+test("offers to retry when a playable video can't be read from the beginning", async () => {
+  const { page } = app;
+  const id = fileIds.get(video.mimeType)!;
+  await app.clearCache(id);
+  const path = await app.getFilePath(id);
+  await rename(path, `${path}.lost`);
+  try {
+    await app.openFile(video.name);
+    await expect(app.text("동영상을 불러오지 못했어요.")).toBeVisible();
+    await expect(app.text("변환하기")).toBeHidden();
+  } finally {
+    await rename(`${path}.lost`, path);
+  }
+
+  await app.text("다시 시도").click();
+  await expect
+    .poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.readyState))
+    .toBeGreaterThanOrEqual(HAVE_METADATA);
 });

@@ -10,6 +10,7 @@ import {
 } from "#lib/shared/service-worker.ts";
 
 const PREPARE_TIMEOUT_MS = 5000;
+const DOWNLOAD_FRAME_LIFETIME_MS = 60_000;
 
 // The service worker loses its metadata when terminated
 const preparedFiles = new LRUCache<string, FileMetadata>({ max: MAX_PREPARED_FILES });
@@ -71,8 +72,17 @@ export const prepareFileDecryption = async (contentId: FileContentId, metadata: 
   });
 };
 
-export const saveDecryptedFile = (id: number, filename: string) => {
-  const link = document.createElement("a");
-  link.href = `${getDecryptedFileUrl({ fileId: id, variant: "original" })}?download=${encodeURIComponent(filename)}`;
-  link.click();
+// Navigating the page itself fires `beforeunload`, and replaces the app if the download fails
+export const saveDecryptedFile = (id: number, filename: string, onError: () => void) => {
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.src = `${getDecryptedFileUrl({ fileId: id, variant: "original" })}?download=${encodeURIComponent(filename)}`;
+  // Only error responses are loaded, as the others are downloaded
+  frame.onload = () => {
+    frame.remove();
+    onError();
+  };
+  document.body.append(frame);
+  // The download is canceled if removed before the response
+  setTimeout(() => frame.remove(), DOWNLOAD_FRAME_LIFETIME_MS);
 };

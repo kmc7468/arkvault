@@ -11,6 +11,7 @@ import { getContentType } from "#lib/client/media/content-type.ts";
 import { readExifDateTime } from "#lib/client/media/exif.ts";
 import { generateThumbnail } from "#lib/client/media/thumbnail.ts";
 import { uploadBlob } from "#lib/client/transfer/chunked-upload.ts";
+import { uploadThumbnail } from "#lib/client/transfer/thumbnail-upload.ts";
 import { withWakeLock } from "#lib/client/wake-lock.ts";
 import {
   encodeToBase64,
@@ -39,7 +40,6 @@ export interface FileUploadState {
   status: LiveStatus | "uploaded" | "canceled" | "error";
   progress?: number;
   rate?: number;
-  estimated?: number;
 }
 
 export type LiveFileUploadState = FileUploadState & { status: LiveStatus };
@@ -186,14 +186,7 @@ const requestFileUpload = limitFunction(
 
     if (thumbnailBuffer) {
       try {
-        const { uploadId } = await trpc.upload.startFileThumbnailUpload.mutate({
-          file: fileId,
-          dekVersion: dataKeyVersion,
-        });
-
-        await uploadBlob(uploadId, new Blob([thumbnailBuffer]), dataKey);
-
-        await trpc.upload.completeFileThumbnailUpload.mutate({ uploadId });
+        await uploadThumbnail(fileId, new Blob([thumbnailBuffer]), dataKey, dataKeyVersion);
       } catch (e) {
         console.error(e);
       }

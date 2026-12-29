@@ -19,6 +19,11 @@
     | { type: "header"; label: string }
     | { type: "items"; files: SummarizedFileInfo[]; isLast: boolean };
 
+  const COLUMNS = 4;
+  const GAP = 4;
+  const HORIZONTAL_PADDING = 32;
+  const MAX_WIDTH = 768; // `AdaptiveDiv`
+
   // Rendered before the response of the server
   let files: MaybeFileInfo[] = $state.raw(untrack(() => data.localFiles));
   let isSyncing = $state(true);
@@ -39,9 +44,9 @@
             type: "header",
             label: formatDate(sortedEntries[0]!.date),
           },
-          ...Array.from({ length: Math.ceil(sortedEntries.length / 4) }, (_, i) => {
-            const start = i * 4;
-            const end = start + 4;
+          ...Array.from({ length: Math.ceil(sortedEntries.length / COLUMNS) }, (_, i) => {
+            const start = i * COLUMNS;
+            const end = start + COLUMNS;
             return {
               type: "items" as const,
               files: sortedEntries.slice(start, end),
@@ -51,11 +56,6 @@
         ];
       });
   });
-
-  const COLUMNS = 4;
-  const GAP = 4;
-  const HORIZONTAL_PADDING = 32;
-  const MAX_WIDTH = 768; // `AdaptiveDiv`
 
   const getThumbnailSize = () => {
     const width = Math.min(window.innerWidth, MAX_WIDTH) - HORIZONTAL_PADDING;

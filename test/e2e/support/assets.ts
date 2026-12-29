@@ -57,6 +57,38 @@ export const createMediaAssets = async (page: Page) => {
   } satisfies Record<string, Asset>;
 };
 
+// Generates a video which is too large to be buffered at once
+export const createLongVideoAsset = async (page: Page): Promise<Asset> => {
+  const webm = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 480;
+    const context = canvas.getContext("2d")!;
+    const recorder = new MediaRecorder(canvas.captureStream(30), {
+      mimeType: "video/webm;codecs=vp8",
+      videoBitsPerSecond: 20_000_000,
+    });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = ({ data }) => chunks.push(data);
+    recorder.start();
+
+    // Noise is hardly compressed
+    const image = context.createImageData(canvas.width, canvas.height);
+    const endTime = performance.now() + 6000;
+    while (performance.now() < endTime) {
+      for (let i = 0; i < image.data.length; i += 65536) {
+        crypto.getRandomValues(image.data.subarray(i, i + 65536));
+      }
+      context.putImageData(image, 0, 0);
+      await new Promise((resolve) => setTimeout(resolve, 33));
+    }
+    recorder.stop();
+    await new Promise((resolve) => (recorder.onstop = resolve));
+    return new Uint8Array(await new Blob(chunks).arrayBuffer()).toBase64();
+  });
+  return { name: "long.webm", mimeType: "video/webm", buffer: Buffer.from(webm, "base64") };
+};
+
 // Spans three chunks, the last of which is partial
 export const createLargeAsset = (): Asset => ({
   name: "large.bin",

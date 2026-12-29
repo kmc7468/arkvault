@@ -1,4 +1,5 @@
 import { access } from "fs/promises";
+import { sql } from "kysely";
 import { beforeEach, describe, expect, it } from "vitest";
 import { UploadRepo, db } from "#lib/server/db/index.ts";
 import { processPendingFileDeletions } from "#lib/server/services/file-deletion.ts";
@@ -78,6 +79,30 @@ describe("file deletion", () => {
       code: "NOT_FOUND",
     });
     expect((await FileService.getFile(userId, otherFileId)).id).toBe(otherFileId);
+  });
+
+  it("deletes directories with more files than the parameter limit of PostgreSQL", async () => {
+    const fileCount = 65_536;
+    const { userId } = await createUser();
+    const directoryId = await createDirectory(userId);
+    await createFile(userId, directoryId, "/nonexistent/1");
+    await sql`
+      INSERT INTO file (
+        parent_id, user_id, path, master_encryption_key_version, encrypted_data_encryption_key,
+        data_encryption_key_version, content_type, encrypted_content_hash, encrypted_name,
+        encrypted_last_modified_at
+      )
+      SELECT
+        parent_id, user_id, '/nonexistent/' || i, master_encryption_key_version, 'bulk' || i,
+        data_encryption_key_version, content_type, encrypted_content_hash, encrypted_name,
+        encrypted_last_modified_at
+      FROM file, generate_series(2, ${fileCount}::integer) i
+    `.execute(db);
+
+    const { deletedFileIds } = await DirectoryService.deleteDirectory(userId, directoryId);
+
+    expect(deletedFileIds).toHaveLength(fileCount);
+    expect(await FileService.getAllFileIds(userId)).toEqual([]);
   });
 
   it("rejects deleting another user's directory", async () => {

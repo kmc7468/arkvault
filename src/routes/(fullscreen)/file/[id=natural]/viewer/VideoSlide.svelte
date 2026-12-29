@@ -6,7 +6,6 @@
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
   import { captureVideoThumbnail } from "#lib/client/media/thumbnail.ts";
-  import { saveDecryptedFile } from "#lib/client/service-worker.ts";
   import { showErrorToast, tryAction } from "#lib/features/errors.ts";
   import {
     getConversionSupport,
@@ -14,10 +13,12 @@
     getRenditionState,
     getVideoRenditionStreamUrl,
     requestRendition,
+    saveFile,
     type ConversionSupport,
     type FileInfo,
   } from "#lib/features/filesystem/index.ts";
   import { FADE_DURATION, SlideGestures, showToast } from "#lib/ui/index.ts";
+  import LoadFailureNotice from "./LoadFailureNotice.svelte";
   import UnplayableNotice from "./UnplayableNotice.svelte";
   import VideoControls from "./VideoControls.svelte";
   import type { SlideProps } from "./types.ts";
@@ -55,6 +56,7 @@
 
   let isLoadRequested = false;
   let isLoaded = $state(false);
+  let hasLoadFailed = $state(false);
   let hasFrame = $state(false);
   let element: HTMLVideoElement | undefined = $state();
   let fileUrl: string | undefined = $state();
@@ -95,6 +97,7 @@
         interruptedPlayback = { time: element.currentTime, isPaused: element.paused };
       }
       renditionUrl = url;
+      hasLoadFailed = false;
       unplayableTrack = undefined;
       conversionSupport = undefined;
     }
@@ -121,11 +124,15 @@
       return;
     }
 
-    // Let the user try if unknown (e.g. offline)
-    const support = await getConversionSupport(info, isVideoPlayable).catch(() =>
-      isVideoPlayable ? "unnecessary" : "supported",
-    );
+    // The file can't be read if unknown (e.g. offline)
+    const support = await getConversionSupport(info, isVideoPlayable).catch(() => undefined);
     if (renditionUrl) return;
+    if (!support) {
+      if (!isVideoPlayable) {
+        failLoading();
+      }
+      return;
+    }
 
     conversionSupport = support;
     if (support !== "unnecessary") {
@@ -133,7 +140,29 @@
     }
   };
 
+  const failLoading = () => {
+    unplayableTrack = undefined;
+    if (!isNear) return;
+
+    hasLoadFailed = true;
+    isLoaded = false;
+    hasFrame = false;
+    isPaused = true;
+    onPlayingChange(false);
+  };
+
+  const retryLoading = () => {
+    hasLoadFailed = false;
+  };
+
   const handleVideoError = () => {
+    // Even playable videos fail if they can't be read
+    if (element?.error?.code === MediaError.MEDIA_ERR_NETWORK) {
+      interruptedPlayback = { time: element.currentTime, isPaused: element.paused };
+      failLoading();
+      return;
+    }
+
     unplayableTrack = "video";
     void checkPlayability(false);
   };
@@ -170,6 +199,7 @@
     if (!isNear) {
       isLoadRequested = false;
       isLoaded = false;
+      hasLoadFailed = false;
       hasFrame = false;
       isPaused = true; // Pauses aren't reported once the element is removed
       fileUrl = undefined;
@@ -180,7 +210,7 @@
   $effect(() => {
     if (!isActive) {
       element?.pause();
-    } else if (isLoaded || unplayableTrack) {
+    } else if (isLoaded || hasLoadFailed || unplayableTrack) {
       untrack(onSettled);
     }
   });
@@ -190,7 +220,7 @@
 
     const { id, name } = info;
     const actions = {
-      onDownloadClick: fileUrl ? () => saveDecryptedFile(id, name) : undefined,
+      onDownloadClick: fileUrl ? () => saveFile({ id, name }) : undefined,
       onThumbnailClick: element ? captureScene : undefined,
       onConvertClick: !renditionUrl && !isConverting && isConvertible ? convertVideo : undefined,
     };
@@ -213,7 +243,7 @@
     data-viewer-moving
   >
     <div class="relative size-full">
-      {#if fileUrl && unplayableTrack !== "video"}
+      {#if fileUrl && unplayableTrack !== "video" && !hasLoadFailed}
         <!-- svelte-ignore a11y_media_has_caption -->
         <video
           bind:this={element}
@@ -268,7 +298,13 @@
   </div>
 {/if}
 
-{#if fileUrl && unplayableTrack === "video" && !isConverting}
+{#if hasLoadFailed}
+  <div class="pointer-events-none absolute inset-0 flex items-center px-4 text-black">
+    <div class="pointer-events-auto w-full">
+      <LoadFailureNotice onRetryClick={retryLoading} />
+    </div>
+  </div>
+{:else if fileUrl && unplayableTrack === "video" && !isConverting}
   <div class="pointer-events-none absolute inset-0 flex items-center px-4 text-black">
     <div class="pointer-events-auto w-full">
       <UnplayableNotice track="video" support={conversionSupport} onConvertClick={convertVideo} />

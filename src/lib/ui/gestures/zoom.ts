@@ -1,3 +1,5 @@
+import { clamp } from "#lib/utils/math.ts";
+
 export interface Point {
   x: number;
   y: number;
@@ -14,8 +16,6 @@ export interface Transform extends Point {
 }
 
 export const IDENTITY: Transform = { scale: 1, x: 0, y: 0 };
-
-const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 // Same as `object-fit: contain`
 export const containSize = (content: Size, container: Size): Size => {

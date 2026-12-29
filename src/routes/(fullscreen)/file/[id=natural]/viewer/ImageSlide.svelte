@@ -2,8 +2,7 @@
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
   import { convertHeicToJpeg, isHeic } from "#lib/client/media/heic.ts";
-  import { saveDecryptedFile } from "#lib/client/service-worker.ts";
-  import { getFileStreamUrl, type FileInfo } from "#lib/features/filesystem/index.ts";
+  import { getFileStreamUrl, saveFile, type FileInfo } from "#lib/features/filesystem/index.ts";
   import { FADE_DURATION, SlideGestures } from "#lib/ui/index.ts";
   import type { SlideProps } from "./types.ts";
 
@@ -97,7 +96,7 @@
     }
 
     const { id, name } = info;
-    const actions = { onDownloadClick: fileUrl ? () => saveDecryptedFile(id, name) : undefined };
+    const actions = { onDownloadClick: fileUrl ? () => saveFile({ id, name }) : undefined };
     untrack(() => onActionsChange(actions));
   });
 

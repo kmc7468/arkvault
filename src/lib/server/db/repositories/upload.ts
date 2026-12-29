@@ -207,8 +207,8 @@ export const deleteUploadSessionsOf = async (
     .deleteFrom("upload_session")
     .where((eb) =>
       eb.or([
-        ...(directoryIds.length > 0 ? [eb("parent_id", "in", directoryIds)] : []),
-        ...(fileIds.length > 0 ? [eb("file_id", "in", fileIds)] : []),
+        eb("parent_id", "=", eb.fn.any(eb.val(directoryIds))),
+        eb("file_id", "=", eb.fn.any(eb.val(fileIds))),
       ]),
     )
     .returning("path")
