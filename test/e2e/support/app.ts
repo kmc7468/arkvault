@@ -140,6 +140,11 @@ export class App {
 
   async openFile(name: string) {
     await this.page.goto("/directory");
+    return await this.openListedFile(name);
+  }
+
+  // Doesn't reload the page, which stops conversions
+  async openListedFile(name: string) {
     await this.row(name).click();
     await this.page.waitForURL(/\/file\/\d+/);
     return Number(new URL(this.page.url()).pathname.split("/").pop());

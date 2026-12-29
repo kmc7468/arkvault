@@ -31,6 +31,12 @@ const getRenditionCodecs = async (fileId: number) => {
   return rows[0]!;
 };
 
+const expectConvertedInBackground = async (fileId: number) => {
+  await expect.poll(() => getRenditionCount(fileId)).toBe(1);
+  // If the page is reloaded before the cleanup, temporary files are left for the following tests
+  await expect.poll(() => app.listUploadCaches()).toEqual([]);
+};
+
 const expectRenditionPlayed = async (fileId: number) => {
   const video = app.page.locator("video");
   await expect(video).toHaveAttribute("src", `/_internal/decrypted-file/${fileId}/rendition`);
@@ -136,8 +142,7 @@ test("automatically converts videos with unsupported audio", async () => {
   await app.upload([asset]);
   const fileId = (await app.getFileIds()).get(asset.mimeType)!;
 
-  // Converted in the background, unless the page is reloaded
-  await expect.poll(() => getRenditionCount(fileId)).toBe(1);
+  await expectConvertedInBackground(fileId);
   expect(await getRenditionCodecs(fileId)).toEqual({
     video_codec: expect.stringMatching(/^vp09\./), // Copied
     audio_codec: expect.stringMatching(/^(mp4a\.|opus$)/),
@@ -151,7 +156,8 @@ test("offers to convert videos which are played without sound", async () => {
   const asset = { ...(await createSilentVideoAsset(app.page)), name: "silent-old.mkv" };
   const notice = app.text("이 기기에서 소리를 재생할 수 없는 동영상이에요.");
   await app.upload([asset]);
-  const fileId = await app.openFile(asset.name);
+  const fileId = await app.openListedFile(asset.name);
+  await expectConvertedInBackground(fileId);
 
   // As if it was uploaded before renditions were supported
   await app.db.query("DELETE FROM video_rendition WHERE file_id = $1", [fileId]);
