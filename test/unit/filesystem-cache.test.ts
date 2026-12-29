@@ -52,6 +52,16 @@ describe("FilesystemCache", () => {
     expect(fetchFromServer).toHaveBeenCalledTimes(2);
   });
 
+  it("peeks at loaded values without revalidating them", async () => {
+    const { cache, fetchFromServer } = createCache({ server: { 1: "a" } });
+    expect(cache.peek(1)).toBeUndefined();
+
+    await cache.get(1);
+    expect(cache.peek(1)).toEqual({ id: 1, name: "a" });
+    await flush();
+    expect(fetchFromServer).toHaveBeenCalledTimes(1);
+  });
+
   it("revalidates only invalidated entries after a pending bulk request", async () => {
     const pending = Promise.withResolvers<Map<number, Entry>>();
     const fetchFromServer = vi.fn(async (id: number) => ({ id, name: "new" }));
@@ -174,5 +184,23 @@ describe("FilesystemCache", () => {
     expect(entries.get(1)?.name).toBe("a");
     expect(entries.get(2)?.name).toBe("b");
     expect(cache.get(2)).toBe(entries.get(2));
+  });
+
+  it("primes values without loading them from the server or overwriting loaded ones", async () => {
+    const { cache, fetchFromServer } = createCache({ server: { 1: "server" } });
+    const loaded = await cache.get(1);
+    fetchFromServer.mockClear();
+
+    const primed = cache.prime(
+      new Map([
+        [1, { id: 1, name: "local" }],
+        [2, { id: 2, name: "local" }],
+      ]),
+    );
+    expect(primed.get(1)).toBe(loaded);
+    expect(primed.get(1)!.name).toBe("server");
+    expect(primed.get(2)!.name).toBe("local");
+    await flush();
+    expect(fetchFromServer).not.toHaveBeenCalled();
   });
 });

@@ -146,6 +146,10 @@ export const getCategoryInfo = async (id: number) => {
   return await filesystem.category.get(id);
 };
 
+export const bulkGetCategoryInfos = async (ids: number[]) => {
+  return await filesystem.category.bulkGet(ids);
+};
+
 export const storeCategoryInfo = async (categoryInfo: CategoryInfo) => {
   await filesystem.category.upsert(categoryInfo.id, {
     parentId: categoryInfo.parentId,

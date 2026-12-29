@@ -12,7 +12,7 @@ const getThumbnailUrl = (thumbnailBuffer: ArrayBuffer) => {
 };
 
 const loadedThumbnails = new LRUCache<number, Thumbnail>({ max: 100 });
-const loadingThumbnails = new Map<number, Thumbnail>();
+const loadingThumbnails = new Map<number, { thumbnail: Thumbnail; dataKey?: CryptoKey }>();
 
 const fetchFromOpfs = async (fileId: number) => {
   const thumbnailBuffer = await readFile(`/thumbnail/file/${fileId}`);
@@ -40,14 +40,22 @@ export const getFileThumbnail = (file: {
     return undefined;
   }
 
-  const thumbnail = loadedThumbnails.get(file.id) ?? loadingThumbnails.get(file.id);
-  if (thumbnail) return thumbnail;
+  const loadedThumbnail = loadedThumbnails.get(file.id);
+  if (loadedThumbnail) return loadedThumbnail;
+
+  const existingLoading = loadingThumbnails.get(file.id);
+  if (existingLoading) {
+    existingLoading.dataKey ??= file.dataKey?.key;
+    return existingLoading.thumbnail;
+  }
 
   const loadingThumbnail: Thumbnail = $state({});
-  loadingThumbnails.set(file.id, loadingThumbnail);
+  const loading = { thumbnail: loadingThumbnail, dataKey: file.dataKey?.key };
+  loadingThumbnails.set(file.id, loading);
 
   fetchFromOpfs(file.id)
-    .then((url) => url ?? (file.dataKey && fetchFromServer(file.id, file.dataKey.key)))
+    // The key may have been loaded in the meantime
+    .then((url) => url ?? (loading.dataKey && fetchFromServer(file.id, loading.dataKey)))
     .then((url) => {
       if (url) {
         loadingThumbnail.url = url;
@@ -65,7 +73,7 @@ export const storeFileThumbnailCache = async (fileId: number, thumbnailBuffer: A
   await writeFile(`/thumbnail/file/${fileId}`, thumbnailBuffer);
 
   const url = getThumbnailUrl(thumbnailBuffer);
-  const thumbnail = loadedThumbnails.get(fileId) ?? loadingThumbnails.get(fileId);
+  const thumbnail = loadedThumbnails.get(fileId) ?? loadingThumbnails.get(fileId)?.thumbnail;
   if (thumbnail) {
     thumbnail.url = url;
   } else {

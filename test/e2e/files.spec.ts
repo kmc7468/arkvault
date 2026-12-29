@@ -44,7 +44,7 @@ test("lists uploaded files with their thumbnails", async () => {
 test("displays an image decrypted by the service worker", async () => {
   await app.openFile(image.name);
 
-  const img = app.page.locator(`img[alt="${image.name}"]`);
+  const img = app.page.locator(`[data-viewer-slide] img[alt="${image.name}"]`);
   await expect(img).toHaveAttribute("src", /^\/_internal\/decrypted-file\/\d+$/);
   await expect
     .poll(() => img.evaluate((element: HTMLImageElement) => element.naturalWidth))
@@ -77,14 +77,15 @@ test("adds a favorite and removes it from the favorites page", async () => {
   await expect(app.text("즐겨찾기에 추가하기")).toBeVisible();
 });
 
-test("toggles a favorite from the menu of the file page", async () => {
+test("toggles a favorite from the viewer", async () => {
   await app.openFile(video.name);
-  const menuButton = app.page.locator("div.sticky button").last();
-
-  await menuButton.click();
-  await app.text("즐겨찾기").click();
-  await menuButton.click();
-  await expect(app.text("즐겨찾기 해제")).toBeVisible();
+  const button = app.viewerButton(0);
+  await expect(button.locator("svg.text-red-500")).toBeHidden();
+  const badge = app.page.locator("[data-filmstrip-item] [data-favorite-icon]");
+  await expect(badge).toBeHidden();
+  await button.click();
+  await expect(button.locator("svg.text-red-500")).toBeVisible();
+  await expect(badge).toBeVisible();
 });
 
 test("creates, fills, empties, renames, and deletes a category", async () => {
@@ -96,10 +97,26 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
   await expect(app.row("여행")).toBeVisible();
 
   await app.openFile(image.name);
-  await app.text("카테고리에 추가하기").click();
-  await app.row("여행").click();
-  await app.text("여행 카테고리에 추가하기").click();
-  await expect(app.row("여행")).toBeVisible();
+  await app.viewerButton(2).click();
+  const chip = page.locator("div.flex-wrap > div", { hasText: "여행" });
+  for (const isRemoved of [true, false]) {
+    await app.text("+ 추가").click();
+    await app.row("여행").click();
+    await app.text("여행 카테고리에 추가하기").click();
+    await expect(chip).toBeVisible();
+    if (isRemoved) {
+      const title = app.text("'여행' 카테고리에서 제거할까요?");
+      await chip.locator("button").click();
+      await expect(title).toBeVisible();
+      await app.text("아니요").click();
+      await expect(title).toBeHidden();
+      await expect(chip).toBeVisible();
+
+      await chip.locator("button").click();
+      await app.text("제거할게요").click();
+      await expect(chip).toBeHidden();
+    }
+  }
 
   await page.goto("/category");
   await app.row("여행").click();
@@ -134,6 +151,44 @@ test("displays images and videos in the gallery", async () => {
 
   await expect(app.page.locator(`img[alt="${image.name}"]`)).toBeVisible();
   await expect(app.page.locator(`img[alt="${video.name}"]`)).toBeVisible();
+  await expect(app.page.locator("[data-video-icon]")).toHaveCount(1);
+});
+
+test("sets a scene of a video as its thumbnail after confirmation", async () => {
+  const { page } = app;
+  const thumbnail = app.row(video.name).locator("img");
+  await page.goto("/directory");
+  const oldThumbnail = await thumbnail.getAttribute("src");
+
+  await app.openFile(video.name);
+  await page.locator("video").evaluate(async (element: HTMLVideoElement) => {
+    if (element.readyState === 0) {
+      await new Promise((resolve) => (element.onloadedmetadata = resolve));
+    }
+    element.currentTime = 1;
+    await new Promise((resolve) => (element.onseeked = resolve));
+  });
+  const openSheet = async () => {
+    await app.viewerMenuButton.click();
+    await app.text("썸네일로 설정").click();
+    await expect(app.text("이 장면을 썸네일로 설정할까요?")).toBeVisible();
+    await expect(app.text("썸네일로 설정")).toBeHidden();
+  };
+
+  await openSheet();
+  await expect(page.getByAltText("지금 썸네일")).toHaveAttribute("src", oldThumbnail!);
+  await expect(page.getByAltText("새 썸네일")).toBeVisible();
+  await page.mouse.click(10, 10); // Outside the sheet
+  await expect(app.text("이 장면을 썸네일로 설정할까요?")).toBeHidden();
+
+  await openSheet();
+  await expect(page.getByAltText("지금 썸네일")).toHaveAttribute("src", oldThumbnail!);
+  await app.text("설정하기").click();
+  await expect(app.text("썸네일을 설정했어요.")).toBeVisible();
+
+  await page.goto("/directory");
+  await expect(thumbnail).toBeVisible();
+  await expect(thumbnail).not.toHaveAttribute("src", oldThumbnail!);
 });
 
 test("regenerates missing thumbnails", async () => {

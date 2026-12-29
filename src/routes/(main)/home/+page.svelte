@@ -4,6 +4,7 @@
   import { FileThumbnailButton } from "#lib/features/filesystem/components/index.ts";
   import {
     getRecentMediaFileInfos,
+    openFile,
     type SummarizedFileInfo,
   } from "#lib/features/filesystem/index.ts";
   import { EntryButton } from "#lib/ui/index.ts";
@@ -28,7 +29,7 @@
     {#if mediaFiles.length > 0}
       <div class="grid grid-cols-4 gap-2 p-2">
         {#each mediaFiles as file (file.id)}
-          <FileThumbnailButton info={file} onclick={({ id }) => goto(`/file/${id}`)} />
+          <FileThumbnailButton info={file} onclick={({ id }) => openFile(id, mediaFiles, "home")} />
         {/each}
       </div>
     {/if}

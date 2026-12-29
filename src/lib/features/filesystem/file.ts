@@ -9,32 +9,34 @@ import { cancelRendition } from "./rendition.svelte.ts";
 import { useResource } from "./resource.svelte.ts";
 import type { DataKey, FileInfo, MaybeFileInfo } from "./types.ts";
 
-// Categories may have been deleted
-const getFileCategoryInfos = async (categoryIds: number[] | undefined) => {
-  const categories = await Promise.all(
-    (categoryIds ?? []).map((id) => IndexedDB.getCategoryInfo(id)),
+const toLocalFileInfos = async (
+  files: Awaited<ReturnType<typeof IndexedDB.getAllFileInfos>>,
+): Promise<Map<number, MaybeFileInfo>> => {
+  const categoryIds = new Set(files.flatMap(({ categoryIds }) => categoryIds ?? []));
+  const categories = new Map(
+    (await IndexedDB.bulkGetCategoryInfos([...categoryIds]))
+      .filter((category) => !!category)
+      .map(({ id, parentId, name }) => [id, { id, parentId, name }]),
   );
-  return categories
-    .filter((category) => !!category)
-    .map(({ id, parentId, name }) => ({ id, parentId, name }));
+  return new Map(
+    files.map((file) => [
+      file.id,
+      {
+        ...file,
+        exists: true as const,
+        // Categories may have been deleted
+        categories: (file.categoryIds ?? [])
+          .map((id) => categories.get(id))
+          .filter((category) => !!category),
+      },
+    ]),
+  );
 };
 
 const cache = new FilesystemCache<number, MaybeFileInfo>({
   async fetchFromIndexedDB(id) {
     const file = await IndexedDB.getFileInfo(id);
-    if (file) {
-      return {
-        id,
-        exists: true,
-        parentId: file.parentId,
-        contentType: file.contentType,
-        name: file.name,
-        createdAt: file.createdAt,
-        lastModifiedAt: file.lastModifiedAt,
-        categories: await getFileCategoryInfos(file.categoryIds),
-        isFavorite: file.isFavorite,
-      };
-    }
+    return file && (await toLocalFileInfos([file])).get(id);
   },
 
   async fetchFromServer(id) {
@@ -50,22 +52,8 @@ const cache = new FilesystemCache<number, MaybeFileInfo>({
   },
 
   async bulkFetchFromIndexedDB(ids) {
-    const files = (await IndexedDB.bulkGetFileInfos([...ids])).filter((file) => !!file);
-    return new Map(
-      await Promise.all(
-        files.map(
-          async (file) =>
-            [
-              file.id,
-              {
-                ...file,
-                exists: true as const,
-                categories: await getFileCategoryInfos(file.categoryIds),
-              },
-            ] as const,
-        ),
-      ),
-    );
+    const files = await IndexedDB.bulkGetFileInfos([...ids]);
+    return await toLocalFileInfos(files.filter((file) => !!file));
   },
 
   async bulkFetchFromServer(ids) {
@@ -135,8 +123,33 @@ export const bulkGetFileInfo = (ids: number[]) => {
   return cache.bulkGet(new Set(ids));
 };
 
+// Returns the files known to this device, which may be outdated
+export const getLocalFileInfos = async () => {
+  return [...cache.prime(await toLocalFileInfos(await IndexedDB.getAllFileInfos())).values()];
+};
+
+// Returns the latest list of files, and updates `localFiles` in place
+export const syncFileInfos = async (localFiles: MaybeFileInfo[]) => {
+  const ids = await trpc.file.list.query();
+
+  const validIds = new Set(ids);
+  const deletedIds = localFiles.map(({ id }) => id).filter((id) => !validIds.has(id));
+  deletedIds.forEach((id) => cache.evict(id));
+  void IndexedDB.bulkDeleteFileInfos(deletedIds);
+
+  return [...(await bulkGetFileInfo(ids)).values()];
+};
+
 export const useFile = (getId: () => number) => {
   return useResource(getId, (id) => getFileInfo(id));
+};
+
+// Doesn't request files already loaded from the server again, as there can be a lot of them
+export const useLoadedFile = (getId: () => number) => {
+  return useResource(getId, (id) => {
+    const file = cache.peek(id);
+    return file?.dataKey ? file : getFileInfo(id); // The key isn't stored locally
+  });
 };
 
 export const invalidateFile = (id: number) => {
@@ -183,8 +196,7 @@ export const setFileFavorite = async (
 };
 
 export const getRecentMediaFileInfos = async (limit: number) => {
-  const files = await IndexedDB.getAllFileInfos();
-  return files
+  const files = (await IndexedDB.getAllFileInfos())
     .filter(
       ({ contentType }) => contentType.startsWith("image/") || contentType.startsWith("video/"),
     )
@@ -193,4 +205,5 @@ export const getRecentMediaFileInfos = async (limit: number) => {
         (b.createdAt ?? b.lastModifiedAt).getTime() - (a.createdAt ?? a.lastModifiedAt).getTime(),
     )
     .slice(0, limit);
+  return [...cache.prime(await toLocalFileInfos(files)).values()].filter((file) => file.exists);
 };

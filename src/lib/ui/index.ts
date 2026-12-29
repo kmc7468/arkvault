@@ -1,3 +1,5 @@
+export * from "./gestures/drag-to-close.svelte.ts";
+export * from "./gestures/slide-gestures.svelte.ts";
 export { default as ActionEntryButton } from "./buttons/ActionEntryButton.svelte";
 export { default as Button } from "./buttons/Button.svelte";
 export { default as EntryButton } from "./buttons/EntryButton.svelte";
@@ -24,6 +26,7 @@ export * from "./overlays/overlay-group.svelte.ts";
 export { default as RenameModal } from "./overlays/RenameModal.svelte";
 export { default as TextInputModal } from "./overlays/TextInputModal.svelte";
 export * from "./overlays/toast.svelte.ts";
+export * from "./motion.ts";
 export * from "./press.ts";
 export { default as Toasts } from "./overlays/Toasts.svelte";
 export { default as RowVirtualizer } from "./RowVirtualizer.svelte";

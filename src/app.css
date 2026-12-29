@@ -46,3 +46,7 @@
     border-color: var(--color-gray-200, currentcolor);
   }
 }
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+}

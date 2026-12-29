@@ -67,8 +67,13 @@ const generateHeicThumbnail = async (imageUrl: string) => {
   }
 };
 
-export const captureVideoThumbnail = (video: HTMLVideoElement) => {
-  return capture(video.videoWidth, video.videoHeight, (context, width, height) => {
+export const captureVideoThumbnail = async (video: HTMLVideoElement) => {
+  // Nothing is drawn without the current frame
+  if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+    throw new Error("Failed to capture the video");
+  }
+
+  return await capture(video.videoWidth, video.videoHeight, (context, width, height) => {
     context.drawImage(video, 0, 0, width, height);
   });
 };

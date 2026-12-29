@@ -87,6 +87,15 @@ export class App {
     return this.page.getByText(text, { exact: true }).first();
   }
 
+  get viewerMenuButton() {
+    return this.page.locator("[data-viewer-header] button").last();
+  }
+
+  // Favorite, download, and information, respectively
+  viewerButton(index: 0 | 1 | 2) {
+    return this.page.locator("[data-viewer-footer] > div:last-child > button").nth(index);
+  }
+
   // Actions
 
   async login() {

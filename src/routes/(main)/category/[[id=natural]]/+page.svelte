@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { tryAction } from "#lib/features/errors.ts";
   import {
     FileEntry,
@@ -9,6 +10,8 @@
   import {
     createCategory,
     deleteCategory,
+    invalidateCategory,
+    openFile,
     removeFileFromCategory,
     renameCategory,
     setCategoryFileRecursive,
@@ -42,6 +45,16 @@
         .filter(({ details }) => info?.isFileRecursive || !details.isRecursive) ?? [],
     ),
   );
+
+  let isViewerOpen = $derived(!!page.shallow);
+
+  // Files can be changed in the viewer
+  $effect(() => {
+    if (!isViewerOpen) return;
+
+    const { id } = data;
+    return () => invalidateCategory(id);
+  });
 </script>
 
 <svelte:head>
@@ -93,7 +106,12 @@
               {@const { details } = files[index]!}
               <FileEntry
                 info={details}
-                onclick={() => goto(`/file/${details.id}?from=category`)}
+                onclick={() =>
+                  openFile(
+                    details.id,
+                    files.map(({ details }) => details),
+                    "category",
+                  )}
                 action={!details.isRecursive
                   ? {
                       icon: IconClose,

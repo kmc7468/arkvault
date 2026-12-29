@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { showErrorToast, tryAction } from "#lib/features/errors.ts";
   import {
     getFavoriteEntries,
@@ -8,6 +9,7 @@
     type FavoriteEntry,
   } from "#lib/features/favorites/index.ts";
   import { DirectoryEntry, FileEntry } from "#lib/features/filesystem/components/index.ts";
+  import { openFile } from "#lib/features/filesystem/index.ts";
   import { RowVirtualizer, TopBar } from "#lib/ui/index.ts";
 
   import IconClose from "~icons/material-symbols/close";
@@ -16,13 +18,22 @@
   let entries: FavoriteEntry[] = $state([]);
   let isLoading = $state(true);
 
-  onMount(async () => {
+  let isViewerOpen = $derived(!!page.shallow);
+
+  const loadEntries = async () => {
     try {
       entries = await getFavoriteEntries();
     } catch (e) {
       showErrorToast(e, "즐겨찾기를 불러오지 못했어요.");
     } finally {
       isLoading = false;
+    }
+  };
+
+  // Favorites can be changed in the viewer
+  $effect(() => {
+    if (!isViewerOpen || untrack(() => isLoading)) {
+      void loadEntries();
     }
   });
 
@@ -35,11 +46,15 @@
   };
 
   const handleClick = (entry: FavoriteEntry) => {
-    goto(
-      entry.type === "file"
-        ? `/file/${entry.details.id}?from=favorite`
-        : `/directory/${entry.details.id}?from=favorite`,
-    );
+    if (entry.type === "file") {
+      openFile(
+        entry.details.id,
+        entries.filter((entry) => entry.type === "file").map(({ details }) => details),
+        "favorite",
+      );
+    } else {
+      goto(`/directory/${entry.details.id}?from=favorite`);
+    }
   };
 </script>
 

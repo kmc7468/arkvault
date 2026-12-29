@@ -47,6 +47,11 @@ export class FilesystemCache<K, V extends object> {
     }
   }
 
+  // Returns only what is already loaded
+  peek(key: K) {
+    return untrack(() => this.map.get(key)?.value);
+  }
+
   // Returns synchronously if cached
   get(key: K, options?: { fetchFromServer?: (cachedValue: V | undefined) => Promise<V> }) {
     return untrack(() => {
@@ -130,6 +135,19 @@ export class FilesystemCache<K, V extends object> {
         .map((entry) => entry.promise!);
       return waiting.length > 0 ? Promise.all(waiting).then(makeResult) : makeResult();
     });
+  }
+
+  // Prefers the values already loaded, and doesn't load the others from the server
+  prime(values: Map<K, V>) {
+    return untrack(
+      () =>
+        new Map(
+          [...values].map(([key, value]) => {
+            const entry = this.getOrCreateEntry(key);
+            return [key, entry.value ?? this.settle(entry, value)];
+          }),
+        ),
+    );
   }
 
   invalidate(key: K) {
