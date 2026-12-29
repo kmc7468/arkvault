@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getFileThumbnail } from "#lib/client/cache/index.ts";
   import { useFile } from "#lib/features/filesystem/index.ts";
+  import CenteredNotice from "./CenteredNotice.svelte";
   import ImageSlide from "./ImageSlide.svelte";
   import VideoSlide from "./VideoSlide.svelte";
   import type { SlideProps } from "./types.ts";
@@ -25,7 +26,5 @@
 {:else if info?.exists}
   <ImageSlide {info} thumbnailUrl={thumbnail?.url} {...props} />
 {:else if info}
-  <div class="flex h-full items-center justify-center">
-    <p class="text-gray-400">파일을 찾을 수 없어요.</p>
-  </div>
+  <CenteredNotice title="파일을 찾을 수 없어요." />
 {/if}

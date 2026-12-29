@@ -6,7 +6,7 @@
   interface Props {
     children: Snippet;
     class?: ClassValue;
-    color?: "primary" | "gray";
+    color?: "primary" | "gray" | "dark";
     onclick?: () => void;
   }
 
@@ -16,12 +16,14 @@
     {
       primary: "bg-primary-600 active:bg-primary-500",
       gray: "bg-gray-300 active:bg-gray-400",
+      dark: "bg-gray-800 active:bg-gray-700",
     }[color],
   );
   let textColor = $derived(
     {
       primary: "text-white",
       gray: "text-gray-800",
+      dark: "text-white",
     }[color],
   );
 </script>

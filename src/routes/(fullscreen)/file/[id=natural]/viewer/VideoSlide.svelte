@@ -8,6 +8,7 @@
   import { captureVideoThumbnail } from "#lib/client/media/thumbnail.ts";
   import { showErrorToast, tryAction } from "#lib/features/errors.ts";
   import {
+    cancelRendition,
     getConversionSupport,
     getFileStreamUrl,
     getRenditionState,
@@ -19,6 +20,7 @@
   } from "#lib/features/filesystem/index.ts";
   import { FADE_DURATION, SlideGestures, showToast } from "#lib/ui/index.ts";
   import LoadFailureNotice from "./LoadFailureNotice.svelte";
+  import RenditionStatus from "./RenditionStatus.svelte";
   import UnplayableNotice from "./UnplayableNotice.svelte";
   import VideoControls from "./VideoControls.svelte";
   import type { SlideProps } from "./types.ts";
@@ -52,7 +54,9 @@
 
   const FAST_PLAYBACK_RATE = 2;
 
-  let isConverting = $derived(!!getRenditionState(info.id));
+  let renditionState = $derived(getRenditionState(info.id));
+  let isConverting = $derived(!!renditionState);
+  let isRenditionLoading = $state(false);
 
   let isLoadRequested = false;
   let isLoaded = $state(false);
@@ -229,7 +233,10 @@
 
   $effect(() => {
     if (!isConverting) return;
-    return () => void loadRendition();
+    return () => {
+      isRenditionLoading = true;
+      void loadRendition().finally(() => (isRenditionLoading = false));
+    };
   });
 </script>
 
@@ -299,17 +306,11 @@
 {/if}
 
 {#if hasLoadFailed}
-  <div class="pointer-events-none absolute inset-0 flex items-center px-4 text-black">
-    <div class="pointer-events-auto w-full">
-      <LoadFailureNotice onRetryClick={retryLoading} />
-    </div>
-  </div>
-{:else if fileUrl && unplayableTrack === "video" && !isConverting}
-  <div class="pointer-events-none absolute inset-0 flex items-center px-4 text-black">
-    <div class="pointer-events-auto w-full">
-      <UnplayableNotice track="video" support={conversionSupport} onConvertClick={convertVideo} />
-    </div>
-  </div>
+  <LoadFailureNotice onRetryClick={retryLoading} />
+{:else if fileUrl && unplayableTrack === "video"}
+  {#if !isConverting && !isRenditionLoading}
+    <UnplayableNotice track="video" support={conversionSupport} onConvertClick={convertVideo} />
+  {/if}
 {:else if isLoaded && isActive && isChromeVisible}
   <VideoControls
     bind:isPaused
@@ -320,9 +321,15 @@
     onFullscreenClick={() => element?.requestFullscreen()}
   >
     {#if unplayableTrack === "audio" && !isConverting && !isInfoOpen}
-      <div class="text-black">
-        <UnplayableNotice track="audio" support={conversionSupport} onConvertClick={convertVideo} />
-      </div>
+      <UnplayableNotice track="audio" support={conversionSupport} onConvertClick={convertVideo} />
     {/if}
   </VideoControls>
+{/if}
+
+{#if renditionState && (unplayableTrack === "video" || videoAspectRatio || hasLoadFailed)}
+  <RenditionStatus
+    isVideoPlayable={unplayableTrack !== "video"}
+    state={renditionState}
+    onCancelClick={() => cancelRendition(info.id)}
+  />
 {/if}

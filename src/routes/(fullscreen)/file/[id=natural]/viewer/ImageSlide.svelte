@@ -4,6 +4,7 @@
   import { convertHeicToJpeg, isHeic } from "#lib/client/media/heic.ts";
   import { getFileStreamUrl, saveFile, type FileInfo } from "#lib/features/filesystem/index.ts";
   import { FADE_DURATION, SlideGestures } from "#lib/ui/index.ts";
+  import CenteredNotice from "./CenteredNotice.svelte";
   import type { SlideProps } from "./types.ts";
 
   interface Props extends SlideProps {
@@ -159,8 +160,6 @@
     </div>
   </div>
   {#if hasFailed}
-    <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <p class="rounded-xl bg-black/60 px-4 py-2 text-sm">이미지를 표시하지 못했어요.</p>
-    </div>
+    <CenteredNotice title="이미지를 표시하지 못했어요." />
   {/if}
 </div>

@@ -3,11 +3,10 @@
   import { fade, type TransitionConfig } from "svelte/transition";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { getFileDownloadState } from "#lib/client/transfer/index.ts";
+  import { getFileDownloadState, isFileDownloading } from "#lib/client/transfer/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
   import { CategoryCreateModal } from "#lib/features/filesystem/components/index.ts";
   import {
-    cancelRendition,
     createCategory,
     getRenditionState,
     setFileFavorite,
@@ -15,6 +14,7 @@
     useFile,
     type FileInfo,
   } from "#lib/features/filesystem/index.ts";
+  import { TransferProgress } from "#lib/features/transfer/components/index.ts";
   import {
     DragToClose,
     FADE_DURATION,
@@ -28,20 +28,19 @@
   } from "#lib/ui/index.ts";
   import { formatDateTime } from "#lib/utils/index.ts";
   import CategoryRemoveModal from "../CategoryRemoveModal.svelte";
-  import DownloadStatus from "../DownloadStatus.svelte";
   import TopBarMenu from "../TopBarMenu.svelte";
   import { getDirectoryId } from "../directory-id.ts";
   import Filmstrip from "./Filmstrip.svelte";
   import InfoPanel from "./InfoPanel.svelte";
-  import RenditionStatus from "./RenditionStatus.svelte";
   import Slide from "./Slide.svelte";
+  import StatusCard from "./StatusCard.svelte";
   import ThumbnailBottomSheet from "./ThumbnailBottomSheet.svelte";
   import { animateLayout, captureLayout } from "./layout-motion.ts";
   import { closeViewer, dropViewer } from "./overlay-motion.ts";
   import type { SlideActions } from "./types.ts";
 
   import IconArrowBack from "~icons/material-symbols/arrow-back";
-  import IconCloudDownload from "~icons/material-symbols/cloud-download";
+  import IconCloudDownloadOutline from "~icons/material-symbols/cloud-download-outline";
   import IconFavorite from "~icons/material-symbols/favorite";
   import IconFavoriteOutline from "~icons/material-symbols/favorite-outline";
   import IconInfoOutline from "~icons/material-symbols/info-outline";
@@ -76,7 +75,7 @@
   const file = useFile(() => currentId);
   let info = $derived(file.current?.id === currentId ? file.current : undefined); // May be stale
   let downloadState = $derived(getFileDownloadState(currentId));
-  let renditionState = $derived(getRenditionState(currentId));
+  let isConverting = $derived(!!getRenditionState(currentId));
 
   let isChromeVisible = $state(true);
   let isInfoOpen = $state(false);
@@ -317,16 +316,18 @@
     </div>
   {/if}
 
-  {#if renditionState || downloadState}
-    <div class="absolute inset-x-4 top-16 text-black" data-viewer-fading>
-      {#if renditionState}
-        <RenditionStatus state={renditionState} onCancelClick={() => cancelRendition(currentId)} />
-      {:else if downloadState}
-        <!-- Most files are loaded shortly -->
-        <div in:fade={{ delay: 1000, duration: FADE_DURATION }}>
-          <DownloadStatus state={downloadState} />
-        </div>
-      {/if}
+  {#if downloadState && isFileDownloading(downloadState.status) && !isConverting}
+    <!-- Most files are loaded shortly -->
+    <div
+      class="absolute inset-x-4 top-16"
+      in:fade={{ delay: 1000, duration: FADE_DURATION }}
+      data-viewer-fading
+    >
+      <StatusCard title="다운로드하는 중">
+        {#snippet description()}
+          <TransferProgress progress={downloadState.progress} rate={downloadState.rate} />
+        {/snippet}
+      </StatusCard>
     </div>
   {/if}
 
@@ -381,10 +382,10 @@
           {/if}
         </div>
       {/if}
-      <div class="flex justify-around text-2xl">
+      <div class="flex justify-around text-xl">
         <button
           onclick={info?.exists ? toggleFavorite : undefined}
-          class="rounded-full p-2 active:bg-white/20"
+          class="rounded-full p-2.5 active:bg-white/20"
         >
           {#if info?.isFavorite}
             <IconFavorite class="text-red-500" />
@@ -392,10 +393,13 @@
             <IconFavoriteOutline />
           {/if}
         </button>
-        <button onclick={slideActions?.onDownloadClick} class="rounded-full p-2 active:bg-white/20">
-          <IconCloudDownload />
+        <button
+          onclick={slideActions?.onDownloadClick}
+          class="rounded-full p-2.5 active:bg-white/20"
+        >
+          <IconCloudDownloadOutline />
         </button>
-        <button onclick={openInfo} class="rounded-full p-2 active:bg-white/20">
+        <button onclick={openInfo} class="rounded-full p-2.5 active:bg-white/20">
           <IconInfoOutline />
         </button>
       </div>
