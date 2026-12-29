@@ -21,6 +21,7 @@
     MOVE,
     OverlayGroup,
     coastDistance,
+    preventPageZoom,
     releaseMotion,
     showToast,
     toTransition,
@@ -60,6 +61,7 @@
   const PICKER_HEIGHT = 65;
   const RENDERED_SLIDES = 2; // On each side
   const URL_UPDATE_DELAY = 300;
+  const CHROME_HIDE_DELAY = 1500; // During playback
 
   let rootElement: HTMLElement | undefined = $state();
   let pagerElement: HTMLElement | undefined = $state();
@@ -80,6 +82,8 @@
   let isChromeVisible = $state(true);
   let isInfoOpen = $state(false);
   let isMenuOpen = $state(false);
+  let isTouching = $state(false);
+  let playingId: number | undefined = $state();
   let footerHeight = $state(0);
   let dragOffset = $state(0);
   let isDragging = $state(false);
@@ -126,7 +130,7 @@
     isInfoOpen = true;
   };
 
-  const closeInfo = (velocity = 0) => {
+  const closeInfo = (velocity: number) => {
     infoMotion = velocity
       ? releaseMotion((window.innerHeight * INFO_HEIGHT) / 100, velocity)
       : MOVE;
@@ -155,10 +159,25 @@
   };
 
   const handleTap = () => {
-    if (isInfoOpen) {
-      closeInfo();
-    } else {
+    // The information is closed only by dragging it down, and only videos have controls to hide then
+    if (!isInfoOpen || (info?.exists && info.contentType.startsWith("video/"))) {
       isChromeVisible = !isChromeVisible;
+    }
+  };
+
+  const trackTouches = ({ touches }: TouchEvent) => {
+    isTouching = touches.length > 0;
+  };
+
+  const handlePlayingChange = (slideId: number, isPlaying: boolean) => {
+    if (isPlaying) {
+      playingId = slideId;
+    } else if (playingId === slideId) {
+      playingId = undefined;
+      // Not paused because of swiping to another file
+      if (slideId === currentId) {
+        isChromeVisible = true;
+      }
     }
   };
 
@@ -186,6 +205,12 @@
   };
 
   let previousLayout: ReturnType<typeof captureLayout> | undefined;
+
+  $effect(() => {
+    if (playingId !== currentId || !isChromeVisible || isTouching || isMenuOpen) return;
+    const timeout = setTimeout(() => (isChromeVisible = false), CHROME_HIDE_DELAY);
+    return () => clearTimeout(timeout);
+  });
 
   $effect.pre(() => {
     void isInfoOpen;
@@ -229,10 +254,19 @@
   });
 </script>
 
-<!-- The initial position, and that after the screen is rotated -->
-<svelte:window onresize={() => scrollToSlide(index)} />
+<!-- Slides are scrolled to the initial position, and that after the screen is rotated -->
+<svelte:window
+  onresize={() => scrollToSlide(index)}
+  ontouchstart={trackTouches}
+  ontouchend={trackTouches}
+  ontouchcancel={trackTouches}
+/>
 
-<div bind:this={rootElement} class="fixed inset-0 z-0 overflow-hidden text-white select-none">
+<div
+  bind:this={rootElement}
+  {@attach preventPageZoom}
+  class="fixed inset-0 z-0 overflow-hidden text-white select-none"
+>
   <div class="absolute inset-0 bg-black" data-viewer-backdrop data-viewer-fading></div>
   <div
     bind:this={pagerElement}
@@ -258,7 +292,7 @@
             isLoadable={isOpened &&
               (slide.id === currentId ||
                 (settledId === currentId && Math.abs(slide.index - index) <= 1))}
-            isChromeVisible={isChromeVisible || isInfoOpen}
+            {isChromeVisible}
             {isInfoOpen}
             onActionsChange={(actions) => (reportedActions = { id: slide.id, actions })}
             {footerHeight}
@@ -272,7 +306,7 @@
               dragMotion = releaseMotion(-dragOffset, velocity);
               dragOffset = 0;
             }}
-            onPlayingChange={(isPlaying) => (isChromeVisible = !isPlaying)}
+            onPlayingChange={(isPlaying) => handlePlayingChange(slide.id, isPlaying)}
             onSceneCapture={previewThumbnail}
             onSettled={() => (settledId = slide.id)}
             onSwipeDown={handleSwipeDown}
