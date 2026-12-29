@@ -142,7 +142,7 @@
   const handleSwipeDown = (offset: number, velocity: number) => {
     if (isInfoOpen) {
       closeInfo(velocity);
-    } else if (history.length > 1) {
+    } else if (navigation.canGoBack) {
       // Until the viewer is closed
       if (isOverlay) {
         dragMotion = MOVE;

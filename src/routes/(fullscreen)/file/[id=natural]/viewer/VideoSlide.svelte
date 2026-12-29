@@ -171,6 +171,7 @@
       isLoadRequested = false;
       isLoaded = false;
       hasFrame = false;
+      isPaused = true; // Pauses aren't reported once the element is removed
       fileUrl = undefined;
       interruptedPlayback = undefined;
     }

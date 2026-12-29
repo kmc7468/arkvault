@@ -9,9 +9,9 @@ let cdp: CDPSession;
 let ids: number[];
 
 // Moves the fingers from the points to the others
-const drag = async (from: Point[], to: Point[], steps = 10) => {
+const drag = async (from: Point[], to: Point[], steps = 10, session = cdp) => {
   const send = (type: "touchStart" | "touchMove" | "touchEnd", points: Point[]) =>
-    cdp.send("Input.dispatchTouchEvent", {
+    session.send("Input.dispatchTouchEvent", {
       type,
       touchPoints: points.map(([x, y], id) => ({ x, y, id })),
     });
@@ -397,6 +397,32 @@ test("plays videos faster while they are held", async () => {
   await expectFileDisplayed(ids[2]!);
 });
 
+test("keeps videos paused after jumping to a distant file and back", async () => {
+  const { page } = app;
+  await app.openFile("2.webm");
+  const video = page.locator("video");
+  await expect(page.locator("[data-play-button]")).toBeVisible();
+  await video.evaluate((element: HTMLVideoElement) => (element.loop = true));
+  await page.locator("[data-play-button]").click();
+  await expect(page.locator("[data-viewer-footer]")).toBeHidden();
+  await tap(200, 250);
+
+  await page.locator(`[data-filmstrip-item="${ids[3]}"]`).click();
+  await expectFileDisplayed(ids[3]!);
+  await expect(video).toHaveCount(0);
+
+  await page.evaluate(() => {
+    const plays: Event[] = [];
+    Object.assign(window, { plays });
+    document.addEventListener("play", (event) => plays.push(event), { capture: true });
+  });
+  await page.locator(`[data-filmstrip-item="${ids[1]}"]`).click();
+  await expectFileDisplayed(ids[1]!);
+  await expect(page.locator("[data-play-button]")).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as { plays: Event[] }).plays.length)).toBe(0);
+});
+
 test("grows from the thumbnail and shrinks back to it", async () => {
   const { page } = app;
   await page.goto("/gallery");
@@ -619,6 +645,35 @@ test("drops the file if there is no list behind the viewer", async () => {
 
   await app.row("1.png").click(); // The list isn't covered
   await page.waitForURL(/\/file\//);
+});
+
+test("keeps the file if there is no page to return to", async () => {
+  const [page] = await Promise.all([
+    app.context.waitForEvent("page"),
+    app.page.evaluate((id) => void window.open(`/file/${id}`), ids[0]!),
+  ]);
+  try {
+    await page.setViewportSize({ width: 420, height: 900 });
+    const image = page.locator(`[data-viewer-slide] img[alt="1.png"]`);
+    const footer = page.locator("[data-viewer-footer]");
+    await expect(image).toBeVisible();
+
+    // Leaves an entry to go forward to
+    await footer.locator("> div:last-child > button").nth(2).click();
+    await page.locator("[data-viewer-info]").getByText("내 파일").click();
+    await page.waitForURL(/\/directory/);
+    await page.goBack();
+    await expect(image).toBeVisible();
+
+    const popupCdp = await app.context.newCDPSession(page);
+    await popupCdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await drag([[200, 300]], [[200, 500]], 10, popupCdp);
+    await page.waitForTimeout(1000);
+    expect((await page.locator("[data-viewer-pager]").boundingBox())!.y).toBe(0);
+    await expect(footer).toHaveCSS("opacity", "1");
+  } finally {
+    await page.close();
+  }
 });
 
 test("restores the viewer after a reload or a visit to another page", async () => {
