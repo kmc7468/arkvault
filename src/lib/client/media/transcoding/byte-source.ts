@@ -1,3 +1,4 @@
+import { LRUCache } from "lru-cache";
 import { CHUNK_SIZE } from "#lib/shared/format/index.ts";
 
 export interface ByteSource {
@@ -29,20 +30,14 @@ export const createUrlSource = async (url: string): Promise<ByteSource> => {
     throw new Error("Failed to get the file size");
   }
 
-  const chunks = new Map<number, Promise<Uint8Array>>();
+  const chunks = new LRUCache<number, Promise<Uint8Array>>({ max: MAX_LOADED_CHUNKS });
   const loadChunk = (chunkIndex: number) => {
     let chunk = chunks.get(chunkIndex);
     if (!chunk) {
       const start = chunkIndex * CHUNK_SIZE;
       chunk = fetchRange(url, start, Math.min(start + CHUNK_SIZE, size)).then((res) => res.bytes());
       chunk.catch(() => chunks.delete(chunkIndex));
-    }
-
-    // Move to the end (LRU)
-    chunks.delete(chunkIndex);
-    chunks.set(chunkIndex, chunk);
-    if (chunks.size > MAX_LOADED_CHUNKS) {
-      chunks.delete(chunks.keys().next().value!);
+      chunks.set(chunkIndex, chunk);
     }
     return chunk;
   };

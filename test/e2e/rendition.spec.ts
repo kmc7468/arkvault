@@ -246,14 +246,14 @@ test("doesn't convert again if there is already a rendition", async () => {
   await expect(app.text("변환하기")).toBeVisible();
   await app.page.unroute(/file\.rendition/);
   let isUploadStarted = false;
-  await app.page.route(/startFileRenditionUpload/, (route) => {
+  await app.page.route(/startVideoRenditionUpload/, (route) => {
     isUploadStarted = true;
     return route.continue();
   });
   await app.text("변환하기").click();
 
   await expectRenditionPlayed(fileId);
-  await app.page.unroute(/startFileRenditionUpload/);
+  await app.page.unroute(/startVideoRenditionUpload/);
   expect(isUploadStarted).toBe(false);
 });
 

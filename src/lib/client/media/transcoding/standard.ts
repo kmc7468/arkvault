@@ -1,5 +1,3 @@
-import { registerAc3Decoder } from "@mediabunny/ac3";
-import { registerDtsDecoder } from "@mediabunny/dts";
 import { ALL_FORMATS, Conversion, CustomSource, Input } from "mediabunny";
 import type { ByteSource } from "./byte-source.ts";
 import {
@@ -14,9 +12,6 @@ import type { ConversionPlan, MediaInfo } from "./types.ts";
 
 const MAX_AUDIO_CHANNELS = 2;
 
-registerAc3Decoder();
-registerDtsDecoder();
-
 const createInput = ({ size, read }: ByteSource) => {
   return new Input({
     formats: ALL_FORMATS,
@@ -24,12 +19,26 @@ const createInput = ({ size, read }: ByteSource) => {
   });
 };
 
+// Loads the decoders lazily, as they are large and rarely needed
+const getAudioTrack = async (input: Input) => {
+  const track = await input.getPrimaryAudioTrack();
+  const codec = await track?.getCodec();
+  if (codec === "ac3" || codec === "eac3") {
+    const { registerAc3Decoder } = await import("@mediabunny/ac3");
+    registerAc3Decoder();
+  } else if (codec === "dts") {
+    const { registerDtsDecoder } = await import("@mediabunny/dts");
+    registerDtsDecoder();
+  }
+  return track;
+};
+
 export const inspectMedia = async (source: ByteSource): Promise<MediaInfo | null> => {
   const input = createInput(source);
   if (!(await input.canRead())) return null;
 
   const videoTrack = await input.getPrimaryVideoTrack();
-  const audioTrack = await input.getPrimaryAudioTrack();
+  const audioTrack = await getAudioTrack(input);
   return {
     hasVideo: !!videoTrack,
     hasAudio: !!audioTrack,
@@ -48,7 +57,7 @@ export const convertStandardMedia = async (
 ) => {
   const input = createInput(source);
   const videoTrack = await input.getPrimaryVideoTrack();
-  const audioTrack = await input.getPrimaryAudioTrack();
+  const audioTrack = await getAudioTrack(input);
   if (!videoTrack) {
     throw new Error("Video track not found");
   }

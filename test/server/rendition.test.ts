@@ -21,7 +21,7 @@ const codecs = { videoCodec: "hvc1.1.6.L93.B0", audioCodec: "mp4a.40.2" };
 
 const startUpload = async (userId: number, fileId: number) => {
   const { dekVersion } = await FileService.getFile(userId, fileId);
-  const { uploadId } = await UploadService.startFileRenditionUpload({
+  const { uploadId } = await UploadService.startVideoRenditionUpload({
     userId,
     fileId,
     dekVersion,
@@ -37,18 +37,18 @@ const createFileWithRendition = async (userId: number, parentId: DirectoryId = "
   const path = await createStoredFile();
   const fileId = await createFile(userId, parentId, path);
   const { uploadId, path: renditionPath } = await startUpload(userId, fileId);
-  await UploadService.completeFileRenditionUpload(userId, uploadId, hash, codecs);
+  await UploadService.completeVideoRenditionUpload(userId, uploadId, hash, codecs);
   return { fileId, path, renditionPath };
 };
 
 beforeEach(resetDatabase);
 
-describe("file rendition", () => {
+describe("video rendition", () => {
   it("is registered without affecting the original file", async () => {
     const { userId } = await createUser();
     const { fileId } = await createFileWithRendition(userId);
 
-    expect(await FileService.getFileRendition(userId, fileId)).toMatchObject({
+    expect(await FileService.getVideoRendition(userId, fileId)).toMatchObject({
       contentType: "video/mp4",
       encContentHash: hash,
       ...codecs,
@@ -56,7 +56,7 @@ describe("file rendition", () => {
     expect(await FileService.getAllFileIds(userId)).toEqual([fileId]);
     expect((await FileService.getFile(userId, fileId)).contentType).toBe("image/png");
 
-    const { encContentStream, range } = await FileService.getFileRenditionStream(userId, fileId);
+    const { encContentStream, range } = await FileService.getVideoRenditionStream(userId, fileId);
     await encContentStream.cancel();
     expect(range.total).toBe(chunk.length);
   });
@@ -66,12 +66,12 @@ describe("file rendition", () => {
     const fileId = await createFile(userId, "root", await createStoredFile());
     const { uploadId } = await startUpload(userId, fileId);
 
-    await UploadService.completeFileRenditionUpload(userId, uploadId, hash, {
+    await UploadService.completeVideoRenditionUpload(userId, uploadId, hash, {
       videoCodec: "avc1.640028",
       audioCodec: null,
     });
 
-    expect(await FileService.getFileRendition(userId, fileId)).toMatchObject({
+    expect(await FileService.getVideoRendition(userId, fileId)).toMatchObject({
       videoCodec: "avc1.640028",
       audioCodec: null,
     });
@@ -81,8 +81,8 @@ describe("file rendition", () => {
     const { userId } = await createUser();
     const fileId = await createFile(userId, "root", await createStoredFile());
 
-    expect(await FileService.getFileRendition(userId, fileId)).toBeNull();
-    await expect(FileService.getFileRenditionStream(userId, fileId)).rejects.toMatchObject({
+    expect(await FileService.getVideoRendition(userId, fileId)).toBeNull();
+    await expect(FileService.getVideoRenditionStream(userId, fileId)).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
@@ -93,14 +93,14 @@ describe("file rendition", () => {
     const { fileId } = await createFileWithRendition(ownerId);
     const { dekVersion } = await FileService.getFile(ownerId, fileId);
 
-    await expect(FileService.getFileRendition(otherId, fileId)).rejects.toMatchObject({
+    await expect(FileService.getVideoRendition(otherId, fileId)).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
-    await expect(FileService.getFileRenditionStream(otherId, fileId)).rejects.toMatchObject({
+    await expect(FileService.getVideoRenditionStream(otherId, fileId)).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
     await expect(
-      UploadService.startFileRenditionUpload({
+      UploadService.startVideoRenditionUpload({
         userId: otherId,
         fileId,
         dekVersion,
@@ -124,7 +124,7 @@ describe("file rendition", () => {
 
     const results = await Promise.allSettled(
       uploads.map(({ uploadId }) =>
-        UploadService.completeFileRenditionUpload(userId, uploadId, hash, codecs),
+        UploadService.completeVideoRenditionUpload(userId, uploadId, hash, codecs),
       ),
     );
 
@@ -143,10 +143,10 @@ describe("file rendition", () => {
     const { uploadId } = await startUpload(userId, fileId);
 
     await expect(
-      UploadService.completeFileRenditionUpload(userId, uploadId, "invalid", codecs),
+      UploadService.completeVideoRenditionUpload(userId, uploadId, "invalid", codecs),
     ).rejects.toMatchObject({ code: "CONFLICT" });
     expect(await UploadRepo.getUploadSession(db, uploadId, userId)).toBeNull();
-    expect(await FileService.getFileRendition(userId, fileId)).toBeNull();
+    expect(await FileService.getVideoRendition(userId, fileId)).toBeNull();
   });
 
   it("is deleted with the file", async () => {

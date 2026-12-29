@@ -11,7 +11,7 @@
   import {
     addFileToCategory,
     cancelRendition,
-    getFileRenditionStreamUrl,
+    getVideoRenditionStreamUrl,
     getConversionSupport,
     getFileStreamUrl,
     getRenditionState,
@@ -71,7 +71,7 @@
 
   const loadRendition = async (file: FileInfo) => {
     // The original file may still be playable (e.g. offline)
-    const url = await getFileRenditionStreamUrl(file).catch(() => null);
+    const url = await getVideoRenditionStreamUrl(file).catch(() => null);
     if (url && file.id === data.id) {
       if (videoElement?.videoWidth) {
         interruptedPlayback = { time: videoElement.currentTime, isPaused: videoElement.paused };

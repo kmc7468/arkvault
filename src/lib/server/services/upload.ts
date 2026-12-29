@@ -114,7 +114,7 @@ export const startFileThumbnailUpload = async (
 
 const renditionAlreadyExistsError = () => new AppError("CONFLICT", "Rendition already exists");
 
-export const startFileRenditionUpload = async (params: {
+export const startVideoRenditionUpload = async (params: {
   userId: number;
   fileId: number;
   dekVersion: Date;
@@ -125,7 +125,7 @@ export const startFileRenditionUpload = async (params: {
     const id = crypto.randomUUID();
     await transaction(async (trx) => {
       await ensureFileDekVersion(trx, params.userId, params.fileId, params.dekVersion);
-      if (await MediaRepo.getFileRendition(trx, params.userId, params.fileId)) {
+      if (await MediaRepo.getVideoRendition(trx, params.userId, params.fileId)) {
         throw renditionAlreadyExistsError();
       }
 
@@ -268,7 +268,7 @@ export const completeFileThumbnailUpload = async (userId: number, uploadId: stri
   schedulePendingFileDeletions();
 };
 
-export const completeFileRenditionUpload = async (
+export const completeVideoRenditionUpload = async (
   userId: number,
   uploadId: string,
   encContentHash: string,
@@ -285,9 +285,9 @@ export const completeFileRenditionUpload = async (
 
     // Other devices may have uploaded another one in the meantime
     await ensureFileDekVersion(trx, userId, session.fileId, session.dekVersion, "update");
-    if (await MediaRepo.getFileRendition(trx, userId, session.fileId)) return false;
+    if (await MediaRepo.getVideoRendition(trx, userId, session.fileId)) return false;
 
-    await MediaRepo.createFileRendition(trx, {
+    await MediaRepo.createVideoRendition(trx, {
       fileId: session.fileId,
       path: session.path,
       contentType: session.contentType,

@@ -6,7 +6,7 @@ import type { RequestEvent, RequestHandler } from "./$types";
 
 const streamGetters = {
   thumbnail: FileService.getFileThumbnailStream,
-  rendition: FileService.getFileRenditionStream,
+  rendition: FileService.getVideoRenditionStream,
 };
 
 const downloadHandler = async ({ locals, params, request }: RequestEvent) => {

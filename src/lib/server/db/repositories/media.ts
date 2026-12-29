@@ -8,7 +8,7 @@ interface FileThumbnail {
   encContentIv: string | null;
 }
 
-export interface FileRendition {
+export interface VideoRendition {
   fileId: number;
   path: string;
   contentType: string;
@@ -68,7 +68,7 @@ export const upsertFileThumbnail = async (
     .execute();
 };
 
-export const getFileRendition = async (executor: Executor, userId: number, fileId: number) => {
+export const getVideoRendition = async (executor: Executor, userId: number, fileId: number) => {
   const rendition = await executor
     .selectFrom("video_rendition")
     .innerJoin("file", "video_rendition.file_id", "file.id")
@@ -93,11 +93,11 @@ export const getFileRendition = async (executor: Executor, userId: number, fileI
         audioCodec: rendition.audio_codec,
         encContentHash: rendition.encrypted_content_hash,
         createdAt: rendition.created_at,
-      } satisfies FileRendition)
+      } satisfies VideoRendition)
     : null;
 };
 
-export const getFileRenditionPaths = async (executor: Executor, fileIds: number[]) => {
+export const getVideoRenditionPaths = async (executor: Executor, fileIds: number[]) => {
   const renditions = await executor
     .selectFrom("video_rendition")
     .select("path")
@@ -106,9 +106,9 @@ export const getFileRenditionPaths = async (executor: Executor, fileIds: number[
   return renditions.map(({ path }) => path);
 };
 
-export const createFileRendition = async (
+export const createVideoRendition = async (
   executor: Executor,
-  params: Omit<FileRendition, "createdAt">,
+  params: Omit<VideoRendition, "createdAt">,
 ) => {
   await executor
     .insertInto("video_rendition")

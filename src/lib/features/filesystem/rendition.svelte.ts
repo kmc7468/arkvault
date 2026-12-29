@@ -13,9 +13,9 @@ import type { ConversionPlan, MediaSource } from "#lib/client/media/transcoding/
 import { deleteDirectory, getFile } from "#lib/client/storage/opfs.ts";
 import { withWakeLock } from "#lib/client/wake-lock.ts";
 import {
-  getFileRenditionStreamUrl,
+  getVideoRenditionStreamUrl,
   getFileStreamUrl,
-  uploadFileRendition,
+  uploadVideoRendition,
   uploadFileThumbnail,
   type StreamableFile,
 } from "./content.ts";
@@ -109,7 +109,7 @@ const createRendition = limitFunction(
   ) => {
     signal.throwIfAborted();
     // Other devices may have converted it, or the previous query may have failed
-    if (await getFileRenditionStreamUrl(file)) return;
+    if (await getVideoRenditionStreamUrl(file)) return;
 
     signal.throwIfAborted();
     states.set(file.id, { status: "converting", progress: 0 });
@@ -137,7 +137,7 @@ const createRendition = limitFunction(
 
       signal.throwIfAborted();
       states.set(file.id, { status: "uploading", progress: 0 });
-      await uploadFileRendition(
+      await uploadVideoRendition(
         file.id,
         rendition,
         { videoCodec, audioCodec },

@@ -30,7 +30,7 @@ export const getFileStreamUrl = async ({ id, isLegacy, dataKey, contentType }: S
 };
 
 // Returns `null` if there is no rendition
-export const getFileRenditionStreamUrl = async ({ id, dataKey }: StreamableFile) => {
+export const getVideoRenditionStreamUrl = async ({ id, dataKey }: StreamableFile) => {
   if (!dataKey) {
     throw new Error("Data key not loaded");
   }
@@ -61,14 +61,14 @@ export const uploadFileThumbnail = async (fileId: number, thumbnail: Blob, dataK
   await storeFileThumbnailCache(fileId, await thumbnail.arrayBuffer());
 };
 
-export const uploadFileRendition = async (
+export const uploadVideoRendition = async (
   fileId: number,
   rendition: Blob,
   codecs: { videoCodec: string; audioCodec?: string },
   dataKey: DataKey,
   onProgress?: (progress: number) => void,
 ) => {
-  const { uploadId } = await trpc.upload.startFileRenditionUpload.mutate({
+  const { uploadId } = await trpc.upload.startVideoRenditionUpload.mutate({
     file: fileId,
     dekVersion: dataKey.version,
     chunks: getChunkCount(rendition.size),
@@ -81,7 +81,7 @@ export const uploadFileRendition = async (
       onProgress: ({ progress }) => onProgress?.(progress),
       onPlaintextChunk: cache.writeChunk,
     });
-    await trpc.upload.completeFileRenditionUpload.mutate({ uploadId, encContentHash, ...codecs });
+    await trpc.upload.completeVideoRenditionUpload.mutate({ uploadId, encContentHash, ...codecs });
   } catch (e) {
     await cache.discard();
     throw e;

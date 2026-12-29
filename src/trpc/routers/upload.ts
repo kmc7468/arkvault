@@ -104,7 +104,7 @@ const uploadRouter = router({
       await UploadService.completeFileThumbnailUpload(ctx.session.userId, input.uploadId);
     }),
 
-  startFileRenditionUpload: roleProcedure["activeClient"]
+  startVideoRenditionUpload: roleProcedure["activeClient"]
     .input(
       z.object({
         file: IdSchema,
@@ -114,7 +114,7 @@ const uploadRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      return await UploadService.startFileRenditionUpload({
+      return await UploadService.startVideoRenditionUpload({
         userId: ctx.session.userId,
         fileId: input.file,
         dekVersion: input.dekVersion,
@@ -123,7 +123,7 @@ const uploadRouter = router({
       });
     }),
 
-  completeFileRenditionUpload: roleProcedure["activeClient"]
+  completeVideoRenditionUpload: roleProcedure["activeClient"]
     .input(
       z.object({
         uploadId: z.uuidv4(),
@@ -133,7 +133,7 @@ const uploadRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await UploadService.completeFileRenditionUpload(
+      await UploadService.completeVideoRenditionUpload(
         ctx.session.userId,
         input.uploadId,
         input.encContentHash,

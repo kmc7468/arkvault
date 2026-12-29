@@ -95,7 +95,7 @@ const fileRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      const rendition = await FileService.getFileRendition(ctx.session.userId, input.id);
+      const rendition = await FileService.getVideoRendition(ctx.session.userId, input.id);
       return rendition && { contentType: rendition.contentType };
     }),
 });

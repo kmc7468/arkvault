@@ -85,7 +85,7 @@ export const deleteDirectory = async (userId: number, directoryId: number) => {
 
     const files = await FileRepo.lockFilesInDirectoriesForDeletion(trx, directoryIds);
     const fileIds = files.map(({ id }) => id);
-    const renditionPaths = await MediaRepo.getFileRenditionPaths(trx, fileIds);
+    const renditionPaths = await MediaRepo.getVideoRenditionPaths(trx, fileIds);
     const uploadPaths = await UploadRepo.deleteUploadSessionsOf(trx, { directoryIds, fileIds });
     await FileRepo.deleteFiles(trx, fileIds);
     await DirectoryRepo.deleteDirectories(trx, directoryIds);
