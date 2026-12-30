@@ -5,17 +5,25 @@
 
   import IconFavorite from "~icons/material-symbols/favorite";
   import IconFavoriteBorder from "~icons/material-symbols/favorite-outline";
+  import IconOfflinePin from "~icons/material-symbols/offline-pin";
   import IconEdit from "~icons/material-symbols/edit";
   import IconDelete from "~icons/material-symbols/delete";
 
   interface Props {
     isOpen: boolean;
+    onCacheClick: () => void;
     onDeleteClick: () => void;
     onFavoriteClick: () => void;
     onRenameClick: () => void;
   }
 
-  let { isOpen = $bindable(), onDeleteClick, onFavoriteClick, onRenameClick }: Props = $props();
+  let {
+    isOpen = $bindable(),
+    onCacheClick,
+    onDeleteClick,
+    onFavoriteClick,
+    onRenameClick,
+  }: Props = $props();
   let context = useContext();
 </script>
 
@@ -31,6 +39,9 @@
       iconClass={isFavorite ? "text-red-500" : ""}
     >
       {isFavorite ? "즐겨찾기에서 해제하기" : "즐겨찾기에 추가하기"}
+    </IconEntryButton>
+    <IconEntryButton icon={IconOfflinePin} onclick={onCacheClick} class="h-12 w-full">
+      캐시하기
     </IconEntryButton>
     <IconEntryButton icon={IconEdit} onclick={onRenameClick} class="h-12 w-full">
       이름 바꾸기

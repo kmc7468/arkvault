@@ -66,6 +66,12 @@ export const getCachedChunkIndexes = async (contentId: FileContentId) => {
   return new Set(names.filter((name) => /^\d+$/.test(name)).map(Number));
 };
 
+// The chunks may have been deleted without updating the index
+export const isFileCached = async (contentId: FileContentId) => {
+  const index = await getFileCacheIndexOf(contentId);
+  return !!index?.isComplete && (await getCachedChunkIndexes(contentId)).size === index.chunkCount;
+};
+
 export const readCachedChunk = async (contentId: FileContentId, chunkIndex: number) => {
   return await getFile(getChunkPath(contentId, chunkIndex));
 };

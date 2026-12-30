@@ -8,6 +8,7 @@
   import IconFavoriteOutline from "~icons/material-symbols/favorite-outline";
   import IconFolderOpen from "~icons/material-symbols/folder-open";
   import IconCloudDownload from "~icons/material-symbols/cloud-download";
+  import IconOfflinePin from "~icons/material-symbols/offline-pin";
   import IconCamera from "~icons/material-symbols/camera";
   import IconVideoSettings from "~icons/material-symbols/video-settings";
 
@@ -15,6 +16,7 @@
     directoryId?: DirectoryId;
     isFavorite?: boolean;
     isOpen: boolean;
+    onCacheClick?: () => void;
     onConvertClick?: () => void;
     onDownloadClick?: () => void;
     onThumbnailClick?: () => void;
@@ -25,6 +27,7 @@
     directoryId,
     isFavorite,
     isOpen = $bindable(),
+    onCacheClick,
     onConvertClick,
     onDownloadClick,
     onThumbnailClick,
@@ -72,6 +75,9 @@
       {/if}
       {#if onDownloadClick}
         {@render menuButton(IconCloudDownload, "다운로드", onDownloadClick)}
+      {/if}
+      {#if onCacheClick}
+        {@render menuButton(IconOfflinePin, "캐시하기", onCacheClick)}
       {/if}
       {#if onThumbnailClick}
         {@render menuButton(IconCamera, "썸네일로 설정", onThumbnailClick)}

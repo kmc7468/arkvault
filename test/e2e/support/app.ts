@@ -292,13 +292,16 @@ export class App {
     });
   }
 
-  async clearCache(fileId: Uuid) {
-    await this.page.evaluate(async (fileId) => {
-      const root = await navigator.storage.getDirectory();
-      const cache = await root.getDirectoryHandle("cache", { create: true });
-      const files = await cache.getDirectoryHandle("file", { create: true });
-      await files.removeEntry(fileId, { recursive: true }).catch(() => {});
-    }, fileId);
+  async clearCache(fileId: Uuid, variant: "file" | "rendition" = "file") {
+    await this.page.evaluate(
+      async ({ fileId, variant }) => {
+        const root = await navigator.storage.getDirectory();
+        const cache = await root.getDirectoryHandle("cache", { create: true });
+        const files = await cache.getDirectoryHandle(variant, { create: true });
+        await files.removeEntry(fileId, { recursive: true }).catch(() => {});
+      },
+      { fileId, variant },
+    );
   }
 
   // Waits until the chunks (all by default) are cached with the content of the asset

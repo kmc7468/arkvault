@@ -10,12 +10,7 @@
     FileListHeader,
     splitIntoGridRows,
   } from "#lib/features/filesystem/components/index.ts";
-  import {
-    getFileViewMode,
-    type DirectoryInfo,
-    type SubDirectoryInfo,
-    type SummarizedFileInfo,
-  } from "#lib/features/filesystem/index.ts";
+  import { getFileViewMode, type DirectoryInfo } from "#lib/features/filesystem/index.ts";
   import { ActionEntryButton, RowVirtualizer } from "#lib/ui/index.ts";
   import { sortEntries } from "#lib/utils/index.ts";
   import UploadingFile from "./UploadingFile.svelte";
@@ -49,11 +44,6 @@
   const toEntry =
     <T extends Exclude<Entry["type"], "parent">>(type: T) =>
     (details: Extract<Entry, { type: T }>["details"]) => ({ type, name: details.name, details });
-
-  const toSelectedEntry = (
-    type: SelectedEntry["type"],
-    { id, parentId, dataKey, name, isFavorite }: SubDirectoryInfo | SummarizedFileInfo,
-  ): SelectedEntry => ({ type, id, parentId, dataKey, name, isFavorite });
 
   let files = $derived(
     sortEntries([
@@ -100,14 +90,14 @@
           <DirectoryEntryLabel type="parent-directory" name=".." />
         </ActionEntryButton>
       {:else if row.type === "directory"}
-        {@const selected = toSelectedEntry("directory", row.details)}
+        {@const selected = { type: "directory" as const, ...row.details }}
         <DirectoryEntry
           info={row.details}
           onclick={() => onEntryClick(selected)}
           action={{ icon: IconMoreVert, onclick: () => onEntryMenuClick(selected) }}
         />
       {:else if row.type === "file"}
-        {@const selected = toSelectedEntry("file", row.details)}
+        {@const selected = { type: "file" as const, ...row.details }}
         <FileEntry
           info={row.details}
           onclick={() => onEntryClick(selected)}
@@ -117,7 +107,7 @@
         <FileGridRow>
           {#each row.files as file (`${file.type}-${file.details.id}`)}
             {#if file.type === "file"}
-              {@const selected = toSelectedEntry("file", file.details)}
+              {@const selected = { type: "file" as const, ...file.details }}
               <FileGridEntry
                 info={file.details}
                 onclick={() => onEntryClick(selected)}

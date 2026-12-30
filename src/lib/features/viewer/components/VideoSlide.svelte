@@ -8,6 +8,7 @@
   import { captureVideoThumbnail } from "#lib/client/media/thumbnail.ts";
   import { showErrorToast, tryAction } from "#lib/features/errors.ts";
   import {
+    cacheFile,
     cancelRendition,
     getConversionSupport,
     getFileStreamUrl,
@@ -191,6 +192,8 @@
     void checkPlayability(false);
   };
 
+  const cacheVideo = () => tryAction(() => cacheFile(info), "캐시하지 못했어요.");
+
   const convertVideo = () =>
     tryAction(async () => {
       const result = await requestRendition(info);
@@ -261,6 +264,7 @@
 
     const { id, name } = info;
     const actions = {
+      onCacheClick: fileUrl && unplayableTrack !== "video" ? cacheVideo : undefined,
       onDownloadClick: fileUrl ? () => saveFile({ id, name }) : undefined,
       onThumbnailClick: element ? captureScene : undefined,
       onConvertClick: !renditionUrl && !isConverting && isConvertible ? convertVideo : undefined,

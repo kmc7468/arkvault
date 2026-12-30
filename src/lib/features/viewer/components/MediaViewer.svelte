@@ -108,7 +108,12 @@
 
   let directoryId = $derived(getDirectoryId(info?.parentId));
   let hasMenu = $derived(
-    !!(directoryId || slideActions?.onThumbnailClick || slideActions?.onConvertClick),
+    !!(
+      directoryId ||
+      slideActions?.onCacheClick ||
+      slideActions?.onThumbnailClick ||
+      slideActions?.onConvertClick
+    ),
   );
 
   const handleScroll = () => {
@@ -449,6 +454,7 @@
       <FileMenu
         bind:isOpen={isMenuOpen}
         {directoryId}
+        onCacheClick={slideActions?.onCacheClick}
         onThumbnailClick={slideActions?.onThumbnailClick}
         onConvertClick={slideActions?.onConvertClick}
       />

@@ -4,6 +4,7 @@ import { isTRPCClientError, trpc } from "#trpc/client.ts";
 import { FilesystemCache } from "./cache.svelte.ts";
 import { invalidateDirectory } from "./directory.ts";
 import { toFileInfo, toFileWithCategoriesInfo, type FileDto } from "./dto.ts";
+import { cancelFileCaching } from "./file-caching.svelte.ts";
 import { encryptName } from "./metadata.ts";
 import { cancelRendition } from "./rendition.svelte.ts";
 import { useResource } from "./resource.svelte.ts";
@@ -157,6 +158,7 @@ export const renameFile = async (
 export const deleteFile = async (file: { id: Uuid; parentId: DirectoryId }) => {
   await trpc.file.delete.mutate({ id: file.id });
   cancelRendition(file.id);
+  cancelFileCaching(file.id);
   cache.evict(file.id);
   void IndexedDB.bulkDeleteFileInfos([file.id]);
   invalidateDirectory(file.parentId);

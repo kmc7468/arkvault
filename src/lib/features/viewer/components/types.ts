@@ -1,5 +1,6 @@
 // Actions available for the current slide
 export interface SlideActions {
+  onCacheClick?: () => void;
   onConvertClick?: () => void;
   onDownloadClick?: () => void;
   onThumbnailClick?: () => void;

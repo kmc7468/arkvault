@@ -3,6 +3,7 @@ import * as IndexedDB from "#lib/client/storage/indexed-db/index.ts";
 import { isTRPCClientError, trpc } from "#trpc/client.ts";
 import { FilesystemCache } from "./cache.svelte.ts";
 import { toDirectoryInfo, toFileInfo, type DirectoryDto } from "./dto.ts";
+import { cancelFileCaching } from "./file-caching.svelte.ts";
 import { encryptName, generateEntryKeys } from "./metadata.ts";
 import { cancelRendition } from "./rendition.svelte.ts";
 import { useResource } from "./resource.svelte.ts";
@@ -115,6 +116,7 @@ export const renameDirectory = async (
 export const deleteDirectory = async (directory: { id: Uuid; parentId: DirectoryId }) => {
   const { deletedFiles } = await trpc.directory.delete.mutate({ id: directory.id });
   deletedFiles.forEach(cancelRendition);
+  deletedFiles.forEach(cancelFileCaching);
   cache.evict(directory.id);
   void IndexedDB.deleteDirectoryInfo(directory.id);
   invalidateDirectory(directory.parentId);

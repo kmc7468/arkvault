@@ -1,22 +1,19 @@
 import { createContext as createSvelteContext } from "svelte";
 import {
+  cacheDirectory,
+  cacheFile,
   deleteDirectory,
   deleteFile,
   renameDirectory,
   renameFile,
   setDirectoryFavorite,
   setFileFavorite,
-  type DataKey,
+  type SubDirectoryInfo,
+  type SummarizedFileInfo,
 } from "#lib/features/filesystem/index.ts";
 
-export interface SelectedEntry {
-  type: "directory" | "file";
-  id: Uuid;
-  parentId: DirectoryId;
-  dataKey: DataKey | undefined;
-  name: string;
-  isFavorite: boolean;
-}
+export type SelectedEntry =
+  ({ type: "directory" } & SubDirectoryInfo) | ({ type: "file" } & SummarizedFileInfo);
 
 interface Context {
   selectedEntry?: SelectedEntry;
@@ -44,6 +41,14 @@ export const deleteEntry = async (entry: SelectedEntry) => {
     await deleteDirectory(entry);
   } else {
     await deleteFile(entry);
+  }
+};
+
+export const cacheEntry = async (entry: SelectedEntry) => {
+  if (entry.type === "directory") {
+    await cacheDirectory(entry.id);
+  } else {
+    await cacheFile(entry);
   }
 };
 

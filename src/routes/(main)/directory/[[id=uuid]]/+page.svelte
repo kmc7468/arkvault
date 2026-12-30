@@ -5,6 +5,7 @@
   import { tryAction } from "#lib/features/errors.ts";
   import {
     createDirectory,
+    getCachingFiles,
     openFile,
     uploadFile,
     useDirectory,
@@ -20,6 +21,7 @@
   import EntryRenameModal from "./EntryRenameModal.svelte";
   import TransferStatusCard from "./TransferStatusCard.svelte";
   import {
+    cacheEntry,
     createContext,
     deleteEntry,
     renameEntry,
@@ -103,7 +105,7 @@
         />
         <TransferStatusCard
           label="진행 중인 다운로드"
-          count={getDownloadingFiles().length}
+          count={getDownloadingFiles().length + getCachingFiles().length}
           color="green"
           onclick={() => goto("/file/downloads")}
         />
@@ -167,6 +169,10 @@
 
 <EntryMenuBottomSheet
   bind:isOpen={overlays.getter("entryMenu"), overlays.setter("entryMenu")}
+  onCacheClick={() => {
+    overlays.close();
+    void tryAction(() => cacheEntry(context.selectedEntry!), "캐시하지 못했어요.");
+  }}
   onRenameClick={() => overlays.open("entryRename")}
   onDeleteClick={() => overlays.open("entryDelete")}
   onFavoriteClick={async () => {
