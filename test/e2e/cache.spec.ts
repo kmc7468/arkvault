@@ -191,6 +191,26 @@ test("deletes legacy caches and stale upload directories on startup", async () =
   await expect.poll(() => app.listUploadCaches()).toEqual([expect.stringMatching(/-fresh$/)]);
 });
 
+test("deletes caches without an index on startup", async () => {
+  const { page } = app;
+  const id = fileIds.get(image.mimeType)!;
+  await app.fetchDecrypted(id);
+  await app.expectCached(id, image);
+
+  const orphanId = crypto.randomUUID();
+  await page.evaluate(async (id) => {
+    const root = await navigator.storage.getDirectory();
+    const files = await (await root.getDirectoryHandle("cache")).getDirectoryHandle("file");
+    const directory = await files.getDirectoryHandle(id, { create: true });
+    await directory.getFileHandle("0", { create: true });
+  }, orphanId);
+  expect(await app.readCache(orphanId)).toHaveProperty("0");
+  await page.reload();
+
+  await expect.poll(() => app.readCache(orphanId)).toEqual({});
+  await app.expectCached(id, image);
+});
+
 test("deletes databases and caches keyed by integer IDs, but keeps the keys", async () => {
   const { page } = app;
 

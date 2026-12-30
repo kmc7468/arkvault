@@ -27,6 +27,10 @@
   let { children }: Props = $props();
 </script>
 
-<div class="grid grid-cols-3 gap-x-2 pb-1">
+<div
+  class="grid pb-1"
+  style:grid-template-columns="repeat({COLUMNS}, minmax(0, 1fr))"
+  style:column-gap="{GAP}px"
+>
   {@render children()}
 </div>

@@ -11,7 +11,11 @@
   } from "#lib/client/cache/index.ts";
   import type { FileCacheIndex } from "#lib/client/storage/indexed-db/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
-  import { bulkGetFileInfo, type MaybeFileInfo } from "#lib/features/filesystem/index.ts";
+  import {
+    bulkGetFileInfo,
+    cancelFileCaching,
+    type MaybeFileInfo,
+  } from "#lib/features/filesystem/index.ts";
   import { Chip, FullscreenDiv, TopBar } from "#lib/ui/index.ts";
   import { formatFileSize } from "#lib/utils/index.ts";
   import File from "./File.svelte";
@@ -32,8 +36,10 @@
   );
 
   const deleteFileCache = async (fileId: Uuid) => {
-    await doDeleteFileCache(fileId);
-    fileCache = fileCache?.filter(({ index }) => index.fileId !== fileId);
+    cancelFileCaching(fileId);
+    if (await tryAction(() => doDeleteFileCache(fileId), "캐시를 삭제하지 못했어요.")) {
+      fileCache = fileCache?.filter(({ index }) => index.fileId !== fileId);
+    }
   };
 
   const loadFileCache = async () => {
@@ -46,12 +52,9 @@
 
   const changeLimit = async (newLimit: number) => {
     limit = newLimit; // Can be changed again while deleting caches
-    if (
-      !(await tryAction(async () => {
-        await setFileCacheLimit(newLimit);
-        await loadFileCache();
-      }, "용량 제한을 바꾸지 못했어요."))
-    ) {
+    if (await tryAction(() => setFileCacheLimit(newLimit), "용량 제한을 바꾸지 못했어요.")) {
+      await tryAction(loadFileCache, "캐시 목록을 불러오지 못했어요.");
+    } else {
       limit = await getFileCacheLimit();
     }
   };

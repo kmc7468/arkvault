@@ -1,7 +1,7 @@
-import { deleteFileCache, deleteFileThumbnailCache } from "#lib/client/cache/index.ts";
 import * as IndexedDB from "#lib/client/storage/indexed-db/index.ts";
 import { isTRPCClientError, trpc } from "#trpc/client.ts";
 import { FilesystemCache } from "./cache.svelte.ts";
+import { deleteLocalContents } from "./content.ts";
 import { toDirectoryInfo, toFileInfo, type DirectoryDto } from "./dto.ts";
 import { cancelFileCaching } from "./file-caching.svelte.ts";
 import { encryptName, generateEntryKeys } from "./metadata.ts";
@@ -120,10 +120,7 @@ export const deleteDirectory = async (directory: { id: Uuid; parentId: Directory
   cache.evict(directory.id);
   void IndexedDB.deleteDirectoryInfo(directory.id);
   invalidateDirectory(directory.parentId);
-
-  await Promise.all(
-    deletedFiles.flatMap((fileId) => [deleteFileCache(fileId), deleteFileThumbnailCache(fileId)]),
-  );
+  void deleteLocalContents(deletedFiles).catch(console.error);
 };
 
 export const setDirectoryFavorite = async (

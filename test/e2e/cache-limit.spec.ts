@@ -169,6 +169,36 @@ test("stops caching a directory once the limit is reached", async () => {
   expect((await Promise.all(ids.map(isCached))).filter(Boolean)).toHaveLength(2);
 });
 
+test("doesn't evict files in a directory being cached for each other", async () => {
+  const { page } = app;
+  for (const cachedId of ids) {
+    await page.goto("/directory");
+    for (const id of ids) {
+      await app.clearCache(id);
+    }
+    await app.row("묶음").click();
+    await app.requestCaching(assets[ids.indexOf(cachedId)]!.name);
+    await expect(app.text("파일을 캐시했어요.")).toBeVisible();
+
+    // Finish the second one after the cached one is checked
+    let requestCount = 0;
+    await app.context.route("**/api/file/*/download", async (route) => {
+      if (route.request().method() === "GET" && ++requestCount === 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      await route.continue();
+    });
+    try {
+      await page.goto("/directory");
+      await app.requestCaching("묶음");
+      await expect(app.text("캐시 용량 제한 때문에 1개 파일을 캐시하지 못했어요.")).toBeVisible();
+      expect((await Promise.all(ids.map(isCached))).filter(Boolean)).toHaveLength(2);
+    } finally {
+      await app.context.unrouteAll({ behavior: "wait" });
+    }
+  }
+});
+
 test("reads, saves, and uploads files even if the storage is full", async () => {
   const { page } = app;
   const { image, video } = await createMediaAssets(page);
@@ -201,6 +231,37 @@ test("reads, saves, and uploads files even if the storage is full", async () => 
     for (const id of [imageId, videoId, documentId]) {
       expect(await isCached(id)).toBe(false);
     }
+  } finally {
+    await session.send("Storage.overrideQuotaForOrigin", { origin: BASE_URL });
+  }
+});
+
+test("deletes the least recently used cache if the storage is full", async () => {
+  const { page } = app;
+  await app.setCacheLimit(Infinity);
+  await page.goto("/directory");
+  await app.row("묶음").click();
+  for (const { name } of assets) {
+    await app.requestCaching(name);
+    await expect(app.text("파일을 캐시했어요.")).toBeVisible();
+    await expect(app.text("파일을 캐시했어요.")).toBeHidden(); // Until the next one
+  }
+  await app.clearCache(ids[2]);
+  await app.fetchDecrypted(ids[0]); // Used more recently
+
+  // There is only space for a chunk
+  const session = await app.context.newCDPSession(page);
+  const { usage } = await session.send("Storage.getUsageAndQuota", { origin: BASE_URL });
+  await session.send("Storage.overrideQuotaForOrigin", {
+    origin: BASE_URL,
+    quotaSize: usage + 5 * MIB,
+  });
+  try {
+    await app.requestCaching(assets[2].name);
+    await expect(app.text("파일을 캐시했어요.")).toBeVisible();
+    await app.expectCached(ids[2], assets[2]);
+    await app.expectCached(ids[0], assets[0]);
+    expect(await isCached(ids[1])).toBe(false);
   } finally {
     await session.send("Storage.overrideQuotaForOrigin", { origin: BASE_URL });
   }

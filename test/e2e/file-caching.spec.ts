@@ -122,6 +122,59 @@ test("queues files to cache, and skips those deleted in the meantime", async () 
   expect(await app.readCache(ids[2]!)).toEqual({});
 });
 
+test("deletes the cache of a file being cached", async () => {
+  const { page } = app;
+  await page.goto("/directory");
+  await app.requestCaching(large.name); // Let the service worker know the key
+  await expect(app.text("파일을 캐시했어요.")).toBeVisible();
+  await app.clearCache(largeId);
+  await app.fetchDecrypted(largeId, "bytes=0-9");
+  await app.expectCached(largeId, large, [0]);
+
+  const { requestedUrls, release } = await holdDownloads();
+  try {
+    await app.requestCaching(large.name);
+    await expect.poll(() => requestedUrls.length).toBe(1);
+    await app.text("전체").click();
+    await app.text("캐시").click();
+    await page.locator("div.h-14", { hasText: large.name }).locator("button").click();
+    await expect(app.text(large.name)).toBeHidden();
+    expect(await app.readCache(largeId)).toEqual({});
+  } finally {
+    await release();
+  }
+
+  await page.goBack();
+  await app.text("파일").click();
+  await expect(app.text("진행 중인 다운로드")).toBeHidden();
+  expect(await app.readCache(largeId)).toEqual({});
+  expect((await app.readFileCacheIndexes()).map(({ fileId }) => fileId)).not.toContain(largeId);
+});
+
+test("deletes a file even if its cache is being written", async () => {
+  const { page } = app;
+  const writing = { ...createLargeAsset(), name: "writing.zip", mimeType: "application/zip" };
+  await app.upload([writing]);
+  const id = (await app.getFileIds()).get(writing.mimeType)!;
+  await app.expectCached(id, writing);
+
+  // Directories can't be deleted while there is a file being written in them
+  await page.evaluate(async (id) => {
+    const root = await navigator.storage.getDirectory();
+    const files = await (await root.getDirectoryHandle("cache")).getDirectoryHandle("file");
+    const directory = await files.getDirectoryHandle(id);
+    const handle = await directory.getFileHandle("writing.tmp", { create: true });
+    Object.assign(window, { writable: await handle.createWritable() });
+  }, id);
+
+  await app.openMenu(writing.name);
+  await app.text("삭제하기").click();
+  await app.text("삭제할게요").click();
+  await expect(app.text("삭제할게요")).toBeHidden();
+  await expect(app.row(writing.name)).toBeHidden();
+  await expect(app.text("삭제하지 못했어요.")).toBeHidden();
+});
+
 test("reports files which can't be cached", async () => {
   const { page } = app;
   await app.clearCache(largeId);

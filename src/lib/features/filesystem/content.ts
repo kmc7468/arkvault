@@ -93,6 +93,12 @@ export const uploadVideoRendition = async (
   await cache.commit({ fileId, variant: "rendition" }).catch(console.error);
 };
 
+// The files are already deleted from the server, so failures shouldn't be reported to the user.
+// Those left are deleted at the next login.
+export const deleteLocalContents = async (fileIds: Uuid[]) => {
+  await Promise.all(fileIds.flatMap((id) => [deleteFileCache(id), deleteFileThumbnailCache(id)]));
+};
+
 // Files may be deleted on other devices
 export const cleanupDeletedFileCaches = async () => {
   const liveFileIds = new Set(await trpc.file.list.query());
@@ -101,9 +107,5 @@ export const cleanupDeletedFileCaches = async () => {
     ...(await getCachedThumbnailFileIds()),
   ]);
 
-  await Promise.all(
-    [...cachedFileIds]
-      .filter((id) => !liveFileIds.has(id))
-      .flatMap((id) => [deleteFileCache(id), deleteFileThumbnailCache(id)]),
-  );
+  await deleteLocalContents([...cachedFileIds].filter((id) => !liveFileIds.has(id)));
 };

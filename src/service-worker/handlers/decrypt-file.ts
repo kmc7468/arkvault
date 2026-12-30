@@ -157,6 +157,7 @@ async function* fetchSegment(
   layout: FileCacheLayout,
   segment: Segment,
   range: ByteRange,
+  signal: AbortSignal,
 ) {
   const segmentRange = getSegmentRange(range, segment, layout);
   const encryptedRange = getEncryptedRange(
@@ -167,28 +168,41 @@ async function* fetchSegment(
   );
   const res = await fetch(getDownloadUrl(request.contentId), {
     headers: { Range: `bytes=${encryptedRange.start}-${encryptedRange.end}` },
+    signal,
   });
   if (res.status !== 206 || !res.body) {
     throw new Error("Failed to fetch encrypted file");
   }
 
-  yield* res.body.pipeThrough(
-    createDecryptionStream({
-      range: segmentRange,
-      firstChunkIndex: segment.firstChunkIndex,
-      chunkCount: segment.lastChunkIndex - segment.firstChunkIndex + 1,
-      dataKey: metadata.dataKey,
-      isLegacy: metadata.isLegacy,
-      // Await to apply backpressure. Caching errors shouldn't fail the download.
-      onChunk: (chunkIndex, chunk) =>
-        storeCachedChunk(metadata.userId, request.contentId, chunkIndex, chunk, layout).catch(
-          console.error,
-        ),
-    }),
-  );
+  let lastWrite: Promise<void> | undefined;
+  try {
+    yield* res.body.pipeThrough(
+      createDecryptionStream({
+        range: segmentRange,
+        firstChunkIndex: segment.firstChunkIndex,
+        chunkCount: segment.lastChunkIndex - segment.firstChunkIndex + 1,
+        dataKey: metadata.dataKey,
+        isLegacy: metadata.isLegacy,
+        // Await to apply backpressure. Caching errors shouldn't fail the download.
+        onChunk: async (chunkIndex, chunk) => {
+          if (signal.aborted) return;
+          lastWrite = storeCachedChunk(
+            metadata.userId,
+            request.contentId,
+            chunkIndex,
+            chunk,
+            layout,
+          ).catch(console.error);
+          await lastWrite;
+        },
+      }),
+    );
+  } finally {
+    await lastWrite; // Not waited for by the stream if canceled
+  }
 }
 
-const toStream = (iterable: AsyncIterable<Uint8Array>) => {
+const toStream = (iterable: AsyncIterable<Uint8Array>, abortController: AbortController) => {
   const iterator = iterable[Symbol.asyncIterator]();
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -200,6 +214,7 @@ const toStream = (iterable: AsyncIterable<Uint8Array>) => {
       }
     },
     async cancel() {
+      abortController.abort(); // Or the iterator doesn't return until the next chunk
       await iterator.return?.();
     },
   });
@@ -232,47 +247,53 @@ const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetada
 
   // Cached segments must not be evicted before they are read
   const releaseCache = await holdFileCache(contentId);
+  try {
+    // Legacy files consist of a single chunk
+    const getChunkIndex = (offset: number) =>
+      layout.chunkCount === 1 ? 0 : Math.floor(offset / CHUNK_SIZE);
+    const segments = splitIntoSegments(
+      getChunkIndex(range.start),
+      getChunkIndex(range.end),
+      await getCachedChunkIndexes(contentId),
+    );
+    const isFullyCached = segments.every(({ isCached }) => isCached);
+    if (!metadata && !isFullyCached) {
+      releaseCache();
+      return new Response("Decryption not prepared", { status: 400 });
+    } else if (segments.some(({ isCached }) => isCached)) {
+      void touchFileCache(contentId);
+    }
 
-  // Legacy files consist of a single chunk
-  const getChunkIndex = (offset: number) =>
-    layout.chunkCount === 1 ? 0 : Math.floor(offset / CHUNK_SIZE);
-  const segments = splitIntoSegments(
-    getChunkIndex(range.start),
-    getChunkIndex(range.end),
-    await getCachedChunkIndexes(contentId),
-  );
-  const isFullyCached = segments.every(({ isCached }) => isCached);
-  if (!metadata && !isFullyCached) {
+    // Segments are read lazily
+    const abortController = new AbortController();
+    let stream = toStream(
+      (async function* () {
+        try {
+          for (const segment of segments) {
+            yield* segment.isCached
+              ? readCachedSegment(contentId, layout, segment, range)
+              : fetchSegment(request, metadata!, layout, segment, range, abortController.signal);
+          }
+        } finally {
+          releaseCache();
+          if (!isFullyCached) {
+            scheduleFileCacheEviction(); // Might have been skipped because of this
+          }
+        }
+      })(),
+      abortController,
+    );
+
+    // Report only when the whole content is fetched
+    if (contentId.variant === "original" && !rangeRequest && !isFullyCached) {
+      stream = trackDownloadProgress(stream, contentId.fileId, totalSize, clientId);
+    }
+
+    return createResponse(stream, request, range, metadata?.contentType);
+  } catch (e) {
     releaseCache();
-    return new Response("Decryption not prepared", { status: 400 });
-  } else if (segments.some(({ isCached }) => isCached)) {
-    void touchFileCache(contentId);
+    throw e;
   }
-
-  // Segments are read lazily
-  let stream = toStream(
-    (async function* () {
-      try {
-        for (const segment of segments) {
-          yield* segment.isCached
-            ? readCachedSegment(contentId, layout, segment, range)
-            : fetchSegment(request, metadata!, layout, segment, range);
-        }
-      } finally {
-        releaseCache();
-        if (!isFullyCached) {
-          scheduleFileCacheEviction(); // Might have been skipped because of this
-        }
-      }
-    })(),
-  );
-
-  // Report only when the whole content is fetched
-  if (contentId.variant === "original" && !rangeRequest && !isFullyCached) {
-    stream = trackDownloadProgress(stream, contentId.fileId, totalSize, clientId);
-  }
-
-  return createResponse(stream, request, range, metadata?.contentType);
 };
 
 const decryptFileHandler = async (request: Request, clientId: string) => {

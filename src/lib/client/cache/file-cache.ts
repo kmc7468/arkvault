@@ -20,7 +20,7 @@ import {
   moveFile,
 } from "#lib/client/storage/opfs.ts";
 import { CHUNK_SIZE, getChunkCount } from "#lib/shared/format/index.ts";
-import type { FileContentId } from "#lib/shared/service-worker.ts";
+import type { FileContentId, FileVariant } from "#lib/shared/service-worker.ts";
 
 // Files are cached per `CHUNK_SIZE` of the plaintext, except that legacy files are a single chunk
 // Shared with the service worker, so the index is always read from IndexedDB
@@ -30,9 +30,13 @@ export interface FileCacheLayout {
   chunkCount: number;
 }
 
-const getDirectoryPath = ({ fileId, variant }: FileContentId) => {
-  return `/cache/${variant === "rendition" ? "rendition" : "file"}/${fileId}`;
+const VARIANTS = ["original", "rendition"] as const satisfies FileVariant[];
+
+const getVariantPath = (variant: FileVariant) => {
+  return `/cache/${variant === "rendition" ? "rendition" : "file"}`;
 };
+const getDirectoryPath = ({ fileId, variant }: FileContentId) =>
+  `${getVariantPath(variant)}/${fileId}`;
 const getChunkPath = (contentId: FileContentId, chunkIndex: number) =>
   `${getDirectoryPath(contentId)}/${chunkIndex}`;
 
@@ -83,28 +87,31 @@ const deleteContentCache = async (contentId: FileContentId) => {
 
 let isEvictionScheduled = false;
 
-const evictFileCaches = async () => {
+// Returns the size of the deleted caches, which is at least `minSize` if possible
+const evictFileCaches = async (minSize = 0) => {
   // Also requested by the service worker and other tabs
-  await navigator.locks.request("file-cache-eviction", async () => {
+  return await navigator.locks.request("file-cache-eviction", async () => {
     isEvictionScheduled = false;
 
     const indexes = await getFileCacheIndexesFromOldest();
-    let totalSize = indexes.reduce((acc, { size }) => acc + size, 0);
+    const totalSize = indexes.reduce((acc, { size }) => acc + size, 0);
+    let evictedSize = 0;
     for (const index of indexes) {
       // The limit may be raised in the meantime
-      if (totalSize <= (await getFileCacheLimit())) break;
+      if (evictedSize >= minSize && totalSize - evictedSize <= (await getFileCacheLimit())) break;
 
       await navigator.locks.request(getLockName(index), { ifAvailable: true }, async (lock) => {
         if (!lock) return; // Being read or written
 
         try {
           await deleteContentCache(index);
-          totalSize -= index.size;
+          evictedSize += index.size;
         } catch (e) {
           console.error(e);
         }
       });
     }
+    return evictedSize;
   });
 };
 
@@ -112,6 +119,17 @@ export const scheduleFileCacheEviction = () => {
   if (isEvictionScheduled) return;
   isEvictionScheduled = true;
   evictFileCaches().catch(console.error);
+};
+
+// The storage may be filled before the limit is reached
+const writeWithEviction = async (size: number, write: () => Promise<void>) => {
+  try {
+    await write();
+  } catch (e) {
+    const isStorageFull = e instanceof DOMException && e.name === "QuotaExceededError";
+    if (!isStorageFull || (await evictFileCaches(size)) === 0) throw e;
+    await write(); // Not repeated, as it may be filled by other apps
+  }
 };
 
 // Combines the original files and their renditions
@@ -176,7 +194,6 @@ const updateIndex = async (userId: Uuid, contentId: FileContentId, layout: FileC
     chunkCount: layout.chunkCount,
     isComplete: size === layout.totalSize,
   });
-  scheduleFileCacheEviction();
 };
 
 // Serialize writes of the same file to keep the index up-to-date
@@ -195,6 +212,7 @@ const enqueueWrite = <T>(contentId: FileContentId, write: () => Promise<T>) => {
   return result;
 };
 
+// The caller must hold the cache, and schedule the eviction once all chunks are stored
 export const storeCachedChunk = (
   userId: Uuid,
   contentId: FileContentId,
@@ -216,17 +234,19 @@ const writeChunk = async (
   const path = getChunkPath(contentId, chunkIndex);
   const tempPath = `${path}.${crypto.randomUUID()}.tmp`;
 
-  // Never expose incomplete chunks
-  const writable = await createWritable(tempPath);
-  try {
-    await writable.write(data as FileSystemWriteChunkType);
-    await writable.close();
-    await moveFile(tempPath, path);
-  } catch (e) {
-    await writable.abort().catch(() => {});
-    await deleteFile(tempPath).catch(() => {});
-    throw e;
-  }
+  await writeWithEviction(data instanceof Blob ? data.size : data.byteLength, async () => {
+    // Never expose incomplete chunks
+    const writable = await createWritable(tempPath);
+    try {
+      await writable.write(data as FileSystemWriteChunkType);
+      await writable.close();
+      await moveFile(tempPath, path);
+    } catch (e) {
+      await writable.abort().catch(() => {});
+      await deleteFile(tempPath).catch(() => {});
+      throw e;
+    }
+  });
 
   await updateIndex(userId, contentId, layout);
 };
@@ -262,9 +282,11 @@ export const createUploadFileCache = (userId: Uuid, totalSize: number) => {
           return;
         }
 
-        const writable = await createWritable(`${directoryPath}/${chunkIndex}`);
-        await writable.write(data);
-        await writable.close();
+        await writeWithEviction(data.byteLength, async () => {
+          const writable = await createWritable(`${directoryPath}/${chunkIndex}`);
+          await writable.write(data);
+          await writable.close();
+        });
         writtenChunkIndexes.add(chunkIndex);
       } catch (e) {
         console.error(e);
@@ -277,12 +299,19 @@ export const createUploadFileCache = (userId: Uuid, totalSize: number) => {
         return;
       }
 
-      await enqueueWrite(contentId, async () => {
-        for (const chunkIndex of writtenChunkIndexes) {
-          await moveFile(`${directoryPath}/${chunkIndex}`, getChunkPath(contentId, chunkIndex));
-        }
-        await updateIndex(userId, contentId, layout);
-      }).finally(discard);
+      const releaseCache = await holdFileCache(contentId);
+      try {
+        await enqueueWrite(contentId, async () => {
+          for (const chunkIndex of writtenChunkIndexes) {
+            await moveFile(`${directoryPath}/${chunkIndex}`, getChunkPath(contentId, chunkIndex));
+          }
+          await updateIndex(userId, contentId, layout);
+        });
+      } finally {
+        releaseCache();
+        scheduleFileCacheEviction();
+        await discard();
+      }
     },
     discard,
   };
@@ -293,10 +322,25 @@ const deletionCounts = new Map<Uuid, number>();
 // Counts only the deletions by this page
 export const getFileCacheDeletionCount = (fileId: Uuid) => deletionCounts.get(fileId) ?? 0;
 
-export const deleteFileCache = async (fileId: Uuid) => {
-  for (const variant of ["original", "rendition"] as const) {
-    await deleteContentCache({ fileId, variant });
+const DELETION_TIMEOUT_MS = 2000;
+
+// Files can't be deleted while they are being written
+const deleteReleasedContentCache = async (contentId: FileContentId) => {
+  try {
+    await navigator.locks.request(
+      getLockName(contentId),
+      { signal: AbortSignal.timeout(DELETION_TIMEOUT_MS) },
+      () => deleteContentCache(contentId),
+    );
+  } catch (e) {
+    if (!(e instanceof DOMException && e.name === "TimeoutError")) throw e;
+    // Paused videos hold it for long, but don't write anything
+    await deleteContentCache(contentId);
   }
+};
+
+export const deleteFileCache = async (fileId: Uuid) => {
+  await Promise.all(VARIANTS.map((variant) => deleteReleasedContentCache({ fileId, variant })));
   deletionCounts.set(fileId, getFileCacheDeletionCount(fileId) + 1);
 };
 
@@ -306,12 +350,20 @@ export const cleanupFileCaches = async () => {
   // Legacy caches directly under `/cache`
   await deleteFilesInDirectory("/cache");
 
-  // Caches from when file IDs were integers
-  for (const path of ["/cache/file", "/cache/rendition"]) {
-    for (const name of await listDirectoryNames(path)) {
-      if (/^\d+$/.test(name)) {
-        await deleteDirectory(`${path}/${name}`);
-      }
+  // Caches without an index are never evicted. They are left if terminated while writing the first
+  // chunk, or from when file IDs were integers.
+  const indexedPaths = new Set((await getFileCacheIndexesFromOldest()).map(getDirectoryPath));
+  for (const variant of VARIANTS) {
+    for (const name of await listDirectoryNames(getVariantPath(variant))) {
+      const contentId = { fileId: name as Uuid, variant };
+      if (indexedPaths.has(getDirectoryPath(contentId))) continue;
+
+      await navigator.locks.request(getLockName(contentId), { ifAvailable: true }, async (lock) => {
+        // May have been written in the meantime
+        if (lock && !(await getFileCacheIndexOf(contentId))) {
+          await deleteDirectory(getDirectoryPath(contentId));
+        }
+      });
     }
   }
 

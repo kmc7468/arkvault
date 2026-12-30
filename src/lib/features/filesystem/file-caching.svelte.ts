@@ -29,9 +29,19 @@ export interface FileCachingState {
 }
 
 // Files requested together must not evict each other
-interface Batch {
-  size: number;
-  isFull: boolean;
+class Batch {
+  size = 0;
+  isFull = false;
+  private readonly releases: (() => void)[] = [];
+
+  hold(releaseCache: () => void) {
+    this.releases.push(releaseCache);
+  }
+
+  finish() {
+    this.releases.forEach((release) => release());
+    scheduleFileCacheEviction(); // Might have been skipped because of this
+  }
 }
 
 interface Task {
@@ -161,24 +171,26 @@ const ensureCached = limitFunction(
     const releaseCache = await holdFileCache(contentId);
     try {
       if (await isFileCached(contentId)) {
+        await reserveSpace(batch, (await getFileCacheIndexOf(contentId))!.size);
         await touchFileCache(contentId);
-        batch.size += (await getFileCacheIndexOf(contentId))?.size ?? 0;
       } else if (batch.isFull) {
         throw new CacheLimitError();
       } else {
         await downloadContent(file, contentId, url, batch, signal);
       }
-    } finally {
+      signal.throwIfAborted();
+      batch.hold(releaseCache);
+    } catch (e) {
       releaseCache();
       scheduleFileCacheEviction(); // Might have been skipped because of this
+      throw e;
     }
-    signal.throwIfAborted();
   },
   { concurrency: 2 },
 );
 
 // Returns `false` if canceled
-const requestFileCaching = (file: CacheableFile, batch: Batch = { size: 0, isFull: false }) => {
+const requestFileCaching = (file: CacheableFile, batch: Batch) => {
   const { id, name } = file;
   const existingTask = tasks.get(id);
   if (existingTask) return existingTask.promise;
@@ -210,13 +222,16 @@ const requestFileCaching = (file: CacheableFile, batch: Batch = { size: 0, isFul
 };
 
 export const cacheFile = async (file: CacheableFile) => {
+  const batch = new Batch();
   try {
-    if (await requestFileCaching(file)) {
+    if (await requestFileCaching(file, batch)) {
       showToast("파일을 캐시했어요.");
     }
   } catch (e) {
     if (!(e instanceof CacheLimitError)) throw e;
     showToast("캐시 용량 제한보다 큰 파일은 캐시할 수 없어요.");
+  } finally {
+    batch.finish();
   }
 };
 
@@ -228,8 +243,9 @@ export const cacheDirectory = async (directoryId: Uuid) => {
   }
 
   const infos = await Promise.all(files.map(toFileInfo));
-  const batch: Batch = { size: 0, isFull: false };
+  const batch = new Batch();
   const results = await Promise.allSettled(infos.map((info) => requestFileCaching(info, batch)));
+  batch.finish();
 
   const errors = results
     .filter((result) => result.status === "rejected")
