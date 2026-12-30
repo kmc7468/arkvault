@@ -80,9 +80,6 @@ test("opens a file displayed as a thumbnail", async () => {
 
 test("displays a file being uploaded among thumbnails", async () => {
   const { page } = app;
-  await page.goto("/directory");
-  await expectGrid(image.name);
-
   const isBlocked = Promise.withResolvers<void>();
   await page.route("**/api/upload/*/chunks/*", async (route) => {
     await isBlocked.promise;
@@ -90,6 +87,9 @@ test("displays a file being uploaded among thumbnails", async () => {
   });
 
   try {
+    await page.goto("/directory");
+    await expectGrid(image.name);
+
     await page
       .locator("input[type=file]")
       .setInputFiles([{ ...document, name: "uploading.txt", buffer: Buffer.from("uploading") }]);
@@ -126,6 +126,7 @@ test("displays files of a category in the same view mode", async () => {
   await expectGrid(video.name);
 
   await app.row(image.name).locator("[data-action-button]").click();
+  await app.text("제거할게요").click();
   await expect(app.row(image.name)).toBeHidden();
 
   await listButton().click();
@@ -147,6 +148,7 @@ test("displays favorites in the same view mode", async () => {
   await expectGrid(image.name);
 
   await app.row(image.name).locator("[data-action-button]").click();
+  await app.text("해제할게요").click();
   await expect(app.row(image.name)).toBeHidden();
 });
 

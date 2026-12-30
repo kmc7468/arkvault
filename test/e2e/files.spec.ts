@@ -253,6 +253,14 @@ test("deletes a directory", async () => {
 
 test("keeps the screen on during uploads except while asking about duplicates", async () => {
   const { page } = app;
+  let continueUpload = () => {};
+  const isBlocked = new Promise<void>((resolve) => (continueUpload = resolve));
+  // Before loading the page, or Playwright may miss all requests passing through the service worker
+  await page.route("**/api/upload/*/chunks/*", async (route) => {
+    await isBlocked;
+    await route.continue();
+  });
+
   await page.goto("/directory");
   await page.evaluate(() => {
     const wakeLocks = { acquired: 0, held: 0 };
@@ -272,13 +280,6 @@ test("keeps the screen on during uploads except while asking about duplicates", 
     page.evaluate(
       () => (window as unknown as { wakeLocks: { acquired: number; held: number } }).wakeLocks,
     );
-
-  let continueUpload = () => {};
-  const isBlocked = new Promise<void>((resolve) => (continueUpload = resolve));
-  await page.route("**/api/upload/*/chunks/*", async (route) => {
-    await isBlocked;
-    await route.continue();
-  });
 
   try {
     await page.locator("input[type=file]").setInputFiles([image]);
