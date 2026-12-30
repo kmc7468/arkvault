@@ -19,12 +19,15 @@
   } from "#lib/features/filesystem/components/index.ts";
   import { getFileViewMode, openFile } from "#lib/features/filesystem/index.ts";
   import { RowVirtualizer, TopBar } from "#lib/ui/index.ts";
+  import FavoriteRemoveModal from "./FavoriteRemoveModal.svelte";
 
   import IconClose from "~icons/material-symbols/close";
   import IconSearch from "~icons/material-symbols/search";
 
   let entries: FavoriteEntry[] = $state([]);
   let isLoading = $state(true);
+  let removingEntry: FavoriteEntry | undefined = $state.raw();
+  let isRemoveModalOpen = $state(false);
 
   let directories = $derived(entries.filter((entry) => entry.type === "directory"));
   let files = $derived(entries.filter((entry) => entry.type === "file"));
@@ -54,12 +57,20 @@
     }
   });
 
-  const handleRemove = async (entry: FavoriteEntry) => {
-    if (await tryAction(() => removeFavorite(entry), "즐겨찾기를 해제하지 못했어요.")) {
+  const confirmRemove = (entry: FavoriteEntry) => {
+    removingEntry = entry;
+    isRemoveModalOpen = true;
+  };
+
+  const handleRemove = async () => {
+    const entry = removingEntry!;
+    const isRemoved = await tryAction(() => removeFavorite(entry), "즐겨찾기를 해제하지 못했어요.");
+    if (isRemoved) {
       entries = entries.filter(
         (e) => !(e.type === entry.type && e.details.id === entry.details.id),
       );
     }
+    return isRemoved;
   };
 
   const handleClick = (entry: FavoriteEntry) => {
@@ -109,13 +120,13 @@
             <DirectoryEntry
               info={row.details}
               onclick={() => handleClick(row)}
-              action={{ icon: IconClose, onclick: () => handleRemove(row) }}
+              action={{ icon: IconClose, onclick: () => confirmRemove(row) }}
             />
           {:else if row.type === "file"}
             <FileEntry
               info={row.details}
               onclick={() => handleClick(row)}
-              action={{ icon: IconClose, onclick: () => handleRemove(row) }}
+              action={{ icon: IconClose, onclick: () => confirmRemove(row) }}
             />
           {:else}
             <FileGridRow>
@@ -123,7 +134,7 @@
                 <FileGridEntry
                   info={file.details}
                   onclick={() => handleClick(file)}
-                  action={{ icon: IconClose, onclick: () => handleRemove(file) }}
+                  action={{ icon: IconClose, onclick: () => confirmRemove(file) }}
                 />
               {/each}
             </FileGridRow>
@@ -143,3 +154,9 @@
     {/if}
   </div>
 </div>
+
+<FavoriteRemoveModal
+  bind:isOpen={isRemoveModalOpen}
+  entry={removingEntry}
+  onRemoveClick={handleRemove}
+/>

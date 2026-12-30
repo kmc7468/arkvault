@@ -10,6 +10,7 @@
     FileViewModeButton,
     SubCategories,
     CategoryCreateModal,
+    CategoryRemoveModal,
     splitIntoGridRows,
   } from "#lib/features/filesystem/components/index.ts";
   import {
@@ -18,7 +19,6 @@
     getFileViewMode,
     invalidateCategory,
     openFile,
-    removeFileFromCategory,
     renameCategory,
     setCategoryFileRecursive,
     useCategory,
@@ -42,8 +42,9 @@
   let info = $derived(category.current);
 
   const overlays = new OverlayGroup<
-    "categoryCreate" | "categoryMenu" | "categoryRename" | "categoryDelete"
+    "categoryCreate" | "categoryMenu" | "categoryRename" | "categoryDelete" | "fileRemove"
   >();
+  let removingFileId: Uuid | undefined = $state();
 
   let files = $derived(
     sortEntries(
@@ -67,11 +68,10 @@
     !isRecursive
       ? {
           icon: IconClose,
-          onclick: () =>
-            tryAction(
-              () => removeFileFromCategory(id, data.id as Uuid),
-              "카테고리에서 파일을 제거하지 못했어요.",
-            ),
+          onclick: () => {
+            removingFileId = id;
+            overlays.open("fileRemove");
+          },
         }
       : undefined;
 
@@ -194,3 +194,10 @@
       "카테고리를 삭제하지 못했어요.",
     )}
 />
+{#if info?.exists && info.id !== "root" && removingFileId}
+  <CategoryRemoveModal
+    bind:isOpen={overlays.getter("fileRemove"), overlays.setter("fileRemove")}
+    category={info}
+    fileId={removingFileId}
+  />
+{/if}

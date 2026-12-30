@@ -69,7 +69,15 @@ test("adds a favorite and removes it from the favorites page", async () => {
 
   await app.page.goto("/favorites");
   await expect(app.row(image.name)).toBeVisible();
+  const favoriteTitle = app.text(`'${image.name}' 파일을 즐겨찾기에서 해제할까요?`);
   await app.row(image.name).locator("[data-action-button]").click();
+  await expect(favoriteTitle).toBeVisible();
+  await app.text("아니요").click();
+  await expect(favoriteTitle).toBeHidden();
+  await expect(app.row(image.name)).toBeVisible();
+
+  await app.row(image.name).locator("[data-action-button]").click();
+  await app.text("해제할게요").click();
   await expect(app.row(image.name)).toBeHidden();
 
   await app.page.goto("/directory");
@@ -122,7 +130,15 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
   await app.row("여행").click();
   await page.waitForURL(/\/category\/[\da-f-]{36}/);
   await expect(app.row(image.name)).toBeVisible();
+  const title = app.text("'여행' 카테고리에서 제거할까요?");
   await app.row(image.name).locator("[data-action-button]").click();
+  await expect(title).toBeVisible();
+  await app.text("아니요").click();
+  await expect(title).toBeHidden();
+  await expect(app.row(image.name)).toBeVisible();
+
+  await app.row(image.name).locator("[data-action-button]").click();
+  await app.text("제거할게요").click();
   await expect(app.row(image.name)).toBeHidden();
 
   await page.goto("/category");
