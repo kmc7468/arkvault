@@ -1,6 +1,8 @@
 import {
   getCachedChunkIndexes,
+  holdFileCache,
   readCachedChunk,
+  scheduleFileCacheEviction,
   storeCachedChunk,
   touchFileCache,
   type FileCacheLayout,
@@ -228,6 +230,9 @@ const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetada
     return createRangeNotSatisfiableResponse(totalSize);
   }
 
+  // Cached segments must not be evicted before they are read
+  const releaseCache = await holdFileCache(contentId);
+
   // Legacy files consist of a single chunk
   const getChunkIndex = (offset: number) =>
     layout.chunkCount === 1 ? 0 : Math.floor(offset / CHUNK_SIZE);
@@ -236,7 +241,9 @@ const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetada
     getChunkIndex(range.end),
     await getCachedChunkIndexes(contentId),
   );
-  if (!metadata && segments.some(({ isCached }) => !isCached)) {
+  const isFullyCached = segments.every(({ isCached }) => isCached);
+  if (!metadata && !isFullyCached) {
+    releaseCache();
     return new Response("Decryption not prepared", { status: 400 });
   } else if (segments.some(({ isCached }) => isCached)) {
     void touchFileCache(contentId);
@@ -245,20 +252,23 @@ const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetada
   // Segments are read lazily
   let stream = toStream(
     (async function* () {
-      for (const segment of segments) {
-        yield* segment.isCached
-          ? readCachedSegment(contentId, layout, segment, range)
-          : fetchSegment(request, metadata!, layout, segment, range);
+      try {
+        for (const segment of segments) {
+          yield* segment.isCached
+            ? readCachedSegment(contentId, layout, segment, range)
+            : fetchSegment(request, metadata!, layout, segment, range);
+        }
+      } finally {
+        releaseCache();
+        if (!isFullyCached) {
+          scheduleFileCacheEviction(); // Might have been skipped because of this
+        }
       }
     })(),
   );
 
   // Report only when the whole content is fetched
-  if (
-    contentId.variant === "original" &&
-    !rangeRequest &&
-    segments.some(({ isCached }) => !isCached)
-  ) {
+  if (contentId.variant === "original" && !rangeRequest && !isFullyCached) {
     stream = trackDownloadProgress(stream, contentId.fileId, totalSize, clientId);
   }
 

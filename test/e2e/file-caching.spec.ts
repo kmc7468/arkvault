@@ -25,11 +25,6 @@ const openDirectory = async (name: string) => {
   return new URL(app.page.url()).pathname.split("/").pop() as Uuid;
 };
 
-const requestCaching = async (name: string) => {
-  await app.openMenu(name);
-  await app.text("캐시하기").click();
-};
-
 // Requests by the service worker wait until the returned function is called
 const holdDownloads = async () => {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -75,7 +70,7 @@ test("caches a file without opening or saving it", async () => {
   await app.expectCached(largeId, large);
   await app.clearCache(largeId);
 
-  await requestCaching(large.name);
+  await app.requestCaching(large.name);
   await expect(app.text("파일을 캐시했어요.")).toBeVisible();
   await app.expectCached(largeId, large);
 
@@ -102,7 +97,7 @@ test("queues files to cache, and skips those deleted in the meantime", async () 
   const { requestedUrls, release } = await holdDownloads();
   try {
     for (const { name } of texts) {
-      await requestCaching(name);
+      await app.requestCaching(name);
       await expect(app.text("캐시하기")).toBeHidden();
     }
     await expect.poll(() => requestedUrls.length).toBe(2);
@@ -133,7 +128,7 @@ test("reports files which can't be cached", async () => {
   const path = await app.getFilePath(largeId);
   await rename(path, `${path}.lost`);
   try {
-    await requestCaching(large.name);
+    await app.requestCaching(large.name);
     await expect(app.text("캐시하지 못했어요.")).toBeVisible();
     await expect(app.text("진행 중인 다운로드")).toBeHidden();
   } finally {
@@ -141,7 +136,7 @@ test("reports files which can't be cached", async () => {
   }
 
   await page.goto("/directory"); // Not blocked by the failed one
-  await requestCaching(large.name);
+  await app.requestCaching(large.name);
   await app.expectCached(largeId, large);
 });
 
@@ -160,7 +155,7 @@ test("caches the renditions of videos instead of the originals", async () => {
   await app.clearCache(id);
   await app.clearCache(id, "rendition");
 
-  await requestCaching(convertible.name);
+  await app.requestCaching(convertible.name);
   await expect.poll(() => app.readCache(id, "rendition")).toEqual(cached);
   expect(await app.readCache(id)).toEqual({});
 });
@@ -179,7 +174,7 @@ test("caches all files in a directory and its subdirectories", async () => {
 
   await page.goto("/directory");
   await expect(app.row(large.name)).toBeHidden();
-  await requestCaching("상위");
+  await app.requestCaching("상위");
   await expect(app.text("폴더를 캐시했어요.")).toBeVisible();
   await app.expectCached(imageId, image);
   await app.expectCached(largeId, large);

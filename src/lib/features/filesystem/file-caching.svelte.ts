@@ -1,6 +1,13 @@
 import { limitFunction } from "p-limit";
 import { SvelteMap } from "svelte/reactivity";
-import { isFileCached } from "#lib/client/cache/index.ts";
+import {
+  getFileCacheLimit,
+  holdFileCache,
+  isFileCached,
+  scheduleFileCacheEviction,
+  touchFileCache,
+} from "#lib/client/cache/index.ts";
+import { getFileCacheIndexOf } from "#lib/client/storage/indexed-db/index.ts";
 import { withWakeLock } from "#lib/client/wake-lock.ts";
 import type { FileContentId } from "#lib/shared/service-worker.ts";
 import { showToast } from "#lib/ui/index.ts";
@@ -21,12 +28,24 @@ export interface FileCachingState {
   rate?: number;
 }
 
+// Files requested together must not evict each other
+interface Batch {
+  size: number;
+  isFull: boolean;
+}
+
 interface Task {
   abortController: AbortController;
   promise: Promise<boolean>;
 }
 
 const REPORT_INTERVAL_MS = 200;
+
+class CacheLimitError extends Error {
+  constructor() {
+    super("Cache limit exceeded");
+  }
+}
 
 const states = new SvelteMap<Uuid, FileCachingState>();
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Not used by components
@@ -70,59 +89,96 @@ const prepareContent = async (
     : { contentId: { fileId: file.id, variant: "original" }, url: await getFileStreamUrl(file) };
 };
 
-const downloadToCache = limitFunction(
-  async (file: CacheableFile, signal: AbortSignal) => {
-    const { id, name } = file;
+const reserveSpace = async (batch: Batch, size: number) => {
+  const limit = await getFileCacheLimit();
+  if (size > limit) {
+    throw new CacheLimitError(); // The others may be smaller
+  } else if (batch.size + size > limit) {
+    batch.isFull = true;
+    throw new CacheLimitError();
+  }
+  batch.size += size;
+};
+
+const downloadContent = async (
+  file: CacheableFile,
+  contentId: FileContentId,
+  url: string,
+  batch: Batch,
+  signal: AbortSignal,
+) => {
+  const { id, name } = file;
+
+  // Without a range, the service worker reports it as a download by the user
+  const res = await fetch(url, { headers: { Range: "bytes=0-" }, signal });
+  if (!res.ok || !res.body) {
+    throw new Error("Failed to load the file");
+  }
+
+  const total = Number(res.headers.get("Content-Length"));
+  try {
+    await reserveSpace(batch, total);
+  } catch (e) {
+    await res.body.cancel();
+    throw e;
+  }
+  signal.throwIfAborted();
+
+  const measureSpeed = createSpeedMeter();
+  let loaded = 0;
+  let lastReportedAt = 0;
+  states.set(id, { id, name, status: "downloading" });
+
+  for await (const { byteLength } of res.body) {
+    signal.throwIfAborted();
+
+    loaded += byteLength;
+    if (Date.now() - lastReportedAt >= REPORT_INTERVAL_MS) {
+      lastReportedAt = Date.now();
+      states.set(id, {
+        id,
+        name,
+        status: "downloading",
+        progress: loaded / total,
+        rate: measureSpeed(loaded),
+      });
+    }
+  }
+
+  if (!(await isFileCached(contentId))) {
+    signal.throwIfAborted();
+    // Probably out of storage, so the others would be downloaded in vain
+    [...tasks.keys()].filter((otherId) => otherId !== id).forEach(cancelFileCaching);
+    throw new Error("Failed to store the file");
+  }
+};
+
+const ensureCached = limitFunction(
+  async (file: CacheableFile, batch: Batch, signal: AbortSignal) => {
     signal.throwIfAborted();
 
     const { contentId, url } = await prepareContent(file);
-    if (await isFileCached(contentId)) {
-      signal.throwIfAborted();
-      return;
-    }
-
-    // Without a range, the service worker reports it as a download by the user
-    const res = await fetch(url, { headers: { Range: "bytes=0-" }, signal });
-    if (!res.ok || !res.body) {
-      throw new Error("Failed to load the file");
-    }
-    signal.throwIfAborted();
-
-    const total = Number(res.headers.get("Content-Length"));
-    const measureSpeed = createSpeedMeter();
-    let loaded = 0;
-    let lastReportedAt = 0;
-    states.set(id, { id, name, status: "downloading" });
-
-    for await (const { byteLength } of res.body) {
-      signal.throwIfAborted();
-
-      loaded += byteLength;
-      if (Date.now() - lastReportedAt >= REPORT_INTERVAL_MS) {
-        lastReportedAt = Date.now();
-        states.set(id, {
-          id,
-          name,
-          status: "downloading",
-          progress: loaded / total,
-          rate: measureSpeed(loaded),
-        });
+    const releaseCache = await holdFileCache(contentId);
+    try {
+      if (await isFileCached(contentId)) {
+        await touchFileCache(contentId);
+        batch.size += (await getFileCacheIndexOf(contentId))?.size ?? 0;
+      } else if (batch.isFull) {
+        throw new CacheLimitError();
+      } else {
+        await downloadContent(file, contentId, url, batch, signal);
       }
+    } finally {
+      releaseCache();
+      scheduleFileCacheEviction(); // Might have been skipped because of this
     }
-
-    const isCached = await isFileCached(contentId);
     signal.throwIfAborted();
-    if (!isCached) {
-      // Probably out of storage, so the others would be downloaded in vain
-      [...tasks.keys()].filter((otherId) => otherId !== id).forEach(cancelFileCaching);
-      throw new Error("Failed to store the file");
-    }
   },
   { concurrency: 2 },
 );
 
 // Returns `false` if canceled
-const requestFileCaching = (file: CacheableFile) => {
+const requestFileCaching = (file: CacheableFile, batch: Batch = { size: 0, isFull: false }) => {
   const { id, name } = file;
   const existingTask = tasks.get(id);
   if (existingTask) return existingTask.promise;
@@ -131,7 +187,7 @@ const requestFileCaching = (file: CacheableFile) => {
   const { signal } = abortController;
   states.set(id, { id, name, status: "queued" });
 
-  const promise = withWakeLock(() => downloadToCache(file, signal)).then(
+  const promise = withWakeLock(() => ensureCached(file, batch, signal)).then(
     () => {
       tasks.delete(id);
       states.delete(id);
@@ -141,7 +197,11 @@ const requestFileCaching = (file: CacheableFile) => {
       if (signal.aborted) return false; // May have been requested again
 
       tasks.delete(id);
-      states.set(id, { id, name, status: "error" });
+      if (e instanceof CacheLimitError) {
+        states.delete(id);
+      } else {
+        states.set(id, { id, name, status: "error" });
+      }
       throw e;
     },
   );
@@ -150,8 +210,13 @@ const requestFileCaching = (file: CacheableFile) => {
 };
 
 export const cacheFile = async (file: CacheableFile) => {
-  if (await requestFileCaching(file)) {
-    showToast("파일을 캐시했어요.");
+  try {
+    if (await requestFileCaching(file)) {
+      showToast("파일을 캐시했어요.");
+    }
+  } catch (e) {
+    if (!(e instanceof CacheLimitError)) throw e;
+    showToast("캐시 용량 제한보다 큰 파일은 캐시할 수 없어요.");
   }
 };
 
@@ -163,15 +228,23 @@ export const cacheDirectory = async (directoryId: Uuid) => {
   }
 
   const infos = await Promise.all(files.map(toFileInfo));
-  const results = await Promise.allSettled(infos.map(requestFileCaching));
+  const batch: Batch = { size: 0, isFull: false };
+  const results = await Promise.allSettled(infos.map((info) => requestFileCaching(info, batch)));
 
-  const errors = results.filter((result) => result.status === "rejected");
+  const errors = results
+    .filter((result) => result.status === "rejected")
+    .map(({ reason }) => reason as unknown);
   const cachedCount = results.filter(
     (result) => result.status === "fulfilled" && result.value,
   ).length;
   if (errors.length > 0) {
-    errors.forEach(({ reason }) => console.error(reason));
-    showToast(`${files.length - cachedCount}개 파일을 캐시하지 못했어요.`);
+    errors.filter((e) => !(e instanceof CacheLimitError)).forEach((e) => console.error(e));
+    const uncachedCount = files.length - cachedCount;
+    showToast(
+      errors.every((e) => e instanceof CacheLimitError)
+        ? `캐시 용량 제한 때문에 ${uncachedCount}개 파일을 캐시하지 못했어요.`
+        : `${uncachedCount}개 파일을 캐시하지 못했어요.`,
+    );
   } else if (cachedCount === files.length) {
     showToast("폴더를 캐시했어요.");
   }

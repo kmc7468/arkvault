@@ -124,6 +124,11 @@ export class App {
     await this.row(name).locator("[data-action-button]").click();
   }
 
+  async requestCaching(name: string) {
+    await this.openMenu(name);
+    await this.text("캐시하기").click();
+  }
+
   async upload(assets: Asset[]) {
     await this.page.goto("/directory");
     await this.page.locator("input[type=file]").setInputFiles(assets);
@@ -231,7 +236,33 @@ export class App {
     );
   }
 
+  async readFileCacheIndexes() {
+    return await this.readRows<{ fileId: Uuid; size: number }>("CacheIndex", "fileCache");
+  }
+
+  async putCacheRows(table: "fileCache" | "setting", rows: object[]) {
+    await this.page.evaluate(
+      async ({ table, rows }) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open("CacheIndex");
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error!);
+        });
+        const trx = db.transaction(table, "readwrite");
+        rows.forEach((row) => trx.objectStore(table).put(row));
+        await new Promise((resolve) => (trx.oncomplete = resolve));
+        db.close();
+      },
+      { table, rows },
+    );
+  }
+
   // Service worker and cache
+
+  // Smaller than what can be selected in the app
+  async setCacheLimit(limit: number) {
+    await this.putCacheRows("setting", [{ key: "fileCacheLimit", value: limit }]);
+  }
 
   async fetchDecrypted(fileId: Uuid, range?: string) {
     return await this.page.evaluate(
