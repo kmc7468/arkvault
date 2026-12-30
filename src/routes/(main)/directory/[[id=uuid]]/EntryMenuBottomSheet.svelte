@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { BottomSheet, DirectoryEntryLabel, IconEntryButton } from "#lib/ui/index.ts";
+  import { DirectoryEntryLabel } from "#lib/features/filesystem/components/index.ts";
+  import { BottomSheet, IconEntryButton } from "#lib/ui/index.ts";
   import { useContext } from "./service.svelte.ts";
 
   import IconFavorite from "~icons/material-symbols/favorite";

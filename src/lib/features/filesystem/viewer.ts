@@ -1,4 +1,5 @@
 import { goto } from "$app/navigation";
+import { page } from "$app/state";
 import type { SummarizedFileInfo } from "./types.ts";
 
 const STORAGE_KEY = "viewer-files";
@@ -33,4 +34,12 @@ export const getViewerOpenCount = () => openCount;
 export const getViewerFileIds = (id: Uuid) => {
   viewerFileIds ??= JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "[]") as Uuid[];
   return viewerFileIds.includes(id) ? viewerFileIds : undefined;
+};
+
+// Only if the file isn't opened from its directory
+export const getDirectoryId = (parentId: DirectoryId | undefined) => {
+  const { searchParams } = page.shallow?.url ?? page.url;
+  return ["category", "gallery", "search", "favorite"].includes(searchParams.get("from") ?? "")
+    ? parentId
+    : undefined;
 };

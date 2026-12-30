@@ -1,8 +1,12 @@
 <script lang="ts">
-  import { getViewerFileIds, isMediaFile, useFile } from "#lib/features/filesystem/index.ts";
+  import {
+    getDirectoryId,
+    getViewerFileIds,
+    isMediaFile,
+    useFile,
+  } from "#lib/features/filesystem/index.ts";
+  import { MediaViewer } from "#lib/features/viewer/components/index.ts";
   import FileDetails from "./FileDetails.svelte";
-  import { getDirectoryId } from "./directory-id.ts";
-  import { MediaViewer } from "./viewer/index.ts";
 
   let { data } = $props();
 

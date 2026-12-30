@@ -1,9 +1,11 @@
 <script lang="ts">
   import { tryAction } from "#lib/features/errors.ts";
-  import { CategoryCreateModal } from "#lib/features/filesystem/components/index.ts";
+  import {
+    CategoryCreateModal,
+    CategoryPicker,
+  } from "#lib/features/filesystem/components/index.ts";
   import { createCategory } from "#lib/features/filesystem/index.ts";
   import { BottomSheet } from "#lib/ui/index.ts";
-  import CategoryPicker from "./CategoryPicker.svelte";
 
   interface Props {
     fileId: Uuid;

@@ -1,12 +1,16 @@
 <script lang="ts">
   import { getUploadingFiles, type LiveFileUploadState } from "#lib/client/transfer/index.ts";
-  import { DirectoryEntry, FileEntry } from "#lib/features/filesystem/components/index.ts";
+  import {
+    DirectoryEntry,
+    DirectoryEntryLabel,
+    FileEntry,
+  } from "#lib/features/filesystem/components/index.ts";
   import type {
     DirectoryInfo,
     SubDirectoryInfo,
     SummarizedFileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { ActionEntryButton, RowVirtualizer, DirectoryEntryLabel } from "#lib/ui/index.ts";
+  import { ActionEntryButton, RowVirtualizer } from "#lib/ui/index.ts";
   import { sortEntries } from "#lib/utils/index.ts";
   import UploadingFile from "./UploadingFile.svelte";
   import type { SelectedEntry } from "../service.svelte.ts";

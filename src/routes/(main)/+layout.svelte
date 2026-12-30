@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { ViewerOverlay } from "#lib/features/viewer/components/index.ts";
   import { AdaptiveDiv } from "#lib/ui/index.ts";
-  import { ViewerOverlay } from "../(fullscreen)/file/[id=uuid]/viewer/index.ts";
   import BottomBar from "./BottomBar.svelte";
 
   let { children } = $props();

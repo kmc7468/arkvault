@@ -3,6 +3,11 @@
   import { getFileDownloadState } from "#lib/client/transfer/index.ts";
   import { showErrorToast, tryAction } from "#lib/features/errors.ts";
   import {
+    CategoryChips,
+    CategoryRemoveModal,
+    FileMenu,
+  } from "#lib/features/filesystem/components/index.ts";
+  import {
     getFileStreamUrl,
     saveFile,
     setFileFavorite,
@@ -11,10 +16,7 @@
   } from "#lib/features/filesystem/index.ts";
   import { FullscreenDiv, OverlayGroup, TopBar } from "#lib/ui/index.ts";
   import AddToCategoryBottomSheet from "./AddToCategoryBottomSheet.svelte";
-  import CategoryChips from "./CategoryChips.svelte";
-  import CategoryRemoveModal from "./CategoryRemoveModal.svelte";
   import DownloadStatus from "./DownloadStatus.svelte";
-  import TopBarMenu from "./TopBarMenu.svelte";
 
   import IconMoreVert from "~icons/material-symbols/more-vert";
 
@@ -71,7 +73,7 @@
     >
       <IconMoreVert />
     </button>
-    <TopBarMenu
+    <FileMenu
       bind:isOpen={isMenuOpen}
       {directoryId}
       onDownloadClick={isLoaded ? downloadFile : undefined}

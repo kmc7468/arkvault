@@ -9,9 +9,9 @@
     type MaybeFileInfo,
     type SummarizedFileInfo,
   } from "#lib/features/filesystem/index.ts";
+  import { ViewerOverlay } from "#lib/features/viewer/components/index.ts";
   import { FullscreenDiv, RowVirtualizer, TopBar } from "#lib/ui/index.ts";
   import { formatDate, formatDateSortable, SortBy, sortEntries } from "#lib/utils/index.ts";
-  import { ViewerOverlay } from "../file/[id=uuid]/viewer/index.ts";
 
   let { data } = $props();
 

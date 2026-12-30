@@ -1,13 +1,12 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { CategoryChips, CategoryPicker } from "#lib/features/filesystem/components/index.ts";
   import {
     useDirectory,
     type FileInfo,
     type MaybeFileInfo,
   } from "#lib/features/filesystem/index.ts";
   import { formatDateTime } from "#lib/utils/index.ts";
-  import CategoryChips from "../CategoryChips.svelte";
-  import CategoryPicker from "../CategoryPicker.svelte";
 
   import IconCalendar from "~icons/material-symbols/calendar-today";
   import IconFolder from "~icons/material-symbols/folder";

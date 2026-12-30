@@ -11,7 +11,8 @@
 <script lang="ts">
   import type { Component } from "svelte";
   import type { SvelteHTMLElements } from "svelte/elements";
-  import { ActionEntryButton, CategoryLabel } from "#lib/ui/index.ts";
+  import { CategoryLabel } from "#lib/features/filesystem/components/index.ts";
+  import { ActionEntryButton } from "#lib/ui/index.ts";
   import { sortEntries } from "#lib/utils/index.ts";
 
   interface Props {

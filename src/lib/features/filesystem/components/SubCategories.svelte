@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { Component } from "svelte";
   import type { ClassValue, SvelteHTMLElements } from "svelte/elements";
-  import { Categories, type SelectedCategory } from "#lib/features/filesystem/components/index.ts";
   import type { CategoryInfo } from "#lib/features/filesystem/index.ts";
   import { IconEntryButton } from "#lib/ui/index.ts";
+  import Categories, { type SelectedCategory } from "./Categories.svelte";
 
   import IconAddCircle from "~icons/material-symbols/add-circle";
 

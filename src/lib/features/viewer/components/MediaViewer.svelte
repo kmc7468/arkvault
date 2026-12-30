@@ -5,9 +5,14 @@
   import { page } from "$app/state";
   import { getFileDownloadState, isFileDownloading } from "#lib/client/transfer/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
-  import { CategoryCreateModal } from "#lib/features/filesystem/components/index.ts";
+  import {
+    CategoryCreateModal,
+    CategoryRemoveModal,
+    FileMenu,
+  } from "#lib/features/filesystem/components/index.ts";
   import {
     createCategory,
+    getDirectoryId,
     getRenditionState,
     setFileFavorite,
     uploadFileThumbnail,
@@ -28,9 +33,6 @@
     type Motion,
   } from "#lib/ui/index.ts";
   import { formatDateTime } from "#lib/utils/index.ts";
-  import CategoryRemoveModal from "../CategoryRemoveModal.svelte";
-  import TopBarMenu from "../TopBarMenu.svelte";
-  import { getDirectoryId } from "../directory-id.ts";
   import Filmstrip from "./Filmstrip.svelte";
   import InfoPanel from "./InfoPanel.svelte";
   import Slide from "./Slide.svelte";
@@ -444,7 +446,7 @@
     <!-- Prevents the slide from being tapped -->
     <div class="absolute inset-0"></div>
     <div class="absolute inset-x-0 top-14" data-viewer-fading>
-      <TopBarMenu
+      <FileMenu
         bind:isOpen={isMenuOpen}
         {directoryId}
         onThumbnailClick={slideActions?.onThumbnailClick}
