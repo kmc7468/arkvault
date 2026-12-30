@@ -37,7 +37,7 @@ export const isChunkUploaded = (bitmap: Buffer, chunkIndex: number) => {
 
 const withReservedFile = async <T>(
   kind: "library" | "thumbnails",
-  userId: number,
+  userId: Uuid,
   callback: (path: string) => Promise<T>,
 ) => {
   const path = await reserveFile(kind, userId);
@@ -50,7 +50,7 @@ const withReservedFile = async <T>(
 };
 
 export const startFileUpload = async (params: {
-  userId: number;
+  userId: Uuid;
   totalChunks: number;
   parentId: DirectoryId;
   mekVersion: number;
@@ -89,7 +89,7 @@ export const startFileUpload = async (params: {
   });
 };
 
-export const startFileThumbnailUpload = async (userId: number, fileId: Uuid, dekVersion: Date) => {
+export const startFileThumbnailUpload = async (userId: Uuid, fileId: Uuid, dekVersion: Date) => {
   return await withReservedFile("thumbnails", userId, async (path) => {
     const id = crypto.randomUUID();
     await transaction(async (trx) => {
@@ -111,7 +111,7 @@ export const startFileThumbnailUpload = async (userId: number, fileId: Uuid, dek
 const renditionAlreadyExistsError = () => new AppError("CONFLICT", "Rendition already exists");
 
 export const startVideoRenditionUpload = async (params: {
-  userId: number;
+  userId: Uuid;
   fileId: Uuid;
   dekVersion: Date;
   totalChunks: number;
@@ -137,7 +137,7 @@ export const startVideoRenditionUpload = async (params: {
 };
 
 export const uploadChunk = async (
-  userId: number,
+  userId: Uuid,
   sessionId: Uuid,
   chunkIndex: number,
   encChunkStream: Readable,
@@ -169,7 +169,7 @@ export const uploadChunk = async (
 };
 
 const getCompletedUploadSession = async <T extends "file" | "thumbnail" | "rendition">(
-  userId: number,
+  userId: Uuid,
   uploadId: Uuid,
   type: T,
 ) => {
@@ -200,7 +200,7 @@ const ensureContentHash = async (uploadId: Uuid, path: string, encContentHash: s
 };
 
 export const completeFileUpload = async (
-  userId: number,
+  userId: Uuid,
   uploadId: Uuid,
   contentHmac: string | null,
   encContentHash: string,
@@ -245,7 +245,7 @@ export const completeFileUpload = async (
   });
 };
 
-export const completeFileThumbnailUpload = async (userId: number, uploadId: Uuid) => {
+export const completeFileThumbnailUpload = async (userId: Uuid, uploadId: Uuid) => {
   await getCompletedUploadSession(userId, uploadId, "thumbnail");
 
   await transaction(async (trx) => {
@@ -265,7 +265,7 @@ export const completeFileThumbnailUpload = async (userId: number, uploadId: Uuid
 };
 
 export const completeVideoRenditionUpload = async (
-  userId: number,
+  userId: Uuid,
   uploadId: Uuid,
   encContentHash: string,
   codecs: { videoCodec: string; audioCodec: string | null },

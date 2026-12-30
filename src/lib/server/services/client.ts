@@ -15,7 +15,7 @@ export const createChallenge = async (
 };
 
 export const verifyChallengeAnswer = async (
-  challenge: { clientId: number; answer: string } | null,
+  challenge: { clientId: Uuid; answer: string } | null,
   answerSig: string,
 ) => {
   if (!challenge) {
@@ -33,7 +33,7 @@ export const verifyChallengeAnswer = async (
   return client;
 };
 
-const addExistingClient = async (userId: number, clientId: number) => {
+const addExistingClient = async (userId: Uuid, clientId: Uuid) => {
   try {
     await ClientRepo.createUserClient(db, userId, clientId);
   } catch (e) {
@@ -44,7 +44,7 @@ const addExistingClient = async (userId: number, clientId: number) => {
   }
 };
 
-const addNewClient = async (userId: number, encPubKey: string, sigPubKey: string) => {
+const addNewClient = async (userId: Uuid, encPubKey: string, sigPubKey: string) => {
   if (encPubKey === sigPubKey) {
     throw new AppError("BAD_REQUEST", "Same public keys");
   } else if (!verifyPubKey(encPubKey) || !verifyPubKey(sigPubKey)) {
@@ -76,7 +76,7 @@ const addNewClient = async (userId: number, encPubKey: string, sigPubKey: string
 };
 
 export const registerClient = async (
-  userId: number,
+  userId: Uuid,
   ip: string,
   encPubKey: string,
   sigPubKey: string,
@@ -103,7 +103,7 @@ export const registerClient = async (
 };
 
 export const verifyClient = async (
-  userId: number,
+  userId: Uuid,
   ip: string,
   challengeId: Uuid,
   answerSig: string,

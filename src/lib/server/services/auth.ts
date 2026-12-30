@@ -30,7 +30,7 @@ export const logout = async (sessionId: string) => {
 };
 
 export const changePassword = async (
-  userId: number,
+  userId: Uuid,
   sessionId: string,
   oldPassword: string,
   newPassword: string,
@@ -56,7 +56,7 @@ export const changePassword = async (
 };
 
 export const requestSessionUpgrade = async (
-  userId: number,
+  userId: Uuid,
   sessionId: string,
   ip: string,
   encPubKey: string,
@@ -92,7 +92,7 @@ export const requestSessionUpgrade = async (
 };
 
 export const verifySessionUpgrade = async (
-  userId: number,
+  userId: Uuid,
   sessionId: string,
   ip: string,
   challengeId: Uuid,

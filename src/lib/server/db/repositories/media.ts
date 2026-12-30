@@ -18,7 +18,7 @@ export interface VideoRendition {
   createdAt: Date;
 }
 
-export const getFileThumbnail = async (executor: Executor, userId: number, fileId: Uuid) => {
+export const getFileThumbnail = async (executor: Executor, userId: Uuid, fileId: Uuid) => {
   const thumbnail = await executor
     .selectFrom("thumbnail")
     .innerJoin("file", "thumbnail.file_id", "file.id")
@@ -68,7 +68,7 @@ export const upsertFileThumbnail = async (
     .execute();
 };
 
-export const getVideoRendition = async (executor: Executor, userId: number, fileId: Uuid) => {
+export const getVideoRendition = async (executor: Executor, userId: Uuid, fileId: Uuid) => {
   const rendition = await executor
     .selectFrom("video_rendition")
     .innerJoin("file", "video_rendition.file_id", "file.id")

@@ -5,7 +5,7 @@ import type { Ciphertext, UploadSessionTable } from "../schema/index.ts";
 
 interface BaseUploadSession {
   id: Uuid;
-  userId: number;
+  userId: Uuid;
   path: string;
   bitmap: Buffer;
   totalChunks: number;
@@ -153,7 +153,7 @@ const toUploadSession = (session: Selectable<UploadSessionTable>): UploadSession
   }
 };
 
-const selectActiveUploadSession = (executor: Executor, sessionId: Uuid, userId: number) =>
+const selectActiveUploadSession = (executor: Executor, sessionId: Uuid, userId: Uuid) =>
   executor
     .selectFrom("upload_session")
     .selectAll()
@@ -162,12 +162,12 @@ const selectActiveUploadSession = (executor: Executor, sessionId: Uuid, userId: 
     .where("expires_at", ">", new Date())
     .limit(1);
 
-export const getUploadSession = async (executor: Executor, sessionId: Uuid, userId: number) => {
+export const getUploadSession = async (executor: Executor, sessionId: Uuid, userId: Uuid) => {
   const session = await selectActiveUploadSession(executor, sessionId, userId).executeTakeFirst();
   return session ? toUploadSession(session) : null;
 };
 
-export const lockUploadSession = async (trx: Tx, sessionId: Uuid, userId: number) => {
+export const lockUploadSession = async (trx: Tx, sessionId: Uuid, userId: Uuid) => {
   const session = await selectActiveUploadSession(trx, sessionId, userId)
     .forUpdate()
     .executeTakeFirst();

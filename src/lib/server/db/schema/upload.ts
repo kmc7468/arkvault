@@ -4,7 +4,7 @@ import type { Ciphertext } from "./utils.ts";
 export interface UploadSessionTable {
   id: Uuid;
   type: "file" | "thumbnail" | "rendition";
-  user_id: number;
+  user_id: Uuid;
   path: string;
   bitmap: Buffer;
   total_chunks: number;

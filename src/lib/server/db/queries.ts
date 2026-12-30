@@ -14,7 +14,7 @@ export const parentIdOperator = (parentId: DirectoryId | CategoryId) => {
 // The trees are empty if `rootId` is "root" and if `inFavorites` is false, respectively
 export const withDirectoryTrees = (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   { rootId, inFavorites }: { rootId: DirectoryId; inFavorites: boolean },
 ) => {
   return executor

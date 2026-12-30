@@ -1,6 +1,8 @@
 import { Kysely, sql } from "kysely";
 
 const TABLES = [
+  "user",
+  "client",
   "directory",
   "file",
   "category",
@@ -16,25 +18,26 @@ const changeIdType = async (db: Kysely<any>, type: "uuid" | "integer") => {
     target: string;
     isNotNull: boolean;
   }>`
-    SELECT conrelid::regclass::text AS "table", attname AS "column",
-      confrelid::regclass::text AS "target", attnotnull AS "isNotNull"
-    FROM pg_constraint JOIN pg_attribute ON attrelid = conrelid AND attnum = conkey[1]
-    WHERE contype = 'f' AND confrelid::regclass::text IN (${sql.join(TABLES)})
+    SELECT source.relname AS "table", attname AS "column", target.relname AS "target",
+      attnotnull AS "isNotNull"
+    FROM pg_constraint
+      JOIN pg_class source ON source.oid = conrelid
+      JOIN pg_class target ON target.oid = confrelid
+      JOIN pg_attribute ON attrelid = conrelid AND attnum = conkey[1]
+    WHERE contype = 'f' AND target.relname IN (${sql.join(TABLES)})
   `.execute(db);
 
-  // Dropped together with the columns, so they must be restored
   const columns = [
     ...TABLES.map((table) => sql`(${table}, 'id')`),
     ...references.map(({ table, column }) => sql`(${table}, ${column})`),
   ];
   const { rows: constraints } = await sql<{ table: string; name: string; definition: string }>`
-    SELECT conrelid::regclass::text AS "table", conname AS "name",
-      pg_get_constraintdef(c.oid) AS "definition"
-    FROM pg_constraint c
+    SELECT relname AS "table", conname AS "name", pg_get_constraintdef(c.oid) AS "definition"
+    FROM pg_constraint c JOIN pg_class ON pg_class.oid = conrelid
     WHERE contype IN ('p', 'u', 'c', 'f') AND EXISTS (
       SELECT FROM pg_attribute
       WHERE attrelid = conrelid AND attnum = ANY(conkey)
-        AND (conrelid::regclass::text, attname) IN (${sql.join(columns)})
+        AND (relname, attname) IN (${sql.join(columns)})
     )
     ORDER BY contype = 'f' -- Foreign keys require the primary keys
   `.execute(db);
@@ -60,6 +63,9 @@ const changeIdType = async (db: Kysely<any>, type: "uuid" | "integer") => {
     `.execute(db);
   }
 
+  for (const { table, name } of constraints.toReversed()) {
+    await db.schema.alterTable(table).dropConstraint(name).execute();
+  }
   for (const { table, column, isNotNull } of references) {
     await db.schema.alterTable(table).dropColumn(column).execute();
     await db.schema.alterTable(table).renameColumn(`new_${column}`, column).execute();

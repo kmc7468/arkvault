@@ -1,7 +1,7 @@
 import { DirectoryRepo, FileRepo, db } from "#lib/server/db/index.ts";
 
 export const search = async (
-  userId: number,
+  userId: Uuid,
   filters: {
     ancestorId: DirectoryId;
     inFavorites: boolean;

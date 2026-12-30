@@ -4,7 +4,7 @@ import type { Ciphertext } from "./utils.ts";
 export interface CategoryTable {
   id: Generated<Uuid>;
   parent_id: Uuid | null;
-  user_id: number;
+  user_id: Uuid;
   master_encryption_key_version: number;
   encrypted_data_encryption_key: string; // Base64
   data_encryption_key_version: Date;

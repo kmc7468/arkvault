@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { appRouter } from "#trpc/router.server.ts";
 import { createDirectory, createUser, resetDatabase } from "../helpers/database.ts";
 
-const createCaller = (userId: number, clientId?: number) =>
+const createCaller = (userId: Uuid, clientId?: Uuid) =>
   appRouter.createCaller({
     locals: { ip: "127.0.0.1", userAgent: "test", session: { id: "session", userId, clientId } },
   } as RequestEvent);

@@ -1,6 +1,6 @@
 import type { Executor, Tx } from "../executor.ts";
 
-export const lockActiveMekVersion = async (trx: Tx, userId: number) => {
+export const lockActiveMekVersion = async (trx: Tx, userId: Uuid) => {
   const mek = await trx
     .selectFrom("master_encryption_key")
     .select("version")
@@ -14,8 +14,8 @@ export const lockActiveMekVersion = async (trx: Tx, userId: number) => {
 
 export const createInitialMek = async (
   trx: Tx,
-  userId: number,
-  clientId: number,
+  userId: Uuid,
+  clientId: Uuid,
   encMek: string,
   encMekSig: string,
 ) => {
@@ -36,11 +36,7 @@ export const createInitialMek = async (
   return { version: 1 };
 };
 
-export const getAllValidClientMeks = async (
-  executor: Executor,
-  userId: number,
-  clientId: number,
-) => {
+export const getAllValidClientMeks = async (executor: Executor, userId: Uuid, clientId: Uuid) => {
   const clientMeks = await executor
     .selectFrom("client_master_encryption_key")
     .innerJoin("master_encryption_key", (join) =>

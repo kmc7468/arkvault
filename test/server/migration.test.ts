@@ -99,6 +99,32 @@ const getRelations = async () => {
       FROM video_rendition r LEFT JOIN file f ON r.file_id = f.id
     UNION ALL SELECT 'upload_session', s.path, concat(${name("d")}, '/', ${name("f")})
       FROM upload_session s LEFT JOIN directory d ON s.parent_id = d.id LEFT JOIN file f ON s.file_id = f.id
+    UNION ALL SELECT 'owner', ${name("d")}, u.email
+      FROM directory d JOIN "user" u ON d.user_id = u.id
+    UNION ALL SELECT 'owner', ${name("f")}, u.email
+      FROM file f JOIN "user" u ON f.user_id = u.id
+    UNION ALL SELECT 'owner', ${name("c")}, u.email
+      FROM category c JOIN "user" u ON c.user_id = u.id
+    UNION ALL SELECT 'upload_session_owner', s.path, u.email
+      FROM upload_session s JOIN "user" u ON s.user_id = u.id
+    UNION ALL SELECT 'user_client', u.email, c.encryption_public_key
+      FROM user_client uc JOIN "user" u ON uc.user_id = u.id JOIN client c ON uc.client_id = c.id
+    UNION ALL SELECT 'user_client_challenge', concat(x.answer, '/', u.email), c.encryption_public_key
+      FROM user_client_challenge x JOIN "user" u ON x.user_id = u.id JOIN client c ON x.client_id = c.id
+    UNION ALL SELECT 'session', concat(s.id, '/', u.email), c.encryption_public_key
+      FROM session s JOIN "user" u ON s.user_id = u.id LEFT JOIN client c ON s.client_id = c.id
+    UNION ALL SELECT 'session_upgrade_challenge', x.answer, c.encryption_public_key
+      FROM session_upgrade_challenge x JOIN client c ON x.client_id = c.id
+    UNION ALL SELECT 'mek', concat(m.version, '/', m.state), u.email
+      FROM master_encryption_key m JOIN "user" u ON m.user_id = u.id
+    UNION ALL SELECT 'mek_log', concat(l.action, '/', u.email), c.encryption_public_key
+      FROM master_encryption_key_log l JOIN "user" u ON l.user_id = u.id LEFT JOIN client c ON l.action_by = c.id
+    UNION ALL SELECT 'client_mek', concat(m.encrypted_key, '/', u.email), c.encryption_public_key
+      FROM client_master_encryption_key m JOIN "user" u ON m.user_id = u.id JOIN client c ON m.client_id = c.id
+    UNION ALL SELECT 'hsk', h.encrypted_key, u.email
+      FROM hmac_secret_key h JOIN "user" u ON h.user_id = u.id
+    UNION ALL SELECT 'hsk_log', concat(l.action, '/', u.email), c.encryption_public_key
+      FROM hmac_secret_key_log l JOIN "user" u ON l.user_id = u.id LEFT JOIN client c ON l.action_by = c.id
     ORDER BY source, name, target
   `.execute(db);
   return rows;
@@ -106,17 +132,45 @@ const getRelations = async () => {
 
 const seed = async () => {
   const now = new Date();
-  const { id: userId } = await insert("user", { email: "a@b.c", nickname: "a", password: "p" });
+  // The user and the client have different integers as their IDs
+  await insert("user", { email: "other", nickname: "other", password: "p" });
+  const { id: userId } = await insert("user", { email: "user", nickname: "user", password: "p" });
   const { id: clientId } = await insert("client", {
     encryption_public_key: "enc",
     signature_public_key: "sig",
   });
+  await insert("client", { encryption_public_key: "enc2", signature_public_key: "sig2" });
   await insert("user_client", { user_id: userId, client_id: clientId });
-  await insert("master_encryption_key", { user_id: userId, version: 1, state: "active" });
-  await insert("session", { id: "session", user_id: userId, created_at: now, last_used_at: now });
+  await insert("session", { id: "session1", user_id: userId, created_at: now, last_used_at: now });
+  await insert("session", {
+    id: "session2",
+    user_id: userId,
+    client_id: clientId,
+    created_at: now,
+    last_used_at: now,
+  });
   const challenge = { client_id: clientId, answer: "answer", allowed_ip: "ip", expires_at: now };
   await insert("user_client_challenge", { ...challenge, user_id: userId });
-  await insert("session_upgrade_challenge", { ...challenge, session_id: "session" });
+  await insert("session_upgrade_challenge", { ...challenge, session_id: "session1" });
+
+  await insert("master_encryption_key", { user_id: userId, version: 1, state: "active" });
+  await insert("client_master_encryption_key", {
+    user_id: userId,
+    client_id: clientId,
+    version: 1,
+    encrypted_key: "mek",
+    encrypted_key_signature: "sig",
+  });
+  await insert("hmac_secret_key", {
+    user_id: userId,
+    version: 1,
+    state: "active",
+    master_encryption_key_version: 1,
+    encrypted_key: "hsk",
+  });
+  const log = { user_id: userId, timestamp: now, action: "create", action_by: clientId };
+  await insert("master_encryption_key_log", { ...log, master_encryption_key_version: 1 });
+  await insert("hmac_secret_key_log", { ...log, hmac_secret_key_version: 1 });
 
   const createFile = (name: string, parentId: number | null) =>
     insert("file", {
@@ -187,6 +241,8 @@ describe("ChangeIdsToUuid", () => {
     expect(newSchema.constraints).toEqual(oldSchema.constraints);
 
     for (const table of [
+      "user",
+      "client",
       "directory",
       "file",
       "category",

@@ -13,7 +13,7 @@ import { toCategory } from "./category.ts";
 export interface File {
   id: Uuid;
   parentId: DirectoryId;
-  userId: number;
+  userId: Uuid;
   path: string;
   mekVersion: number;
   encDek: string;
@@ -74,7 +74,7 @@ export const createFile = async (executor: Executor, params: NewFile) => {
   return { id };
 };
 
-export const getFile = async (executor: Executor, userId: number, fileId: Uuid) => {
+export const getFile = async (executor: Executor, userId: Uuid, fileId: Uuid) => {
   const file = await executor
     .selectFrom("file")
     .selectAll()
@@ -85,7 +85,7 @@ export const getFile = async (executor: Executor, userId: number, fileId: Uuid) 
   return file ? toFile(file) : null;
 };
 
-export const lockFile = async (trx: Tx, userId: number, fileId: Uuid) => {
+export const lockFile = async (trx: Tx, userId: Uuid, fileId: Uuid) => {
   const file = await trx
     .selectFrom("file")
     .select("id")
@@ -99,7 +99,7 @@ export const lockFile = async (trx: Tx, userId: number, fileId: Uuid) => {
 
 export const lockFileDekVersion = async (
   trx: Tx,
-  userId: number,
+  userId: Uuid,
   fileId: Uuid,
   mode: "share" | "update" = "share",
 ) => {
@@ -120,7 +120,7 @@ const selectFilesForDeletion = (trx: Tx) =>
     .select(["file.id", "file.path", "thumbnail.path as thumbnailPath"])
     .forUpdate("file");
 
-export const lockFileForDeletion = async (trx: Tx, userId: number, fileId: Uuid) => {
+export const lockFileForDeletion = async (trx: Tx, userId: Uuid, fileId: Uuid) => {
   return await selectFilesForDeletion(trx)
     .where("file.id", "=", fileId)
     .where("file.user_id", "=", userId)
@@ -136,7 +136,7 @@ export const lockFilesInDirectoriesForDeletion = async (trx: Tx, directoryIds: U
 
 export const getAllFilesByParent = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   parentId: DirectoryId,
 ) => {
   const files = await executor
@@ -150,7 +150,7 @@ export const getAllFilesByParent = async (
 
 export const getAllFilesByCategory = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   categoryId: Uuid,
   recurse: boolean,
 ) => {
@@ -185,7 +185,7 @@ export const getAllFilesByCategory = async (
   }));
 };
 
-export const getAllFileIds = async (executor: Executor, userId: number) => {
+export const getAllFileIds = async (executor: Executor, userId: Uuid) => {
   const files = await executor
     .selectFrom("file")
     .select("id")
@@ -194,7 +194,7 @@ export const getAllFileIds = async (executor: Executor, userId: number) => {
   return files.map(({ id }) => id);
 };
 
-export const getFilesWithoutThumbnail = async (executor: Executor, userId: number, limit = 100) => {
+export const getFilesWithoutThumbnail = async (executor: Executor, userId: Uuid, limit = 100) => {
   const files = await executor
     .selectFrom("file")
     .selectAll()
@@ -220,7 +220,7 @@ export const getFilesWithoutThumbnail = async (executor: Executor, userId: numbe
 
 export const getAllFileIdsByContentHmac = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   hskVersion: number,
   contentHmac: string,
 ) => {
@@ -234,11 +234,7 @@ export const getAllFileIdsByContentHmac = async (
   return files.map(({ id }) => id);
 };
 
-export const getFilesWithCategories = async (
-  executor: Executor,
-  userId: number,
-  fileIds: Uuid[],
-) => {
+export const getFilesWithCategories = async (executor: Executor, userId: Uuid, fileIds: Uuid[]) => {
   const files = await executor
     .selectFrom("file")
     .selectAll()
@@ -260,7 +256,7 @@ export const getFilesWithCategories = async (
   }));
 };
 
-export const getAllFavoriteFiles = async (executor: Executor, userId: number) => {
+export const getAllFavoriteFiles = async (executor: Executor, userId: Uuid) => {
   const files = await executor
     .selectFrom("file")
     .selectAll()
@@ -272,7 +268,7 @@ export const getAllFavoriteFiles = async (executor: Executor, userId: number) =>
 
 export const searchFiles = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   filters: {
     ancestorId: DirectoryId;
     inFavorites: boolean;
@@ -363,7 +359,7 @@ export const searchFiles = async (
 
 export const setFileEncName = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   fileId: Uuid,
   dekVersion: Date,
   encName: Ciphertext,
@@ -380,7 +376,7 @@ export const setFileEncName = async (
 
 export const setFileFavorite = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   fileId: Uuid,
   isFavorite: boolean,
 ) => {
