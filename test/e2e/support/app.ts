@@ -152,6 +152,13 @@ export class App {
 
   // Database
 
+  async getUserId() {
+    const { rows } = await this.db.query<{ id: Uuid }>(`SELECT id FROM "user" WHERE email = $1`, [
+      this.email,
+    ]);
+    return rows[0]!.id;
+  }
+
   async getFileIds() {
     const { rows } = await this.db.query<{ id: Uuid; content_type: string }>(
       `SELECT f.id, f.content_type FROM file f JOIN "user" u ON f.user_id = u.id WHERE u.email = $1`,
@@ -165,6 +172,49 @@ export class App {
       fileId,
     ]);
     return rows[0]!.path;
+  }
+
+  // As if it was requested by another device, since the app doesn't know about it
+  async mutate(procedure: string, input: object) {
+    const status = await this.page.evaluate(
+      async ({ procedure, input }) => {
+        const res = await fetch(`/api/trpc/${procedure}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ json: input }),
+        });
+        return res.status;
+      },
+      { procedure, input },
+    );
+    expect(status).toBe(200);
+  }
+
+  // Local database
+
+  async readLocalRows(table: "directory" | "file" | "category" | "categoryPreference") {
+    return await this.page.evaluate(
+      async ({ name, table }) => {
+        const db = await new Promise<IDBDatabase | null>((resolve) => {
+          const request = indexedDB.open(name);
+          request.onupgradeneeded = () => request.transaction!.abort(); // Not created by the app yet
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => resolve(null);
+        });
+        if (!db) return [];
+
+        try {
+          return await new Promise<{ id: Uuid; [key: string]: unknown }[]>((resolve, reject) => {
+            const request = db.transaction(table).objectStore(table).getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error!);
+          });
+        } finally {
+          db.close();
+        }
+      },
+      { name: `Filesystem-${await this.getUserId()}`, table },
+    );
   }
 
   // Service worker and cache

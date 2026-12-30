@@ -59,17 +59,12 @@ test("adds and removes files changed by other devices", async () => {
   const deletedId = await getFileId("2.png");
 
   await page.goto("/home"); // Not to be stored again by the gallery
+  await app.mutate("file.delete", { id: deletedId });
   await page.evaluate(
-    async ({ unknownId, deletedId }) => {
-      await fetch("/api/trpc/file.delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ json: { id: deletedId } }),
-      });
-
+    async ({ unknownId, userId }) => {
       // As if it was uploaded by another device
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open("filesystem");
+        const request = indexedDB.open(`Filesystem-${userId}`);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error!);
       });
@@ -82,9 +77,9 @@ test("adds and removes files changed by other devices", async () => {
 
       const root = await navigator.storage.getDirectory();
       const directory = await root.getDirectoryHandle("thumbnail");
-      await (await directory.getDirectoryHandle("file")).removeEntry(String(unknownId));
+      await (await directory.getDirectoryHandle(userId)).removeEntry(unknownId);
     },
-    { unknownId, deletedId },
+    { unknownId, userId: await app.getUserId() },
   );
 
   await page.goto("/gallery");

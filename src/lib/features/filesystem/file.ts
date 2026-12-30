@@ -44,7 +44,7 @@ const cache = new FilesystemCache<Uuid, MaybeFileInfo>({
       return storeToIndexedDB(await toFileWithCategoriesInfo(await trpc.file.get.query({ id })));
     } catch (e) {
       if (isTRPCClientError(e) && e.data?.code === "NOT_FOUND") {
-        await IndexedDB.deleteFileInfo(id);
+        await IndexedDB.bulkDeleteFileInfos([id]);
         return { id, exists: false as const };
       }
       throw e;
@@ -74,34 +74,15 @@ const cache = new FilesystemCache<Uuid, MaybeFileInfo>({
 });
 
 const storeToIndexedDB = (info: FileInfo) => {
-  void IndexedDB.storeFileInfo({
-    ...info,
-    categoryIds: info.categories.map(({ id }) => id),
-  });
-
-  info.categories.forEach((category) => {
-    void IndexedDB.storeCategoryInfo(category);
-  });
-
+  bulkStoreToIndexedDB([info]);
   return { ...info, exists: true as const };
 };
 
 const bulkStoreToIndexedDB = (infos: FileInfo[]) => {
-  // TODO: Bulk Upsert
-  infos.forEach((info) => {
-    void IndexedDB.storeFileInfo({
-      ...info,
-      categoryIds: info.categories.map(({ id }) => id),
-    });
-  });
-
-  // TODO: Bulk Upsert
-  new Map(
-    infos.flatMap(({ categories }) => categories).map((category) => [category.id, category]),
-  ).forEach((category) => {
-    void IndexedDB.storeCategoryInfo(category);
-  });
-
+  void IndexedDB.storeFileInfos(
+    infos.map((info) => ({ ...info, categoryIds: info.categories.map(({ id }) => id) })),
+    infos.flatMap(({ categories }) => categories),
+  );
   return infos.map((info) => [info.id, { ...info, exists: true }] as const);
 };
 
@@ -110,12 +91,12 @@ export const getFileInfo = (id: Uuid, options?: { serverResponse?: FileDto }) =>
   return cache.get(id, {
     fetchFromServer:
       serverResponse &&
-      (async (cachedValue) =>
-        storeToIndexedDB({
-          categories: [],
-          ...cachedValue,
-          ...(await toFileInfo(serverResponse)),
-        })),
+      (async (cachedValue) => {
+        // The response doesn't have the categories
+        const info = await toFileInfo(serverResponse);
+        void IndexedDB.storeFileInfos([info]);
+        return { ...info, exists: true as const, categories: cachedValue?.categories ?? [] };
+      }),
   });
 };
 
@@ -177,6 +158,7 @@ export const deleteFile = async (file: { id: Uuid; parentId: DirectoryId }) => {
   await trpc.file.delete.mutate({ id: file.id });
   cancelRendition(file.id);
   cache.evict(file.id);
+  void IndexedDB.bulkDeleteFileInfos([file.id]);
   invalidateDirectory(file.parentId);
 
   await Promise.all([deleteFileCache(file.id), deleteFileThumbnailCache(file.id)]);
@@ -196,14 +178,6 @@ export const setFileFavorite = async (
 };
 
 export const getRecentMediaFileInfos = async (limit: number) => {
-  const files = (await IndexedDB.getAllFileInfos())
-    .filter(
-      ({ contentType }) => contentType.startsWith("image/") || contentType.startsWith("video/"),
-    )
-    .sort(
-      (a, b) =>
-        (b.createdAt ?? b.lastModifiedAt).getTime() - (a.createdAt ?? a.lastModifiedAt).getTime(),
-    )
-    .slice(0, limit);
+  const files = await IndexedDB.getRecentMediaFileInfos(limit);
   return [...cache.prime(await toLocalFileInfos(files)).values()].filter((file) => file.exists);
 };

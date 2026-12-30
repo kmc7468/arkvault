@@ -9,29 +9,11 @@ import type { CategoryInfo, DataKey, LocalCategoryInfo, MaybeCategoryInfo } from
 
 const cache = new FilesystemCache<CategoryId, MaybeCategoryInfo>({
   async fetchFromIndexedDB(id) {
-    const [category, subCategories] = await Promise.all([
+    const [category, preference, subCategories] = await Promise.all([
       id !== "root" ? IndexedDB.getCategoryInfo(id) : undefined,
+      id !== "root" ? IndexedDB.getCategoryPreference(id) : undefined,
       IndexedDB.getCategoryInfos(id),
     ]);
-    const files = category?.files
-      ? await Promise.all(
-          category.files.map(async (file) => {
-            const fileInfo = await IndexedDB.getFileInfo(file.id);
-            return fileInfo
-              ? {
-                  id: file.id,
-                  parentId: fileInfo.parentId,
-                  contentType: fileInfo.contentType,
-                  name: fileInfo.name,
-                  createdAt: fileInfo.createdAt,
-                  lastModifiedAt: fileInfo.lastModifiedAt,
-                  isFavorite: fileInfo.isFavorite,
-                  isRecursive: file.isRecursive,
-                }
-              : undefined;
-          }),
-        )
-      : undefined;
 
     if (id === "root") {
       return {
@@ -40,19 +22,23 @@ const cache = new FilesystemCache<CategoryId, MaybeCategoryInfo>({
         subCategories,
       };
     } else if (category) {
+      const categoryFiles = category.files ?? [];
+      const files = await IndexedDB.bulkGetFileInfos(categoryFiles.map(({ id }) => id));
       return {
         id,
         exists: true,
         parentId: category.parentId,
         name: category.name,
         subCategories,
-        files: files?.filter((file) => !!file) ?? [],
-        isFileRecursive: category.isFileRecursive ?? false,
+        files: files.flatMap((file, i) =>
+          file ? [{ ...file, isRecursive: categoryFiles[i]!.isRecursive }] : [],
+        ),
+        isFileRecursive: preference?.isFileRecursive ?? false,
       };
     }
   },
 
-  async fetchFromServer(id, cachedInfo) {
+  async fetchFromServer(id) {
     try {
       const category = await trpc.category.get.query({ id, recurse: true });
       const [subCategories, files, metadata] = await Promise.all([
@@ -66,13 +52,15 @@ const cache = new FilesystemCache<CategoryId, MaybeCategoryInfo>({
         category.metadata && toCategoryInfo(category.metadata),
       ]);
 
+      // May have been changed during the request
+      const preference = id !== "root" ? await IndexedDB.getCategoryPreference(id) : undefined;
       return storeToIndexedDB(
         metadata
           ? {
               ...metadata,
               subCategories,
               files,
-              isFileRecursive: cachedInfo?.isFileRecursive ?? false,
+              isFileRecursive: preference?.isFileRecursive ?? false,
             }
           : { id: "root", subCategories },
       );
@@ -87,25 +75,7 @@ const cache = new FilesystemCache<CategoryId, MaybeCategoryInfo>({
 });
 
 const storeToIndexedDB = (info: CategoryInfo) => {
-  if (info.id !== "root") {
-    void IndexedDB.storeCategoryInfo(info);
-
-    // TODO: Bulk Upsert
-    new Map(info.files.map((file) => [file.id, file])).forEach((file) => {
-      void IndexedDB.storeFileInfo(file);
-    });
-  }
-
-  // TODO: Bulk Upsert
-  info.subCategories.forEach((category) => {
-    void IndexedDB.storeCategoryInfo(category);
-  });
-
-  void IndexedDB.deleteDanglingCategoryInfos(
-    info.id,
-    new Set(info.subCategories.map(({ id }) => id)),
-  );
-
+  void IndexedDB.storeCategoryListing(info, info.subCategories, info.files ?? []);
   return { ...info, exists: true as const };
 };
 
@@ -146,6 +116,7 @@ export const renameCategory = async (
 export const deleteCategory = async (category: { id: Uuid; parentId: CategoryId }) => {
   await trpc.category.delete.mutate({ id: category.id });
   cache.evict(category.id);
+  void IndexedDB.deleteCategoryInfo(category.id);
   invalidateCategory(category.parentId);
 };
 
@@ -164,5 +135,5 @@ export const removeFileFromCategory = async (fileId: Uuid, categoryId: Uuid) => 
 // Local preference
 export const setCategoryFileRecursive = async (category: LocalCategoryInfo, value: boolean) => {
   category.isFileRecursive = value;
-  await IndexedDB.updateCategoryInfo(category.id, { isFileRecursive: value });
+  await IndexedDB.storeCategoryPreference({ id: category.id, isFileRecursive: value });
 };

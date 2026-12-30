@@ -180,7 +180,7 @@ test("stays in the app when a download fails", async () => {
   await page.evaluate(
     () =>
       new Promise((resolve) => {
-        indexedDB.open("cacheIndex").onsuccess = ({ target }) => {
+        indexedDB.open("CacheIndex").onsuccess = ({ target }) => {
           const db = (target as IDBOpenDBRequest).result;
           const trx = db.transaction("fileCache", "readwrite");
           trx.objectStore("fileCache").clear();

@@ -1,11 +1,13 @@
+import { getActiveUserId } from "#lib/client/active-user.ts";
 import {
   createUploadFileCache,
   deleteFileCache,
   deleteFileThumbnailCache,
+  getCachedThumbnailFileIds,
+  getFileCacheIndex,
   storeFileThumbnailCache,
 } from "#lib/client/cache/index.ts";
 import { prepareFileDecryption, saveDecryptedFile } from "#lib/client/service-worker.ts";
-import { getAllFileInfos } from "#lib/client/storage/indexed-db/index.ts";
 import { uploadBlob } from "#lib/client/transfer/chunked-upload.ts";
 import { uploadThumbnail } from "#lib/client/transfer/thumbnail-upload.ts";
 import { getChunkCount } from "#lib/shared/format/index.ts";
@@ -27,7 +29,7 @@ export const getFileStreamUrl = async ({ id, isLegacy, dataKey, contentType }: S
 
   return await prepareFileDecryption(
     { fileId: id, variant: "original" },
-    { isLegacy: !!isLegacy, dataKey: dataKey.key, contentType },
+    { userId: getActiveUserId(), isLegacy: !!isLegacy, dataKey: dataKey.key, contentType },
   );
 };
 
@@ -42,7 +44,12 @@ export const getVideoRenditionStreamUrl = async ({ id, dataKey }: StreamableFile
     rendition &&
     (await prepareFileDecryption(
       { fileId: id, variant: "rendition" },
-      { isLegacy: false, dataKey: dataKey.key, contentType: rendition.contentType },
+      {
+        userId: getActiveUserId(),
+        isLegacy: false,
+        dataKey: dataKey.key,
+        contentType: rendition.contentType,
+      },
     ))
   );
 };
@@ -71,7 +78,7 @@ export const uploadVideoRendition = async (
     contentType: "video/mp4",
   });
 
-  const cache = createUploadFileCache(rendition.size);
+  const cache = createUploadFileCache(getActiveUserId(), rendition.size);
   try {
     const { encContentHash } = await uploadBlob(uploadId, rendition, dataKey.key, {
       onProgress: ({ progress }) => onProgress?.(progress),
@@ -88,12 +95,15 @@ export const uploadVideoRendition = async (
 
 // Files may be deleted on other devices
 export const cleanupDeletedFileCaches = async () => {
-  const liveFiles = new Set(await trpc.file.list.query());
-  const maybeCachedFiles = await getAllFileInfos();
+  const liveFileIds = new Set(await trpc.file.list.query());
+  const cachedFileIds = new Set([
+    ...(await getFileCacheIndex(getActiveUserId())).map(({ fileId }) => fileId),
+    ...(await getCachedThumbnailFileIds()),
+  ]);
 
   await Promise.all(
-    maybeCachedFiles
-      .filter(({ id }) => !liveFiles.has(id))
-      .flatMap(({ id }) => [deleteFileCache(id), deleteFileThumbnailCache(id)]),
+    [...cachedFileIds]
+      .filter((id) => !liveFileIds.has(id))
+      .flatMap((id) => [deleteFileCache(id), deleteFileThumbnailCache(id)]),
   );
 };

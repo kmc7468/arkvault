@@ -22,6 +22,7 @@ export const parseDecryptedFileUrl = (pathname: string): FileContentId | null =>
 export const MAX_PREPARED_FILES = 32;
 
 export interface FileMetadata {
+  userId: Uuid;
   isLegacy: boolean;
   dataKey: CryptoKey;
   // Fetched by the worker when needed

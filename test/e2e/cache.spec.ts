@@ -160,7 +160,7 @@ test("deletes legacy caches and stale upload directories on startup", async () =
   await expect.poll(() => app.listUploadCaches()).toEqual([expect.stringMatching(/-fresh$/)]);
 });
 
-test("deletes data keyed by integer IDs, but keeps the keys", async () => {
+test("deletes databases and caches keyed by integer IDs, but keeps the keys", async () => {
   const { page } = app;
 
   // Prevent the app from opening the databases before they are replaced by the old ones
@@ -226,39 +226,20 @@ test("deletes data keyed by integer IDs, but keeps the keys", async () => {
 
   const findOldData = () =>
     page.evaluate(async () => {
-      const found: string[] = [];
-      for (const [name, stores] of [
-        ["filesystem", ["directory", "file", "category"]],
-        ["cacheIndex", ["fileCache", "renditionCache"]],
-      ] as const) {
-        const db = await new Promise<IDBDatabase>((resolve, reject) => {
-          const request = indexedDB.open(name);
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = reject;
-        });
-        for (const store of stores) {
-          const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
-            const request = db.transaction(store).objectStore(store).getAllKeys();
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = reject;
-          });
-          if (keys.includes(1)) found.push(`${name}/${store}`);
-        }
-        db.close();
-      }
+      const databases = (await indexedDB.databases()).map(({ name }) => name!);
+      const found = databases.filter((name) => ["filesystem", "cacheIndex"].includes(name));
 
       const root = await navigator.storage.getDirectory();
-      for (const path of ["cache/file", "cache/rendition", "thumbnail/file"]) {
-        const [parent, child] = path.split("/") as [string, string];
-        const directory = await (
-          await root.getDirectoryHandle(parent)
-        ).getDirectoryHandle(child, { create: true });
+      for (const path of ["cache/file", "cache/rendition", "thumbnail"]) {
+        let directory = root;
+        for (const name of path.split("/")) {
+          directory = await directory.getDirectoryHandle(name, { create: true });
+        }
         for await (const name of directory.keys()) {
-          if (name === "1") found.push(path);
+          if (name === "1" || name === "file") found.push(`${path}/${name}`);
         }
       }
       return found;
     });
-  await page.goto("/settings/cache"); // Opens the index of the cached files
   await expect.poll(findOldData).toEqual([]);
 });

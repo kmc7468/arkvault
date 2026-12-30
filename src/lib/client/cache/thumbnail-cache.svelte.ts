@@ -1,5 +1,6 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- Lookup tables of reactive entries */
 import { LRUCache } from "lru-cache";
+import { getActiveUserId } from "#lib/client/active-user.ts";
 import {
   deleteDirectory,
   deleteFile,
@@ -13,6 +14,9 @@ export interface Thumbnail {
   url?: string;
 }
 
+const getDirectoryPath = () => `/thumbnail/${getActiveUserId()}`;
+const getThumbnailPath = (fileId: Uuid) => `${getDirectoryPath()}/${fileId}`;
+
 const getThumbnailUrl = (thumbnailBuffer: ArrayBuffer) => {
   return `data:image/webp;base64,${encodeToBase64(thumbnailBuffer)}`;
 };
@@ -21,7 +25,7 @@ const loadedThumbnails = new LRUCache<Uuid, Thumbnail>({ max: 100 });
 const loadingThumbnails = new Map<Uuid, { thumbnail: Thumbnail; dataKey?: CryptoKey }>();
 
 const fetchFromOpfs = async (fileId: Uuid) => {
-  const thumbnailBuffer = await readFile(`/thumbnail/file/${fileId}`);
+  const thumbnailBuffer = await readFile(getThumbnailPath(fileId));
   if (thumbnailBuffer) {
     return getThumbnailUrl(thumbnailBuffer);
   }
@@ -33,7 +37,7 @@ const fetchFromServer = async (fileId: Uuid, dataKey: CryptoKey) => {
 
   const thumbnailBuffer = await decryptChunk(await res.arrayBuffer(), dataKey);
 
-  void writeFile(`/thumbnail/file/${fileId}`, thumbnailBuffer);
+  void writeFile(getThumbnailPath(fileId), thumbnailBuffer);
   return getThumbnailUrl(thumbnailBuffer);
 };
 
@@ -76,7 +80,7 @@ export const getFileThumbnail = (file: {
 };
 
 export const storeFileThumbnailCache = async (fileId: Uuid, thumbnailBuffer: ArrayBuffer) => {
-  await writeFile(`/thumbnail/file/${fileId}`, thumbnailBuffer);
+  await writeFile(getThumbnailPath(fileId), thumbnailBuffer);
 
   const url = getThumbnailUrl(thumbnailBuffer);
   const thumbnail = loadedThumbnails.get(fileId) ?? loadingThumbnails.get(fileId)?.thumbnail;
@@ -90,19 +94,19 @@ export const storeFileThumbnailCache = async (fileId: Uuid, thumbnailBuffer: Arr
 
 export const deleteFileThumbnailCache = async (fileId: Uuid) => {
   loadedThumbnails.delete(fileId);
-  await deleteFile(`/thumbnail/file/${fileId}`);
+  await deleteFile(getThumbnailPath(fileId));
 };
 
 export const deleteAllFileThumbnailCaches = async () => {
   loadedThumbnails.clear();
-  await deleteDirectory(`/thumbnail/file`);
+  await deleteDirectory(getDirectoryPath());
+};
+
+export const getCachedThumbnailFileIds = async () => {
+  return (await listFileNames(getDirectoryPath())) as Uuid[];
 };
 
 export const cleanupFileThumbnailCaches = async () => {
-  // Caches from when file IDs were integers
-  for (const name of await listFileNames("/thumbnail/file")) {
-    if (/^\d+$/.test(name)) {
-      await deleteFile(`/thumbnail/file/${name}`);
-    }
-  }
+  // Caches from when they were not split by users
+  await deleteDirectory("/thumbnail/file");
 };

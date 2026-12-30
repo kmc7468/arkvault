@@ -1,4 +1,5 @@
 import { limitFunction } from "p-limit";
+import { getActiveUserId } from "#lib/client/active-user.ts";
 import { createUploadFileCache } from "#lib/client/cache/index.ts";
 import { signMessageHmac } from "#lib/client/crypto/hmac.ts";
 import {
@@ -160,7 +161,7 @@ const requestFileUpload = limitFunction(
   ) => {
     state.status = "uploading";
 
-    const cache = createUploadFileCache(file.size);
+    const cache = createUploadFileCache(getActiveUserId(), file.size);
 
     let fileId;
     try {

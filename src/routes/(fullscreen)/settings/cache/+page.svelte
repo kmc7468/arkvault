@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { getActiveUserId } from "#lib/client/active-user.ts";
   import {
     getFileCacheIndex,
     deleteFileCache as doDeleteFileCache,
@@ -26,7 +27,7 @@
   };
 
   onMount(async () => {
-    const indexes = await getFileCacheIndex();
+    const indexes = await getFileCacheIndex(getActiveUserId());
     const infos = await bulkGetFileInfo(indexes.map(({ fileId }) => fileId));
     fileCache = indexes
       .map((index) => ({ index, info: infos.get(index.fileId)! }))

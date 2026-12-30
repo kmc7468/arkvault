@@ -1,4 +1,4 @@
-import { Dexie, type EntityTable } from "dexie";
+import { Dexie, type Table } from "dexie";
 
 interface DirectoryInfo {
   id: Uuid;
@@ -14,6 +14,7 @@ interface FileInfo {
   contentType: string;
   createdAt?: Date;
   lastModifiedAt: Date;
+  mediaDate?: Date; // Only for images and videos
   categoryIds?: Uuid[];
   isFavorite: boolean;
 }
@@ -23,200 +24,240 @@ interface CategoryInfo {
   parentId: CategoryId;
   name: string;
   files?: { id: Uuid; isRecursive: boolean }[];
-  isFileRecursive?: boolean;
 }
 
-const filesystem = new Dexie("filesystem") as Dexie & {
-  directory: EntityTable<DirectoryInfo, "id">;
-  file: EntityTable<FileInfo, "id">;
-  category: EntityTable<CategoryInfo, "id">;
-};
+// Unlike the others, it can't be restored from the server
+interface CategoryPreference {
+  id: Uuid;
+  isFileRecursive: boolean;
+}
 
-filesystem
-  .version(3)
-  .stores({
+const createFilesystem = (userId: Uuid) => {
+  const filesystem = new Dexie(`Filesystem-${userId}`) as Dexie & {
+    directory: Table<DirectoryInfo, Uuid>;
+    file: Table<FileInfo, Uuid>;
+    category: Table<CategoryInfo, Uuid>;
+    categoryPreference: Table<CategoryPreference, Uuid>;
+  };
+
+  filesystem.version(1).stores({
     directory: "id, parentId",
-    file: "id, parentId",
+    file: "id, parentId, mediaDate",
     category: "id, parentId",
-  })
-  .upgrade(async (trx) => {
-    await trx
-      .table("category")
-      .toCollection()
-      .modify((category) => {
-        category.isFileRecursive = false;
-      });
+    categoryPreference: "id",
   });
 
-filesystem.version(4).upgrade(async (trx) => {
-  await Promise.all([
-    trx
-      .table("directory")
-      .toCollection()
-      .modify((directory) => {
-        directory.isFavorite = false;
-      }),
-    trx
-      .table("file")
-      .toCollection()
-      .modify((file) => {
-        file.isFavorite = false;
-      }),
-  ]);
+  return filesystem;
+};
+
+let filesystem: ReturnType<typeof createFilesystem> | undefined;
+
+export const openFilesystem = (userId: Uuid) => {
+  filesystem?.close();
+  filesystem = createFilesystem(userId);
+};
+
+const getFilesystem = () => {
+  if (!filesystem) {
+    throw new Error("Filesystem not opened");
+  }
+  return filesystem;
+};
+
+const toDirectoryRow = ({ id, parentId, name, isFavorite }: DirectoryInfo): DirectoryInfo => ({
+  id,
+  parentId,
+  name,
+  isFavorite,
 });
 
-// IDs were integers before version 5
-filesystem.version(5).upgrade(async (trx) => {
-  await Promise.all([
-    trx.table("directory").clear(),
-    trx.table("file").clear(),
-    trx.table("category").clear(),
-  ]);
+const toFileRow = (file: Omit<FileInfo, "mediaDate">): FileInfo => {
+  const isMedia = file.contentType.startsWith("image/") || file.contentType.startsWith("video/");
+  return {
+    id: file.id,
+    parentId: file.parentId,
+    name: file.name,
+    contentType: file.contentType,
+    createdAt: file.createdAt,
+    lastModifiedAt: file.lastModifiedAt,
+    mediaDate: isMedia ? (file.createdAt ?? file.lastModifiedAt) : undefined,
+    ...(file.categoryIds && { categoryIds: file.categoryIds }),
+    isFavorite: file.isFavorite,
+  };
+};
+
+const toCategoryRow = ({ id, parentId, name, files }: CategoryInfo): CategoryInfo => ({
+  id,
+  parentId,
+  name,
+  ...(files && { files: files.map(({ id, isRecursive }) => ({ id, isRecursive })) }),
 });
+
+// Listings don't have all of the fields, so the missing ones must be kept
+const mergeRows = async <T extends { id: Uuid }>(table: Table<T, Uuid>, rows: T[]) => {
+  const oldRows = await table.bulkGet(rows.map(({ id }) => id));
+  await table.bulkPut(rows.map((row, i) => ({ ...oldRows[i], ...row })));
+};
+
+const deleteDirectoryTrees = async (directoryIds: Uuid[]) => {
+  const { directory, file } = getFilesystem();
+  let ids = directoryIds;
+  while (ids.length > 0) {
+    await directory.bulkDelete(ids);
+    await file.where("parentId").anyOf(ids).delete();
+    ids = await directory.where("parentId").anyOf(ids).primaryKeys();
+  }
+};
+
+const deleteCategoryTrees = async (categoryIds: Uuid[]) => {
+  const { category, categoryPreference } = getFilesystem();
+  let ids = categoryIds;
+  while (ids.length > 0) {
+    await category.bulkDelete(ids);
+    await categoryPreference.bulkDelete(ids);
+    ids = await category.where("parentId").anyOf(ids).primaryKeys();
+  }
+};
 
 export const getDirectoryInfos = async (parentId: DirectoryId) => {
-  return await filesystem.directory.where({ parentId }).toArray();
+  return await getFilesystem().directory.where({ parentId }).toArray();
 };
 
 export const getDirectoryInfo = async (id: Uuid) => {
-  return await filesystem.directory.get(id);
+  return await getFilesystem().directory.get(id);
 };
 
 export const storeDirectoryInfo = async (directoryInfo: DirectoryInfo) => {
-  await filesystem.directory.upsert(directoryInfo.id, {
-    parentId: directoryInfo.parentId,
-    name: directoryInfo.name,
-    isFavorite: directoryInfo.isFavorite,
+  await getFilesystem().directory.put(toDirectoryRow(directoryInfo));
+};
+
+// Entries missing from the listing have been deleted
+export const storeDirectoryListing = async (
+  directoryInfo: DirectoryInfo | { id: "root" },
+  subDirectories: DirectoryInfo[],
+  files: Omit<FileInfo, "mediaDate">[],
+) => {
+  const filesystem = getFilesystem();
+  await filesystem.transaction("rw", filesystem.directory, filesystem.file, async () => {
+    const children = { parentId: directoryInfo.id };
+    const directoryIds = new Set(subDirectories.map(({ id }) => id));
+    const fileIds = new Set(files.map(({ id }) => id));
+    const [oldDirectoryIds, oldFileIds] = await Promise.all([
+      filesystem.directory.where(children).primaryKeys(),
+      filesystem.file.where(children).primaryKeys(),
+    ]);
+    await deleteDirectoryTrees(oldDirectoryIds.filter((id) => !directoryIds.has(id)));
+    await filesystem.file.bulkDelete(oldFileIds.filter((id) => !fileIds.has(id)));
+
+    await filesystem.directory.bulkPut(
+      [...(directoryInfo.id !== "root" ? [directoryInfo] : []), ...subDirectories].map(
+        toDirectoryRow,
+      ),
+    );
+    await mergeRows(filesystem.file, files.map(toFileRow));
   });
 };
 
 export const deleteDirectoryInfo = async (id: Uuid) => {
-  await filesystem.directory.delete(id);
-};
-
-export const deleteDanglingDirectoryInfos = async (parentId: DirectoryId, validIds: Set<Uuid>) => {
-  await filesystem.directory
-    .where({ parentId })
-    .and((directory) => !validIds.has(directory.id))
-    .delete();
+  const filesystem = getFilesystem();
+  await filesystem.transaction("rw", filesystem.directory, filesystem.file, async () => {
+    await deleteDirectoryTrees([id]);
+  });
 };
 
 export const getAllFileInfos = async () => {
-  return await filesystem.file.toArray();
+  return await getFilesystem().file.toArray();
+};
+
+export const getRecentMediaFileInfos = async (limit: number) => {
+  return await getFilesystem().file.orderBy("mediaDate").reverse().limit(limit).toArray();
 };
 
 export const getFileInfos = async (parentId: DirectoryId) => {
-  return await filesystem.file.where({ parentId }).toArray();
+  return await getFilesystem().file.where({ parentId }).toArray();
 };
 
 export const getFileInfo = async (id: Uuid) => {
-  return await filesystem.file.get(id);
+  return await getFilesystem().file.get(id);
 };
 
 export const bulkGetFileInfos = async (ids: Uuid[]) => {
-  return await filesystem.file.bulkGet(ids);
+  return await getFilesystem().file.bulkGet(ids);
 };
 
-export const storeFileInfo = async (fileInfo: FileInfo) => {
-  await filesystem.file.upsert(fileInfo.id, {
-    parentId: fileInfo.parentId,
-    name: fileInfo.name,
-    contentType: fileInfo.contentType,
-    createdAt: fileInfo.createdAt,
-    lastModifiedAt: fileInfo.lastModifiedAt,
-    categoryIds: fileInfo.categoryIds,
-    isFavorite: fileInfo.isFavorite,
+export const storeFileInfos = async (
+  files: Omit<FileInfo, "mediaDate">[],
+  categories: CategoryInfo[] = [],
+) => {
+  const filesystem = getFilesystem();
+  await filesystem.transaction("rw", filesystem.file, filesystem.category, async () => {
+    await mergeRows(filesystem.file, files.map(toFileRow));
+    await mergeRows(filesystem.category, categories.map(toCategoryRow));
   });
-};
-
-export const deleteFileInfo = async (id: Uuid) => {
-  await filesystem.file.delete(id);
 };
 
 export const bulkDeleteFileInfos = async (ids: Uuid[]) => {
-  await filesystem.file.bulkDelete(ids);
-};
-
-export const deleteDanglingFileInfos = async (parentId: DirectoryId, validIds: Set<Uuid>) => {
-  await filesystem.file
-    .where({ parentId })
-    .and((file) => !validIds.has(file.id))
-    .delete();
+  await getFilesystem().file.bulkDelete(ids);
 };
 
 export const getCategoryInfos = async (parentId: CategoryId) => {
-  return await filesystem.category.where({ parentId }).toArray();
+  return await getFilesystem().category.where({ parentId }).toArray();
 };
 
 export const getCategoryInfo = async (id: Uuid) => {
-  return await filesystem.category.get(id);
+  return await getFilesystem().category.get(id);
 };
 
 export const bulkGetCategoryInfos = async (ids: Uuid[]) => {
-  return await filesystem.category.bulkGet(ids);
+  return await getFilesystem().category.bulkGet(ids);
 };
 
-export const storeCategoryInfo = async (categoryInfo: CategoryInfo) => {
-  await filesystem.category.upsert(categoryInfo.id, {
-    parentId: categoryInfo.parentId,
-    name: categoryInfo.name,
-    files: categoryInfo.files,
-    isFileRecursive: categoryInfo.isFileRecursive,
-  });
-};
+// Categories missing from the listing have been deleted
+export const storeCategoryListing = async (
+  categoryInfo: CategoryInfo | { id: "root" },
+  subCategories: CategoryInfo[],
+  files: Omit<FileInfo, "mediaDate">[],
+) => {
+  const filesystem = getFilesystem();
+  await filesystem.transaction(
+    "rw",
+    filesystem.category,
+    filesystem.categoryPreference,
+    filesystem.file,
+    async () => {
+      const categoryIds = new Set(subCategories.map(({ id }) => id));
+      const oldCategoryIds = await filesystem.category
+        .where({ parentId: categoryInfo.id })
+        .primaryKeys();
+      await deleteCategoryTrees(oldCategoryIds.filter((id) => !categoryIds.has(id)));
 
-export const updateCategoryInfo = async (id: Uuid, changes: { isFileRecursive?: boolean }) => {
-  await filesystem.category.update(id, changes);
+      await mergeRows(
+        filesystem.category,
+        [...(categoryInfo.id !== "root" ? [categoryInfo] : []), ...subCategories].map(
+          toCategoryRow,
+        ),
+      );
+      await mergeRows(filesystem.file, files.map(toFileRow));
+    },
+  );
 };
 
 export const deleteCategoryInfo = async (id: Uuid) => {
-  await filesystem.category.delete(id);
+  const filesystem = getFilesystem();
+  await filesystem.transaction(
+    "rw",
+    filesystem.category,
+    filesystem.categoryPreference,
+    async () => {
+      await deleteCategoryTrees([id]);
+    },
+  );
 };
 
-export const deleteDanglingCategoryInfos = async (parentId: CategoryId, validIds: Set<Uuid>) => {
-  await filesystem.category
-    .where({ parentId })
-    .and((category) => !validIds.has(category.id))
-    .delete();
+export const getCategoryPreference = async (id: Uuid) => {
+  return await getFilesystem().categoryPreference.get(id);
 };
 
-export const cleanupDanglingInfos = async () => {
-  const validDirectoryIds: Uuid[] = [];
-  const validFileIds: Uuid[] = [];
-  const directoryQueue: DirectoryId[] = ["root"];
-
-  while (true) {
-    const directoryId = directoryQueue.shift();
-    if (!directoryId) break;
-
-    const [subDirectories, files] = await Promise.all([
-      filesystem.directory.where({ parentId: directoryId }).toArray(),
-      filesystem.file.where({ parentId: directoryId }).toArray(),
-    ]);
-    subDirectories.forEach(({ id }) => {
-      validDirectoryIds.push(id);
-      directoryQueue.push(id);
-    });
-    files.forEach(({ id }) => validFileIds.push(id));
-  }
-
-  const validCategoryIds: Uuid[] = [];
-  const categoryQueue: CategoryId[] = ["root"];
-
-  while (true) {
-    const categoryId = categoryQueue.shift();
-    if (!categoryId) break;
-
-    const subCategories = await filesystem.category.where({ parentId: categoryId }).toArray();
-    subCategories.forEach(({ id }) => {
-      validCategoryIds.push(id);
-      categoryQueue.push(id);
-    });
-  }
-
-  await Promise.all([
-    filesystem.directory.where("id").noneOf(validDirectoryIds).delete(),
-    filesystem.file.where("id").noneOf(validFileIds).delete(),
-    filesystem.category.where("id").noneOf(validCategoryIds).delete(),
-  ]);
+export const storeCategoryPreference = async (preference: CategoryPreference) => {
+  await getFilesystem().categoryPreference.put(preference);
 };

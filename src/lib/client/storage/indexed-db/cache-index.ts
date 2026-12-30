@@ -1,8 +1,8 @@
-import { Dexie, type EntityTable } from "dexie";
+import { Dexie, type Table } from "dexie";
 import type { FileContentId, FileVariant } from "#lib/shared/service-worker.ts";
 
-export interface FileCacheIndex {
-  fileId: Uuid;
+export interface FileCacheIndex extends FileContentId {
+  userId: Uuid;
   cachedAt: Date;
   lastRetrievedAt: Date;
   size: number;
@@ -11,53 +11,34 @@ export interface FileCacheIndex {
   isComplete: boolean;
 }
 
-const cacheIndex = new Dexie("cacheIndex") as Dexie & {
-  fileCache: EntityTable<FileCacheIndex, "fileId">;
-  renditionCache: EntityTable<FileCacheIndex, "fileId">;
+// Not split by users, as the service worker reads the caches without knowing the user
+const cacheIndex = new Dexie("CacheIndex") as Dexie & {
+  fileCache: Table<FileCacheIndex, [Uuid, FileVariant]>;
 };
 
-// Files were cached as single files before version 2
-cacheIndex
-  .version(2)
-  .stores({
-    fileCache: "fileId",
-  })
-  .upgrade(async (trx) => {
-    await trx.table("fileCache").clear();
-  });
-
-cacheIndex.version(3).stores({
-  renditionCache: "fileId",
+cacheIndex.version(1).stores({
+  fileCache: "[fileId+variant], userId",
 });
 
-// File IDs were integers before version 4
-cacheIndex.version(4).upgrade(async (trx) => {
-  await Promise.all([trx.table("fileCache").clear(), trx.table("renditionCache").clear()]);
-});
-
-const getTable = (variant: FileVariant) => {
-  return variant === "rendition" ? cacheIndex.renditionCache : cacheIndex.fileCache;
-};
-
-export const getFileCacheIndex = async (variant: FileVariant) => {
-  return await getTable(variant).toArray();
+export const getAllFileCacheIndexes = async (userId: Uuid) => {
+  return await cacheIndex.fileCache.where({ userId }).toArray();
 };
 
 export const getFileCacheIndexOf = async ({ fileId, variant }: FileContentId) => {
-  return await getTable(variant).get(fileId);
+  return await cacheIndex.fileCache.get([fileId, variant]);
 };
 
-export const storeFileCacheIndex = async (variant: FileVariant, fileCacheIndex: FileCacheIndex) => {
-  await getTable(variant).put(fileCacheIndex);
+export const storeFileCacheIndex = async (fileCacheIndex: FileCacheIndex) => {
+  await cacheIndex.fileCache.put(fileCacheIndex);
 };
 
 export const updateFileCacheRetrievedAt = async (
   { fileId, variant }: FileContentId,
   lastRetrievedAt: Date,
 ) => {
-  await getTable(variant).update(fileId, { lastRetrievedAt });
+  await cacheIndex.fileCache.update([fileId, variant], { lastRetrievedAt });
 };
 
 export const deleteFileCacheIndex = async ({ fileId, variant }: FileContentId) => {
-  await getTable(variant).delete(fileId);
+  await cacheIndex.fileCache.delete([fileId, variant]);
 };
