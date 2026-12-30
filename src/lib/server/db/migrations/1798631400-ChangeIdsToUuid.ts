@@ -1,108 +1,56 @@
 import { Kysely, sql } from "kysely";
 
-type IdType = "uuid" | "integer";
-
-interface Reference {
-  table: string;
-  column: string;
-  target: (typeof ENTITY_TABLES)[number];
-  onDelete?: "cascade" | "set null";
-  isNotNull?: boolean;
-  isUnique?: boolean;
-}
-
-const ENTITY_TABLES = ["directory", "file", "category"] as const;
-const CHALLENGE_TABLES = ["user_client_challenge", "session_upgrade_challenge"] as const;
-
-const REFERENCES: Reference[] = [
-  // directory.ts
-  { table: "directory", column: "parent_id", target: "directory" },
-  {
-    table: "directory_log",
-    column: "directory_id",
-    target: "directory",
-    onDelete: "cascade",
-    isNotNull: true,
-  },
-
-  // file.ts
-  { table: "file", column: "parent_id", target: "directory" },
-  { table: "file_log", column: "file_id", target: "file", onDelete: "cascade", isNotNull: true },
-  { table: "file_log", column: "category_id", target: "category", onDelete: "set null" },
-  {
-    table: "file_category",
-    column: "file_id",
-    target: "file",
-    onDelete: "cascade",
-    isNotNull: true,
-  },
-  {
-    table: "file_category",
-    column: "category_id",
-    target: "category",
-    onDelete: "cascade",
-    isNotNull: true,
-  },
-
-  // category.ts
-  { table: "category", column: "parent_id", target: "category", onDelete: "cascade" },
-  {
-    table: "category_log",
-    column: "category_id",
-    target: "category",
-    onDelete: "cascade",
-    isNotNull: true,
-  },
-
-  // media.ts
-  {
-    table: "thumbnail",
-    column: "directory_id",
-    target: "directory",
-    onDelete: "cascade",
-    isUnique: true,
-  },
-  { table: "thumbnail", column: "file_id", target: "file", onDelete: "cascade", isUnique: true },
-  {
-    table: "thumbnail",
-    column: "category_id",
-    target: "category",
-    onDelete: "cascade",
-    isUnique: true,
-  },
-  {
-    table: "video_rendition",
-    column: "file_id",
-    target: "file",
-    onDelete: "cascade",
-    isNotNull: true,
-    isUnique: true,
-  },
-
-  // upload.ts
-  { table: "upload_session", column: "parent_id", target: "directory" },
-  { table: "upload_session", column: "file_id", target: "file" },
+const TABLES = [
+  "directory",
+  "file",
+  "category",
+  "user_client_challenge",
+  "session_upgrade_challenge",
 ];
 
-// Existing rows are filled with new IDs
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const addIdColumn = async (db: Kysely<any>, table: string, column: string, type: IdType) => {
-  await db.schema
-    .alterTable(table)
-    .addColumn(column, type, (col) =>
-      type === "uuid"
-        ? col.notNull().defaultTo(sql`gen_random_uuid()`)
-        : col.notNull().generatedAlwaysAsIdentity(),
-    )
-    .execute();
-};
+const changeIdType = async (db: Kysely<any>, type: "uuid" | "integer") => {
+  const { rows: references } = await sql<{
+    table: string;
+    column: string;
+    target: string;
+    isNotNull: boolean;
+  }>`
+    SELECT conrelid::regclass::text AS "table", attname AS "column",
+      confrelid::regclass::text AS "target", attnotnull AS "isNotNull"
+    FROM pg_constraint JOIN pg_attribute ON attrelid = conrelid AND attnum = conkey[1]
+    WHERE contype = 'f' AND confrelid::regclass::text IN (${sql.join(TABLES)})
+  `.execute(db);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const changeIdType = async (db: Kysely<any>, type: IdType) => {
-  for (const table of ENTITY_TABLES) {
-    await addIdColumn(db, table, "new_id", type);
+  // Dropped together with the columns, so they must be restored
+  const columns = [
+    ...TABLES.map((table) => sql`(${table}, 'id')`),
+    ...references.map(({ table, column }) => sql`(${table}, ${column})`),
+  ];
+  const { rows: constraints } = await sql<{ table: string; name: string; definition: string }>`
+    SELECT conrelid::regclass::text AS "table", conname AS "name",
+      pg_get_constraintdef(c.oid) AS "definition"
+    FROM pg_constraint c
+    WHERE contype IN ('p', 'u', 'c', 'f') AND EXISTS (
+      SELECT FROM pg_attribute
+      WHERE attrelid = conrelid AND attnum = ANY(conkey)
+        AND (conrelid::regclass::text, attname) IN (${sql.join(columns)})
+    )
+    ORDER BY contype = 'f' -- Foreign keys require the primary keys
+  `.execute(db);
+
+  // Existing rows are filled with new IDs
+  for (const table of TABLES) {
+    await db.schema
+      .alterTable(table)
+      .addColumn("new_id", type, (col) =>
+        type === "uuid"
+          ? col.notNull().defaultTo(sql`gen_random_uuid()`)
+          : col.notNull().generatedAlwaysAsIdentity(),
+      )
+      .execute();
   }
-  for (const { table, column, target } of REFERENCES) {
+  for (const { table, column, target } of references) {
     await db.schema.alterTable(table).addColumn(`new_${column}`, type).execute();
     await sql`
       UPDATE ${sql.table(table)} AS source
@@ -112,53 +60,25 @@ const changeIdType = async (db: Kysely<any>, type: IdType) => {
     `.execute(db);
   }
 
-  // Constraints including the columns are dropped together
-  for (const { table, column } of REFERENCES) {
+  for (const { table, column, isNotNull } of references) {
     await db.schema.alterTable(table).dropColumn(column).execute();
     await db.schema.alterTable(table).renameColumn(`new_${column}`, column).execute();
-  }
-  for (const table of ENTITY_TABLES) {
-    await db.schema.alterTable(table).dropColumn("id").execute();
-    await db.schema.alterTable(table).renameColumn("new_id", "id").execute();
-  }
-  for (const table of CHALLENGE_TABLES) {
-    await db.schema.alterTable(table).dropColumn("id").execute();
-    await addIdColumn(db, table, "id", type);
-  }
-
-  for (const table of [...ENTITY_TABLES, ...CHALLENGE_TABLES]) {
-    await db.schema.alterTable(table).addPrimaryKeyConstraint(`${table}_pkey`, ["id"]).execute();
-  }
-  for (const { table, column, target, onDelete, isNotNull, isUnique } of REFERENCES) {
     if (isNotNull) {
       await db.schema
         .alterTable(table)
         .alterColumn(column, (col) => col.setNotNull())
         .execute();
     }
-    if (isUnique) {
-      await db.schema
-        .alterTable(table)
-        .addUniqueConstraint(`${table}_${column}_key`, [column])
-        .execute();
-    }
-    await db.schema
-      .alterTable(table)
-      .addForeignKeyConstraint(`${table}_${column}_fkey`, [column], target, ["id"])
-      .onDelete(onDelete ?? "no action")
-      .execute();
   }
-  await db.schema
-    .alterTable("file_category")
-    .addPrimaryKeyConstraint("file_category_pk", ["file_id", "category_id"])
-    .execute();
-  await db.schema
-    .alterTable("thumbnail")
-    .addCheckConstraint(
-      "thumbnail_ck01",
-      sql`(file_id IS NOT NULL)::integer + (directory_id IS NOT NULL)::integer + (category_id IS NOT NULL)::integer = 1`,
-    )
-    .execute();
+  for (const table of TABLES) {
+    await db.schema.alterTable(table).dropColumn("id").execute();
+    await db.schema.alterTable(table).renameColumn("new_id", "id").execute();
+  }
+  for (const { table, name, definition } of constraints) {
+    await sql`
+      ALTER TABLE ${sql.table(table)} ADD CONSTRAINT ${sql.ref(name)} ${sql.raw(definition)}
+    `.execute(db);
+  }
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
