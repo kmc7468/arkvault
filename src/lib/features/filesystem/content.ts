@@ -60,8 +60,8 @@ export const saveFile = ({ id, name }: { id: Uuid; name: string }) => {
 };
 
 export const uploadFileThumbnail = async (fileId: Uuid, thumbnail: Blob, dataKey: DataKey) => {
-  await uploadThumbnail(fileId, thumbnail, dataKey.key, dataKey.version);
-  await storeFileThumbnailCache(fileId, await thumbnail.arrayBuffer());
+  const { updatedAt } = await uploadThumbnail(fileId, thumbnail, dataKey.key, dataKey.version);
+  await storeFileThumbnailCache(fileId, await thumbnail.arrayBuffer(), updatedAt);
 };
 
 export const uploadVideoRendition = async (

@@ -1,3 +1,5 @@
+export const UPDATED_AT_HEADER = "X-Updated-At";
+
 export type RangeRequest = { start: number; end?: number } | { suffixLength: number };
 
 export interface ByteRange {

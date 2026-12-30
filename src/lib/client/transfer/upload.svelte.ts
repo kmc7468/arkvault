@@ -51,6 +51,7 @@ interface UploadedFile {
   dataKey: CryptoKey;
   dataKeyVersion: Date;
   thumbnailBuffer?: ArrayBuffer;
+  thumbnailUpdatedAt?: Date; // Only if the thumbnail is uploaded
 }
 
 const scheduler = new Scheduler<UploadedFile | undefined>();
@@ -185,16 +186,22 @@ const requestFileUpload = limitFunction(
 
     await cache.commit({ fileId, variant: "original" }).catch(console.error);
 
+    let thumbnailUpdatedAt: Date | undefined;
     if (thumbnailBuffer) {
       try {
-        await uploadThumbnail(fileId, new Blob([thumbnailBuffer]), dataKey, dataKeyVersion);
+        ({ updatedAt: thumbnailUpdatedAt } = await uploadThumbnail(
+          fileId,
+          new Blob([thumbnailBuffer]),
+          dataKey,
+          dataKeyVersion,
+        ));
       } catch (e) {
         console.error(e);
       }
     }
 
     state.status = "uploaded";
-    return { fileId };
+    return { fileId, thumbnailUpdatedAt };
   },
   { concurrency: 1 },
 );
@@ -243,7 +250,7 @@ export const uploadFile = async (
         const { uploadId, thumbnailBuffer, dataKey, dataKeyVersion } =
           await requestFileMetadataEncryption(state, blob, fileMetadata, masterKey, hmacSecret);
 
-        const { fileId } = await requestFileUpload(
+        const { fileId, thumbnailUpdatedAt } = await requestFileUpload(
           state,
           uploadId,
           blob,
@@ -253,7 +260,14 @@ export const uploadFile = async (
           dataKeyVersion,
         );
 
-        return { fileId, contentType: fileType, dataKey, dataKeyVersion, thumbnailBuffer };
+        return {
+          fileId,
+          contentType: fileType,
+          dataKey,
+          dataKeyVersion,
+          thumbnailBuffer,
+          thumbnailUpdatedAt,
+        };
       });
     } catch (e) {
       state.status = "error";

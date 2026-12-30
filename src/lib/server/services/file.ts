@@ -133,7 +133,10 @@ export const getFileStream = async (userId: Uuid, fileId: Uuid, range?: RangeReq
 
 export const getFileThumbnailStream = async (userId: Uuid, fileId: Uuid, range?: RangeRequest) => {
   const thumbnail = await getFileThumbnail(userId, fileId);
-  return await createEncContentStream(thumbnail.path, decodeIv(thumbnail.encContentIv), range);
+  return {
+    ...(await createEncContentStream(thumbnail.path, decodeIv(thumbnail.encContentIv), range)),
+    updatedAt: thumbnail.updatedAt,
+  };
 };
 
 export const getVideoRenditionStream = async (userId: Uuid, fileId: Uuid, range?: RangeRequest) => {

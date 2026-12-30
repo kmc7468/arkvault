@@ -102,7 +102,7 @@ const uploadRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await UploadService.completeFileThumbnailUpload(ctx.session.userId, input.uploadId);
+      return await UploadService.completeFileThumbnailUpload(ctx.session.userId, input.uploadId);
     }),
 
   startVideoRenditionUpload: roleProcedure["activeClient"]

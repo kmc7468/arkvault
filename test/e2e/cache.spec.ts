@@ -129,6 +129,37 @@ test("caches files again after their caches are deleted without a reload", async
   }
 });
 
+test("records when the cached thumbnails were updated", async () => {
+  const { page } = app;
+  const id = fileIds.get(image.mimeType)!;
+  const userId = await app.getUserId();
+  const readIndex = async () =>
+    (await app.readThumbnailCacheIndexes()).find(({ fileId }) => fileId === id);
+  const getUpdatedAt = async () => {
+    const { rows } = await app.db.query<{ updated_at: Date }>(
+      "SELECT updated_at FROM thumbnail WHERE file_id = $1",
+      [id],
+    );
+    return rows[0]!.updated_at;
+  };
+
+  // By the upload
+  expect(await readIndex()).toEqual({ fileId: id, userId, updatedAt: await getUpdatedAt() });
+
+  await page.goto("/settings/thumbnail");
+  await app.text("저장된 썸네일 모두 삭제하기").click();
+  await expect.poll(() => app.readThumbnailCacheIndexes()).toEqual([]);
+
+  // As if it was updated by another device
+  await app.db.query(
+    "UPDATE thumbnail SET updated_at = updated_at + interval '1 day 123 milliseconds' WHERE file_id = $1",
+    [id],
+  );
+  await page.goto("/directory");
+  await expect(page.locator(`img[data-thumbnail="${id}"]`)).toBeVisible();
+  await expect.poll(readIndex).toEqual({ fileId: id, userId, updatedAt: await getUpdatedAt() });
+});
+
 test("deletes legacy caches and stale upload directories on startup", async () => {
   const { page } = app;
   await page.evaluate(async () => {

@@ -2,6 +2,11 @@
 import { LRUCache } from "lru-cache";
 import { getActiveUserId } from "#lib/client/active-user.ts";
 import {
+  deleteAllThumbnailCacheIndexes,
+  deleteThumbnailCacheIndex,
+  storeThumbnailCacheIndex,
+} from "#lib/client/storage/indexed-db/cache-index.ts";
+import {
   deleteDirectory,
   deleteFile,
   listFileNames,
@@ -9,6 +14,7 @@ import {
   writeFile,
 } from "#lib/client/storage/opfs.ts";
 import { decryptChunk, encodeToBase64 } from "#lib/shared/crypto/index.ts";
+import { UPDATED_AT_HEADER } from "#lib/shared/http.ts";
 
 export interface Thumbnail {
   url?: string;
@@ -24,6 +30,18 @@ const getThumbnailUrl = (thumbnailBuffer: ArrayBuffer) => {
 const loadedThumbnails = new LRUCache<Uuid, Thumbnail>({ max: 100 });
 const loadingThumbnails = new Map<Uuid, { thumbnail: Thumbnail; dataKey?: CryptoKey }>();
 
+const writeThumbnail = async (fileId: Uuid, thumbnailBuffer: ArrayBuffer, updatedAt: Date) => {
+  const path = getThumbnailPath(fileId);
+  const userId = getActiveUserId();
+
+  // Concurrent writes, possibly by other tabs, must not mix up the content and the index
+  await navigator.locks.request(path, async () => {
+    // The content first, as an old one must not be recorded as the latest
+    await writeFile(path, thumbnailBuffer);
+    await storeThumbnailCacheIndex({ fileId, userId, updatedAt });
+  });
+};
+
 const fetchFromOpfs = async (fileId: Uuid) => {
   const thumbnailBuffer = await readFile(getThumbnailPath(fileId));
   if (thumbnailBuffer) {
@@ -36,8 +54,9 @@ const fetchFromServer = async (fileId: Uuid, dataKey: CryptoKey) => {
   if (!res.ok) return null;
 
   const thumbnailBuffer = await decryptChunk(await res.arrayBuffer(), dataKey);
+  const updatedAt = new Date(res.headers.get(UPDATED_AT_HEADER)!);
 
-  void writeFile(getThumbnailPath(fileId), thumbnailBuffer);
+  void writeThumbnail(fileId, thumbnailBuffer, updatedAt).catch(console.error);
   return getThumbnailUrl(thumbnailBuffer);
 };
 
@@ -79,8 +98,12 @@ export const getFileThumbnail = (file: {
   return loadingThumbnail;
 };
 
-export const storeFileThumbnailCache = async (fileId: Uuid, thumbnailBuffer: ArrayBuffer) => {
-  await writeFile(getThumbnailPath(fileId), thumbnailBuffer);
+export const storeFileThumbnailCache = async (
+  fileId: Uuid,
+  thumbnailBuffer: ArrayBuffer,
+  updatedAt: Date,
+) => {
+  await writeThumbnail(fileId, thumbnailBuffer, updatedAt);
 
   const url = getThumbnailUrl(thumbnailBuffer);
   const thumbnail = loadedThumbnails.get(fileId) ?? loadingThumbnails.get(fileId)?.thumbnail;
@@ -94,11 +117,13 @@ export const storeFileThumbnailCache = async (fileId: Uuid, thumbnailBuffer: Arr
 
 export const deleteFileThumbnailCache = async (fileId: Uuid) => {
   loadedThumbnails.delete(fileId);
+  await deleteThumbnailCacheIndex(fileId);
   await deleteFile(getThumbnailPath(fileId));
 };
 
 export const deleteAllFileThumbnailCaches = async () => {
   loadedThumbnails.clear();
+  await deleteAllThumbnailCacheIndexes(getActiveUserId());
   await deleteDirectory(getDirectoryPath());
 };
 

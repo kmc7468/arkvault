@@ -61,11 +61,13 @@ export const upsertFileThumbnail = async (
   encContentIv: string | null,
 ) => {
   const values = { path, updated_at: new Date(), encrypted_content_iv: encContentIv };
-  await executor
+  const { updated_at } = await executor
     .insertInto("thumbnail")
     .values({ file_id: fileId, ...values })
     .onConflict((oc) => oc.column("file_id").doUpdateSet(values))
-    .execute();
+    .returning("updated_at")
+    .executeTakeFirstOrThrow();
+  return { updatedAt: updated_at };
 };
 
 export const getVideoRendition = async (executor: Executor, userId: Uuid, fileId: Uuid) => {

@@ -193,6 +193,20 @@ export class App {
   // Local database
 
   async readLocalRows(table: "directory" | "file" | "category" | "categoryPreference") {
+    return await this.readRows<{ id: Uuid; [key: string]: unknown }>(
+      `Filesystem-${await this.getUserId()}`,
+      table,
+    );
+  }
+
+  async readThumbnailCacheIndexes() {
+    return await this.readRows<{ fileId: Uuid; userId: Uuid; updatedAt: Date }>(
+      "CacheIndex",
+      "thumbnailCache",
+    );
+  }
+
+  private async readRows<T>(name: string, table: string): Promise<T[]> {
     return await this.page.evaluate(
       async ({ name, table }) => {
         const db = await new Promise<IDBDatabase | null>((resolve) => {
@@ -204,7 +218,7 @@ export class App {
         if (!db) return [];
 
         try {
-          return await new Promise<{ id: Uuid; [key: string]: unknown }[]>((resolve, reject) => {
+          return await new Promise<T[]>((resolve, reject) => {
             const request = db.transaction(table).objectStore(table).getAll();
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error!);
@@ -213,7 +227,7 @@ export class App {
           db.close();
         }
       },
-      { name: `Filesystem-${await this.getUserId()}`, table },
+      { name, table },
     );
   }
 

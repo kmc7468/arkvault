@@ -248,7 +248,7 @@ export const completeFileUpload = async (
 export const completeFileThumbnailUpload = async (userId: Uuid, uploadId: Uuid) => {
   await getCompletedUploadSession(userId, uploadId, "thumbnail");
 
-  await transaction(async (trx) => {
+  const { updatedAt } = await transaction(async (trx) => {
     const session = await UploadRepo.lockUploadSession(trx, uploadId, userId);
     if (session?.type !== "thumbnail") {
       throw new AppError("NOT_FOUND", "Invalid upload id");
@@ -257,11 +257,13 @@ export const completeFileThumbnailUpload = async (userId: Uuid, uploadId: Uuid) 
     // Lock the file instead, as there may be no thumbnail row yet
     await ensureFileDekVersion(trx, userId, session.fileId, session.dekVersion, "update");
     const oldPath = await MediaRepo.lockFileThumbnailPath(trx, session.fileId);
-    await MediaRepo.upsertFileThumbnail(trx, session.fileId, session.path, null);
+    const thumbnail = await MediaRepo.upsertFileThumbnail(trx, session.fileId, session.path, null);
     await UploadRepo.deleteUploadSession(trx, uploadId);
     await FileDeletionRepo.enqueueFileDeletions(trx, [oldPath]);
+    return thumbnail;
   });
   schedulePendingFileDeletions();
+  return { updatedAt };
 };
 
 export const completeVideoRenditionUpload = async (
