@@ -4,7 +4,7 @@ export const DECRYPTED_FILE_URL_PREFIX = "/_internal/decrypted-file/";
 export type FileVariant = "original" | "rendition";
 
 export interface FileContentId {
-  fileId: number;
+  fileId: Uuid;
   variant: FileVariant;
 }
 
@@ -13,8 +13,10 @@ export const getDecryptedFileUrl = ({ fileId, variant }: FileContentId) => {
 };
 
 export const parseDecryptedFileUrl = (pathname: string): FileContentId | null => {
-  const match = pathname.slice(DECRYPTED_FILE_URL_PREFIX.length).match(/^(\d+)(\/rendition)?$/);
-  return match && { fileId: Number(match[1]), variant: match[2] ? "rendition" : "original" };
+  const match = pathname
+    .slice(DECRYPTED_FILE_URL_PREFIX.length)
+    .match(/^([\da-f-]{36})(\/rendition)?$/);
+  return match && { fileId: match[1] as Uuid, variant: match[2] ? "rendition" : "original" };
 };
 
 export const MAX_PREPARED_FILES = 32;
@@ -42,7 +44,7 @@ export interface DecryptionMetadataRequestMessage extends FileContentId {
 
 export interface DownloadProgressMessage {
   type: "download-progress";
-  fileId: number;
+  fileId: Uuid;
   status: "downloading" | "completed" | "canceled" | "error";
   loaded: number;
   total: number;

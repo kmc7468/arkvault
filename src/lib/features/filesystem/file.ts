@@ -11,7 +11,7 @@ import type { DataKey, FileInfo, MaybeFileInfo } from "./types.ts";
 
 const toLocalFileInfos = async (
   files: Awaited<ReturnType<typeof IndexedDB.getAllFileInfos>>,
-): Promise<Map<number, MaybeFileInfo>> => {
+): Promise<Map<Uuid, MaybeFileInfo>> => {
   const categoryIds = new Set(files.flatMap(({ categoryIds }) => categoryIds ?? []));
   const categories = new Map(
     (await IndexedDB.bulkGetCategoryInfos([...categoryIds]))
@@ -33,7 +33,7 @@ const toLocalFileInfos = async (
   );
 };
 
-const cache = new FilesystemCache<number, MaybeFileInfo>({
+const cache = new FilesystemCache<Uuid, MaybeFileInfo>({
   async fetchFromIndexedDB(id) {
     const file = await IndexedDB.getFileInfo(id);
     return file && (await toLocalFileInfos([file])).get(id);
@@ -66,7 +66,7 @@ const cache = new FilesystemCache<number, MaybeFileInfo>({
     const deletedIds = idsArray.filter((id) => !existingIds.has(id));
 
     void IndexedDB.bulkDeleteFileInfos(deletedIds);
-    return new Map<number, MaybeFileInfo>([
+    return new Map<Uuid, MaybeFileInfo>([
       ...bulkStoreToIndexedDB(files),
       ...deletedIds.map((id) => [id, { id, exists: false }] as const),
     ]);
@@ -105,7 +105,7 @@ const bulkStoreToIndexedDB = (infos: FileInfo[]) => {
   return infos.map((info) => [info.id, { ...info, exists: true }] as const);
 };
 
-export const getFileInfo = (id: number, options?: { serverResponse?: FileDto }) => {
+export const getFileInfo = (id: Uuid, options?: { serverResponse?: FileDto }) => {
   const serverResponse = options?.serverResponse;
   return cache.get(id, {
     fetchFromServer:
@@ -119,7 +119,7 @@ export const getFileInfo = (id: number, options?: { serverResponse?: FileDto }) 
   });
 };
 
-export const bulkGetFileInfo = (ids: number[]) => {
+export const bulkGetFileInfo = (ids: Uuid[]) => {
   return cache.bulkGet(new Set(ids));
 };
 
@@ -140,24 +140,24 @@ export const syncFileInfos = async (localFiles: MaybeFileInfo[]) => {
   return [...(await bulkGetFileInfo(ids)).values()];
 };
 
-export const useFile = (getId: () => number) => {
+export const useFile = (getId: () => Uuid) => {
   return useResource(getId, (id) => getFileInfo(id));
 };
 
 // Doesn't request files already loaded from the server again, as there can be a lot of them
-export const useLoadedFile = (getId: () => number) => {
+export const useLoadedFile = (getId: () => Uuid) => {
   return useResource(getId, (id) => {
     const file = cache.peek(id);
     return file?.dataKey ? file : getFileInfo(id); // The key isn't stored locally
   });
 };
 
-export const invalidateFile = (id: number) => {
+export const invalidateFile = (id: Uuid) => {
   cache.invalidate(id);
 };
 
 export const renameFile = async (
-  file: { id: number; parentId: DirectoryId; dataKey?: DataKey },
+  file: { id: Uuid; parentId: DirectoryId; dataKey?: DataKey },
   newName: string,
 ) => {
   if (!file.dataKey) {
@@ -173,7 +173,7 @@ export const renameFile = async (
   invalidateFile(file.id);
 };
 
-export const deleteFile = async (file: { id: number; parentId: DirectoryId }) => {
+export const deleteFile = async (file: { id: Uuid; parentId: DirectoryId }) => {
   await trpc.file.delete.mutate({ id: file.id });
   cancelRendition(file.id);
   cache.evict(file.id);
@@ -183,7 +183,7 @@ export const deleteFile = async (file: { id: number; parentId: DirectoryId }) =>
 };
 
 export const setFileFavorite = async (
-  file: { id: number; parentId: DirectoryId },
+  file: { id: Uuid; parentId: DirectoryId },
   isFavorite: boolean,
 ) => {
   if (isFavorite) {

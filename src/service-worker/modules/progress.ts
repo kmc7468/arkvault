@@ -5,7 +5,7 @@ const REPORT_INTERVAL_MS = 200;
 
 export const trackDownloadProgress = (
   stream: ReadableStream<Uint8Array>,
-  fileId: number,
+  fileId: Uuid,
   total: number,
   clientId: string,
 ) => {

@@ -6,7 +6,7 @@ type Point = [x: number, y: number];
 
 let app: App;
 let cdp: CDPSession;
-let ids: number[];
+let ids: Uuid[];
 
 // Moves the fingers from the points to the others
 const drag = async (from: Point[], to: Point[], steps = 10, session = cdp) => {
@@ -44,7 +44,7 @@ const tapInfoButton = async () => {
   await tap(x + width / 2, y + height / 2);
 };
 
-const expectFileDisplayed = async (id: number) => {
+const expectFileDisplayed = async (id: Uuid) => {
   const slide = app.page.locator(`[data-viewer-slide="${id}"]`);
   await expect
     .poll(() => slide.evaluate((element) => Math.round(element.getBoundingClientRect().left)))
@@ -52,7 +52,7 @@ const expectFileDisplayed = async (id: number) => {
   await expect(app.page).toHaveURL(new RegExp(`/file/${id}(\\?|$)`));
 };
 
-const getScale = async (id: number) => {
+const getScale = async (id: Uuid) => {
   return await app.page
     .locator(`[data-viewer-slide="${id}"] img[alt$=".png"]`)
     .evaluate((element) => {
@@ -81,7 +81,7 @@ test.beforeAll(async ({ browser }) => {
     createImage("3.png"),
     createImage("10.png"),
   ]);
-  const { rows } = await app.db.query<{ id: number }>(
+  const { rows } = await app.db.query<{ id: Uuid }>(
     `SELECT f.id FROM file f JOIN "user" u ON f.user_id = u.id
       WHERE u.email = $1 AND content_type != 'application/octet-stream'`,
     [app.email],
@@ -158,10 +158,10 @@ test("centers the opened file in the filmstrip", async () => {
 
 test("doesn't request files already loaded by the gallery again", async () => {
   const { page } = app;
-  const requestedIds = new Set<number>();
+  const requestedIds = new Set<Uuid>();
   const handleRequest = (request: Request) => {
     if (!/\/api\/trpc\/[^?]*file\.get(,|\?|$)/.test(request.url())) return;
-    const inputs = request.postDataJSON() as Record<string, { json: { id: number } }>;
+    const inputs = request.postDataJSON() as Record<string, { json: { id: Uuid } }>;
     Object.values(inputs).forEach(({ json }) => requestedIds.add(json.id));
   };
 
@@ -173,7 +173,7 @@ test("doesn't request files already loaded by the gallery again", async () => {
   const galleryIds = await page
     .locator("img[data-thumbnail]")
     .evaluateAll((elements) =>
-      elements.map((element) => Number(element.getAttribute("data-thumbnail"))),
+      elements.map((element) => element.getAttribute("data-thumbnail") as Uuid),
     );
   expect(galleryIds.length).toBe(4);
   page.on("request", handleRequest);
@@ -616,7 +616,7 @@ test("grows from the thumbnail and shrinks back to it", async () => {
   });
   const takeRects = () =>
     page.evaluate(() => (window as unknown as { rects: DOMRect[] }).rects.splice(0));
-  const getThumbnailRect = async (id: number) =>
+  const getThumbnailRect = async (id: Uuid) =>
     (await page.locator(`img[data-thumbnail="${id}"]`).boundingBox())!;
 
   const thumbnail = await getThumbnailRect(ids[0]!);

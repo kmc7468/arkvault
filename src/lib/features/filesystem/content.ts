@@ -14,7 +14,7 @@ import { trpc } from "#trpc/client.ts";
 import type { DataKey } from "./types.ts";
 
 export interface StreamableFile {
-  id: number;
+  id: Uuid;
   isLegacy?: boolean;
   dataKey?: DataKey;
   contentType: string;
@@ -48,17 +48,17 @@ export const getVideoRenditionStreamUrl = async ({ id, dataKey }: StreamableFile
 };
 
 // The file must be prepared by `getFileStreamUrl`
-export const saveFile = ({ id, name }: { id: number; name: string }) => {
+export const saveFile = ({ id, name }: { id: Uuid; name: string }) => {
   saveDecryptedFile(id, name, () => showToast("파일을 다운로드하지 못했어요."));
 };
 
-export const uploadFileThumbnail = async (fileId: number, thumbnail: Blob, dataKey: DataKey) => {
+export const uploadFileThumbnail = async (fileId: Uuid, thumbnail: Blob, dataKey: DataKey) => {
   await uploadThumbnail(fileId, thumbnail, dataKey.key, dataKey.version);
   await storeFileThumbnailCache(fileId, await thumbnail.arrayBuffer());
 };
 
 export const uploadVideoRendition = async (
-  fileId: number,
+  fileId: Uuid,
   rendition: Blob,
   codecs: { videoCodec: string; audioCodec?: string },
   dataKey: DataKey,

@@ -20,7 +20,7 @@
     fileCache?.reduce((acc, { index }) => acc + index.size, 0) ?? 0,
   );
 
-  const deleteFileCache = async (fileId: number) => {
+  const deleteFileCache = async (fileId: Uuid) => {
     await doDeleteFileCache(fileId);
     fileCache = fileCache?.filter(({ index }) => index.fileId !== fileId);
   };

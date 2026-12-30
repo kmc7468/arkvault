@@ -103,7 +103,7 @@ export const createSessionUpgradeChallenge = async (
 
 export const consumeSessionUpgradeChallenge = async (
   executor: Executor,
-  challengeId: number,
+  challengeId: Uuid,
   sessionId: string,
   ip: string,
 ) => {

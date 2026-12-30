@@ -1,28 +1,28 @@
 import { Dexie, type EntityTable } from "dexie";
 
 interface DirectoryInfo {
-  id: number;
+  id: Uuid;
   parentId: DirectoryId;
   name: string;
   isFavorite: boolean;
 }
 
 interface FileInfo {
-  id: number;
+  id: Uuid;
   parentId: DirectoryId;
   name: string;
   contentType: string;
   createdAt?: Date;
   lastModifiedAt: Date;
-  categoryIds?: number[];
+  categoryIds?: Uuid[];
   isFavorite: boolean;
 }
 
 interface CategoryInfo {
-  id: number;
+  id: Uuid;
   parentId: CategoryId;
   name: string;
-  files?: { id: number; isRecursive: boolean }[];
+  files?: { id: Uuid; isRecursive: boolean }[];
   isFileRecursive?: boolean;
 }
 
@@ -65,11 +65,20 @@ filesystem.version(4).upgrade(async (trx) => {
   ]);
 });
 
+// IDs were integers before version 5
+filesystem.version(5).upgrade(async (trx) => {
+  await Promise.all([
+    trx.table("directory").clear(),
+    trx.table("file").clear(),
+    trx.table("category").clear(),
+  ]);
+});
+
 export const getDirectoryInfos = async (parentId: DirectoryId) => {
   return await filesystem.directory.where({ parentId }).toArray();
 };
 
-export const getDirectoryInfo = async (id: number) => {
+export const getDirectoryInfo = async (id: Uuid) => {
   return await filesystem.directory.get(id);
 };
 
@@ -81,14 +90,11 @@ export const storeDirectoryInfo = async (directoryInfo: DirectoryInfo) => {
   });
 };
 
-export const deleteDirectoryInfo = async (id: number) => {
+export const deleteDirectoryInfo = async (id: Uuid) => {
   await filesystem.directory.delete(id);
 };
 
-export const deleteDanglingDirectoryInfos = async (
-  parentId: DirectoryId,
-  validIds: Set<number>,
-) => {
+export const deleteDanglingDirectoryInfos = async (parentId: DirectoryId, validIds: Set<Uuid>) => {
   await filesystem.directory
     .where({ parentId })
     .and((directory) => !validIds.has(directory.id))
@@ -103,11 +109,11 @@ export const getFileInfos = async (parentId: DirectoryId) => {
   return await filesystem.file.where({ parentId }).toArray();
 };
 
-export const getFileInfo = async (id: number) => {
+export const getFileInfo = async (id: Uuid) => {
   return await filesystem.file.get(id);
 };
 
-export const bulkGetFileInfos = async (ids: number[]) => {
+export const bulkGetFileInfos = async (ids: Uuid[]) => {
   return await filesystem.file.bulkGet(ids);
 };
 
@@ -123,15 +129,15 @@ export const storeFileInfo = async (fileInfo: FileInfo) => {
   });
 };
 
-export const deleteFileInfo = async (id: number) => {
+export const deleteFileInfo = async (id: Uuid) => {
   await filesystem.file.delete(id);
 };
 
-export const bulkDeleteFileInfos = async (ids: number[]) => {
+export const bulkDeleteFileInfos = async (ids: Uuid[]) => {
   await filesystem.file.bulkDelete(ids);
 };
 
-export const deleteDanglingFileInfos = async (parentId: DirectoryId, validIds: Set<number>) => {
+export const deleteDanglingFileInfos = async (parentId: DirectoryId, validIds: Set<Uuid>) => {
   await filesystem.file
     .where({ parentId })
     .and((file) => !validIds.has(file.id))
@@ -142,11 +148,11 @@ export const getCategoryInfos = async (parentId: CategoryId) => {
   return await filesystem.category.where({ parentId }).toArray();
 };
 
-export const getCategoryInfo = async (id: number) => {
+export const getCategoryInfo = async (id: Uuid) => {
   return await filesystem.category.get(id);
 };
 
-export const bulkGetCategoryInfos = async (ids: number[]) => {
+export const bulkGetCategoryInfos = async (ids: Uuid[]) => {
   return await filesystem.category.bulkGet(ids);
 };
 
@@ -159,15 +165,15 @@ export const storeCategoryInfo = async (categoryInfo: CategoryInfo) => {
   });
 };
 
-export const updateCategoryInfo = async (id: number, changes: { isFileRecursive?: boolean }) => {
+export const updateCategoryInfo = async (id: Uuid, changes: { isFileRecursive?: boolean }) => {
   await filesystem.category.update(id, changes);
 };
 
-export const deleteCategoryInfo = async (id: number) => {
+export const deleteCategoryInfo = async (id: Uuid) => {
   await filesystem.category.delete(id);
 };
 
-export const deleteDanglingCategoryInfos = async (parentId: CategoryId, validIds: Set<number>) => {
+export const deleteDanglingCategoryInfos = async (parentId: CategoryId, validIds: Set<Uuid>) => {
   await filesystem.category
     .where({ parentId })
     .and((category) => !validIds.has(category.id))
@@ -175,8 +181,8 @@ export const deleteDanglingCategoryInfos = async (parentId: CategoryId, validIds
 };
 
 export const cleanupDanglingInfos = async () => {
-  const validDirectoryIds: number[] = [];
-  const validFileIds: number[] = [];
+  const validDirectoryIds: Uuid[] = [];
+  const validFileIds: Uuid[] = [];
   const directoryQueue: DirectoryId[] = ["root"];
 
   while (true) {
@@ -194,7 +200,7 @@ export const cleanupDanglingInfos = async () => {
     files.forEach(({ id }) => validFileIds.push(id));
   }
 
-  const validCategoryIds: number[] = [];
+  const validCategoryIds: Uuid[] = [];
   const categoryQueue: CategoryId[] = ["root"];
 
   while (true) {

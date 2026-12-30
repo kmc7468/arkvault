@@ -19,7 +19,7 @@ const hash = createHash("sha256").update(chunk).digest("base64");
 
 const codecs = { videoCodec: "hvc1.1.6.L93.B0", audioCodec: "mp4a.40.2" };
 
-const startUpload = async (userId: number, fileId: number) => {
+const startUpload = async (userId: number, fileId: Uuid) => {
   const { dekVersion } = await FileService.getFile(userId, fileId);
   const { uploadId } = await UploadService.startVideoRenditionUpload({
     userId,

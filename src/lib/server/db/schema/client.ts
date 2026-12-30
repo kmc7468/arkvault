@@ -15,7 +15,7 @@ export interface UserClientTable {
 }
 
 export interface UserClientChallengeTable {
-  id: Generated<number>;
+  id: Generated<Uuid>;
   user_id: number;
   client_id: number;
   answer: string; // Base64

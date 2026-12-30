@@ -15,7 +15,7 @@ const HAVE_CURRENT_DATA = 2;
 
 let app: App;
 
-const getRenditionCount = async (fileId: number) => {
+const getRenditionCount = async (fileId: Uuid) => {
   const { rows } = await app.db.query(
     "SELECT count(*)::int AS count FROM video_rendition WHERE file_id = $1",
     [fileId],
@@ -23,7 +23,7 @@ const getRenditionCount = async (fileId: number) => {
   return rows[0].count as number;
 };
 
-const getRenditionCodecs = async (fileId: number) => {
+const getRenditionCodecs = async (fileId: Uuid) => {
   const { rows } = await app.db.query<{ video_codec: string; audio_codec: string | null }>(
     "SELECT video_codec, audio_codec FROM video_rendition WHERE file_id = $1",
     [fileId],
@@ -31,13 +31,13 @@ const getRenditionCodecs = async (fileId: number) => {
   return rows[0]!;
 };
 
-const expectConvertedInBackground = async (fileId: number) => {
+const expectConvertedInBackground = async (fileId: Uuid) => {
   await expect.poll(() => getRenditionCount(fileId)).toBe(1);
   // If the page is reloaded before the cleanup, temporary files are left for the following tests
   await expect.poll(() => app.listUploadCaches()).toEqual([]);
 };
 
-const expectRenditionPlayed = async (fileId: number) => {
+const expectRenditionPlayed = async (fileId: Uuid) => {
   const video = app.page.locator("video");
   await expect(video).toHaveAttribute("src", `/_internal/decrypted-file/${fileId}/rendition`);
   await expect

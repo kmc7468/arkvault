@@ -56,7 +56,7 @@ export const createDirectory = async (params: DirectoryRepo.NewDirectory) => {
 
 export const renameDirectory = async (
   userId: number,
-  directoryId: number,
+  directoryId: Uuid,
   dekVersion: Date,
   encName: Ciphertext,
 ) => {
@@ -76,7 +76,7 @@ export const renameDirectory = async (
   });
 };
 
-export const deleteDirectory = async (userId: number, directoryId: number) => {
+export const deleteDirectory = async (userId: number, directoryId: Uuid) => {
   const deletedFileIds = await transaction(async (trx) => {
     const directoryIds = await DirectoryRepo.lockDirectoryTree(trx, userId, directoryId);
     if (directoryIds.length === 0) {
@@ -108,7 +108,7 @@ export const getFavoriteDirectories = async (userId: number) => {
 
 export const setDirectoryFavorite = async (
   userId: number,
-  directoryId: number,
+  directoryId: Uuid,
   isFavorite: boolean,
 ) => {
   await transaction(async (trx) => {

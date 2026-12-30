@@ -4,7 +4,7 @@
   import { useLoadedFile } from "#lib/features/filesystem/index.ts";
 
   interface Props {
-    id: number;
+    id: Uuid;
     isSelected: boolean;
     onclick: () => void;
   }

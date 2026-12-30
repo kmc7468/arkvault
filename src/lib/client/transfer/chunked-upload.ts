@@ -16,7 +16,7 @@ interface EncryptedChunk {
 }
 
 const uploadEncryptedChunk = async (
-  uploadId: string,
+  uploadId: Uuid,
   chunkIndex: number,
   encrypted: ArrayBuffer,
   onChunkProgress: (chunkIndex: number, loaded: number) => void,
@@ -32,7 +32,7 @@ const uploadEncryptedChunk = async (
 };
 
 export const uploadBlob = async (
-  uploadId: string,
+  uploadId: Uuid,
   blob: Blob,
   dataKey: CryptoKey,
   options?: {

@@ -95,7 +95,7 @@ export const verifySessionUpgrade = async (
   userId: number,
   sessionId: string,
   ip: string,
-  challengeId: number,
+  challengeId: Uuid,
   answerSig: string,
   force: boolean,
 ) => {

@@ -78,7 +78,7 @@ const cache = new FilesystemCache<CategoryId, MaybeCategoryInfo>({
       );
     } catch (e) {
       if (isTRPCClientError(e) && e.data?.code === "NOT_FOUND") {
-        await IndexedDB.deleteCategoryInfo(id as number);
+        await IndexedDB.deleteCategoryInfo(id as Uuid);
         return { id, exists: false };
       }
       throw e;
@@ -127,7 +127,7 @@ export const createCategory = async (parentId: CategoryId, name: string) => {
 };
 
 export const renameCategory = async (
-  category: { id: number; parentId: CategoryId; dataKey?: DataKey },
+  category: { id: Uuid; parentId: CategoryId; dataKey?: DataKey },
   newName: string,
 ) => {
   if (!category.dataKey) {
@@ -143,19 +143,19 @@ export const renameCategory = async (
   invalidateCategory(category.id);
 };
 
-export const deleteCategory = async (category: { id: number; parentId: CategoryId }) => {
+export const deleteCategory = async (category: { id: Uuid; parentId: CategoryId }) => {
   await trpc.category.delete.mutate({ id: category.id });
   cache.evict(category.id);
   invalidateCategory(category.parentId);
 };
 
-export const addFileToCategory = async (fileId: number, categoryId: number) => {
+export const addFileToCategory = async (fileId: Uuid, categoryId: Uuid) => {
   await trpc.category.addFile.mutate({ id: categoryId, file: fileId });
   invalidateFile(fileId);
   invalidateCategory(categoryId);
 };
 
-export const removeFileFromCategory = async (fileId: number, categoryId: number) => {
+export const removeFileFromCategory = async (fileId: Uuid, categoryId: Uuid) => {
   await trpc.category.removeFile.mutate({ id: categoryId, file: fileId });
   invalidateFile(fileId);
   invalidateCategory(categoryId);

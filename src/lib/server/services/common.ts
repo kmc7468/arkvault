@@ -22,7 +22,7 @@ export const dekVersionMismatchOrNotFoundError = async (
 export const ensureFileDekVersion = async (
   trx: Tx,
   userId: number,
-  fileId: number,
+  fileId: Uuid,
   dekVersion: Date,
   mode: "share" | "update" = "share",
 ) => {

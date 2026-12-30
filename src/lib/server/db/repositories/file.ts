@@ -11,7 +11,7 @@ import type { Ciphertext, FileTable } from "../schema/index.ts";
 import { toCategory } from "./category.ts";
 
 export interface File {
-  id: number;
+  id: Uuid;
   parentId: DirectoryId;
   userId: number;
   path: string;
@@ -74,7 +74,7 @@ export const createFile = async (executor: Executor, params: NewFile) => {
   return { id };
 };
 
-export const getFile = async (executor: Executor, userId: number, fileId: number) => {
+export const getFile = async (executor: Executor, userId: number, fileId: Uuid) => {
   const file = await executor
     .selectFrom("file")
     .selectAll()
@@ -85,7 +85,7 @@ export const getFile = async (executor: Executor, userId: number, fileId: number
   return file ? toFile(file) : null;
 };
 
-export const lockFile = async (trx: Tx, userId: number, fileId: number) => {
+export const lockFile = async (trx: Tx, userId: number, fileId: Uuid) => {
   const file = await trx
     .selectFrom("file")
     .select("id")
@@ -100,7 +100,7 @@ export const lockFile = async (trx: Tx, userId: number, fileId: number) => {
 export const lockFileDekVersion = async (
   trx: Tx,
   userId: number,
-  fileId: number,
+  fileId: Uuid,
   mode: "share" | "update" = "share",
 ) => {
   const query = trx
@@ -120,14 +120,14 @@ const selectFilesForDeletion = (trx: Tx) =>
     .select(["file.id", "file.path", "thumbnail.path as thumbnailPath"])
     .forUpdate("file");
 
-export const lockFileForDeletion = async (trx: Tx, userId: number, fileId: number) => {
+export const lockFileForDeletion = async (trx: Tx, userId: number, fileId: Uuid) => {
   return await selectFilesForDeletion(trx)
     .where("file.id", "=", fileId)
     .where("file.user_id", "=", userId)
     .executeTakeFirst();
 };
 
-export const lockFilesInDirectoriesForDeletion = async (trx: Tx, directoryIds: number[]) => {
+export const lockFilesInDirectoriesForDeletion = async (trx: Tx, directoryIds: Uuid[]) => {
   if (directoryIds.length === 0) return [];
   return await selectFilesForDeletion(trx)
     .where("file.parent_id", "=", (eb) => eb.fn.any(eb.val(directoryIds)))
@@ -151,7 +151,7 @@ export const getAllFilesByParent = async (
 export const getAllFilesByCategory = async (
   executor: Executor,
   userId: number,
-  categoryId: number,
+  categoryId: Uuid,
   recurse: boolean,
 ) => {
   const files = await executor
@@ -237,7 +237,7 @@ export const getAllFileIdsByContentHmac = async (
 export const getFilesWithCategories = async (
   executor: Executor,
   userId: number,
-  fileIds: number[],
+  fileIds: Uuid[],
 ) => {
   const files = await executor
     .selectFrom("file")
@@ -276,8 +276,8 @@ export const searchFiles = async (
   filters: {
     ancestorId: DirectoryId;
     inFavorites: boolean;
-    includeCategoryIds: number[];
-    excludeCategoryIds: number[];
+    includeCategoryIds: Uuid[];
+    excludeCategoryIds: Uuid[];
   },
 ) => {
   const baseQuery = withDirectoryTrees(executor, userId, {
@@ -364,7 +364,7 @@ export const searchFiles = async (
 export const setFileEncName = async (
   executor: Executor,
   userId: number,
-  fileId: number,
+  fileId: Uuid,
   dekVersion: Date,
   encName: Ciphertext,
 ) => {
@@ -381,7 +381,7 @@ export const setFileEncName = async (
 export const setFileFavorite = async (
   executor: Executor,
   userId: number,
-  fileId: number,
+  fileId: Uuid,
   isFavorite: boolean,
 ) => {
   const { numUpdatedRows } = await executor
@@ -394,7 +394,7 @@ export const setFileFavorite = async (
   return numUpdatedRows > 0n;
 };
 
-export const deleteFiles = async (executor: Executor, fileIds: number[]) => {
+export const deleteFiles = async (executor: Executor, fileIds: Uuid[]) => {
   if (fileIds.length > 0) {
     await executor
       .deleteFrom("file")
@@ -403,7 +403,7 @@ export const deleteFiles = async (executor: Executor, fileIds: number[]) => {
   }
 };
 
-export const addFileToCategory = async (executor: Executor, fileId: number, categoryId: number) => {
+export const addFileToCategory = async (executor: Executor, fileId: Uuid, categoryId: Uuid) => {
   await executor
     .insertInto("file_category")
     .values({ file_id: fileId, category_id: categoryId })
@@ -412,8 +412,8 @@ export const addFileToCategory = async (executor: Executor, fileId: number, cate
 
 export const removeFileFromCategory = async (
   executor: Executor,
-  fileId: number,
-  categoryId: number,
+  fileId: Uuid,
+  categoryId: Uuid,
 ) => {
   const { numDeletedRows } = await executor
     .deleteFrom("file_category")
@@ -423,7 +423,7 @@ export const removeFileFromCategory = async (
   return numDeletedRows > 0n;
 };
 
-export const getAllFileCategories = async (executor: Executor, fileId: number) => {
+export const getAllFileCategories = async (executor: Executor, fileId: Uuid) => {
   const categories = await executor
     .selectFrom("file_category")
     .innerJoin("category", "file_category.category_id", "category.id")

@@ -9,7 +9,7 @@ let app: App;
 const thumbnail = (name: string) => app.page.locator(`img[data-thumbnail][alt="${name}"]`);
 
 const getFileId = async (name: string) => {
-  return Number(await thumbnail(name).getAttribute("data-thumbnail"));
+  return (await thumbnail(name).getAttribute("data-thumbnail")) as Uuid;
 };
 
 test.describe.configure({ mode: "serial" });

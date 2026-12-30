@@ -11,7 +11,7 @@ export interface SessionTable {
 }
 
 export interface SessionUpgradeChallengeTable {
-  id: Generated<number>;
+  id: Generated<Uuid>;
   session_id: string;
   client_id: number;
   answer: string; // Base64

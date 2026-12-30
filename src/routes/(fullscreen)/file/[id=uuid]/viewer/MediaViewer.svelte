@@ -48,8 +48,8 @@
   import IconMoreVert from "~icons/material-symbols/more-vert";
 
   interface Props {
-    fileIds: number[];
-    id: number;
+    fileIds: Uuid[];
+    id: Uuid;
     isOpened?: boolean; // Animations are janky if heavy work is done at the same time
     isOverlay?: boolean; // The previous page is behind the viewer
   }
@@ -72,7 +72,7 @@
       .slice(Math.max(0, index - RENDERED_SLIDES), index + RENDERED_SLIDES + 1)
       .map((id, i) => ({ id, index: Math.max(0, index - RENDERED_SLIDES) + i })),
   );
-  let settledId: number | undefined = $state();
+  let settledId: Uuid | undefined = $state();
 
   const file = useFile(() => currentId);
   let info = $derived(file.current?.id === currentId ? file.current : undefined); // May be stale
@@ -83,7 +83,7 @@
   let isInfoOpen = $state(false);
   let isMenuOpen = $state(false);
   let isTouching = $state(false);
-  let playingId: number | undefined = $state();
+  let playingId: Uuid | undefined = $state();
   let footerHeight = $state(0);
   let dragOffset = $state(0);
   let isDragging = $state(false);
@@ -97,7 +97,7 @@
   let infoMotion = MOVE;
   let finishDrop: (() => void) | undefined;
 
-  let reportedActions: { id: number; actions: SlideActions } | undefined = $state.raw();
+  let reportedActions: { id: Uuid; actions: SlideActions } | undefined = $state.raw();
   // The next slide may not be loaded yet
   let slideActions = $derived(
     reportedActions?.id === currentId ? reportedActions.actions : undefined,
@@ -169,7 +169,7 @@
     isTouching = touches.length > 0;
   };
 
-  const handlePlayingChange = (slideId: number, isPlaying: boolean) => {
+  const handlePlayingChange = (slideId: Uuid, isPlaying: boolean) => {
     if (isPlaying) {
       playingId = slideId;
     } else if (playingId === slideId) {

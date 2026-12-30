@@ -7,7 +7,7 @@ const CHALLENGE_LENGTH = 32;
 
 export const createChallenge = async (
   encPubKey: string,
-  register: (answer: string) => Promise<{ id: number }>,
+  register: (answer: string) => Promise<{ id: Uuid }>,
 ) => {
   const { answer, challenge } = await generateChallenge(CHALLENGE_LENGTH, encPubKey);
   const { id } = await register(answer.toString("base64"));
@@ -105,7 +105,7 @@ export const registerClient = async (
 export const verifyClient = async (
   userId: number,
   ip: string,
-  challengeId: number,
+  challengeId: Uuid,
   answerSig: string,
 ) => {
   const challenge = await ClientRepo.consumeUserClientChallenge(db, challengeId, userId, ip);

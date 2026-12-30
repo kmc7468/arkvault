@@ -6,8 +6,8 @@
   import { expandViewer, shrinkViewer } from "./overlay-motion.ts";
 
   let currentId = $derived(
-    page.shallow?.route?.id === "/(fullscreen)/file/[id=natural]"
-      ? Number(page.shallow.params!.id)
+    page.shallow?.route?.id === "/(fullscreen)/file/[id=uuid]"
+      ? (page.shallow.params!.id as Uuid)
       : undefined,
   );
   let id = $state(untrack(() => currentId)); // Still used while the viewer is being closed

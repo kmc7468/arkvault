@@ -39,7 +39,7 @@ const getChunkSize = ({ totalSize, chunkCount }: FileCacheLayout, chunkIndex: nu
 
 // Combines the original files and their renditions
 export const getFileCacheIndex = async () => {
-  const indexes = new Map<number, FileCacheIndex>();
+  const indexes = new Map<Uuid, FileCacheIndex>();
   for (const index of [
     ...(await getAllFileCacheIndexes("original")),
     ...(await getAllFileCacheIndexes("rendition")),
@@ -195,12 +195,12 @@ export const createUploadFileCache = (totalSize: number) => {
   };
 };
 
-const deletionCounts = new Map<number, number>();
+const deletionCounts = new Map<Uuid, number>();
 
 // Counts only the deletions by this page
-export const getFileCacheDeletionCount = (fileId: number) => deletionCounts.get(fileId) ?? 0;
+export const getFileCacheDeletionCount = (fileId: Uuid) => deletionCounts.get(fileId) ?? 0;
 
-export const deleteFileCache = async (fileId: number) => {
+export const deleteFileCache = async (fileId: Uuid) => {
   for (const variant of ["original", "rendition"] as const) {
     await deleteFileCacheIndex({ fileId, variant });
     await deleteDirectory(getDirectoryPath({ fileId, variant }));
@@ -211,6 +211,15 @@ export const deleteFileCache = async (fileId: number) => {
 export const cleanupFileCaches = async () => {
   // Legacy caches directly under `/cache`
   await deleteFilesInDirectory("/cache");
+
+  // Caches from when file IDs were integers
+  for (const path of ["/cache/file", "/cache/rendition"]) {
+    for (const name of await listDirectoryNames(path)) {
+      if (/^\d+$/.test(name)) {
+        await deleteDirectory(`${path}/${name}`);
+      }
+    }
+  }
 
   // Uploads might be in progress in other tabs
   for (const name of await listDirectoryNames(UPLOAD_CACHE_DIRECTORY)) {

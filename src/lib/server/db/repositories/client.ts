@@ -137,7 +137,7 @@ export const createUserClientChallenge = async (
 
 export const consumeUserClientChallenge = async (
   executor: Executor,
-  challengeId: number,
+  challengeId: Uuid,
   userId: number,
   ip: string,
 ) => {

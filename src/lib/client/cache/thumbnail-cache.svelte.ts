@@ -1,6 +1,12 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- Lookup tables of reactive entries */
 import { LRUCache } from "lru-cache";
-import { deleteDirectory, deleteFile, readFile, writeFile } from "#lib/client/storage/opfs.ts";
+import {
+  deleteDirectory,
+  deleteFile,
+  listFileNames,
+  readFile,
+  writeFile,
+} from "#lib/client/storage/opfs.ts";
 import { decryptChunk, encodeToBase64 } from "#lib/shared/crypto/index.ts";
 
 export interface Thumbnail {
@@ -11,17 +17,17 @@ const getThumbnailUrl = (thumbnailBuffer: ArrayBuffer) => {
   return `data:image/webp;base64,${encodeToBase64(thumbnailBuffer)}`;
 };
 
-const loadedThumbnails = new LRUCache<number, Thumbnail>({ max: 100 });
-const loadingThumbnails = new Map<number, { thumbnail: Thumbnail; dataKey?: CryptoKey }>();
+const loadedThumbnails = new LRUCache<Uuid, Thumbnail>({ max: 100 });
+const loadingThumbnails = new Map<Uuid, { thumbnail: Thumbnail; dataKey?: CryptoKey }>();
 
-const fetchFromOpfs = async (fileId: number) => {
+const fetchFromOpfs = async (fileId: Uuid) => {
   const thumbnailBuffer = await readFile(`/thumbnail/file/${fileId}`);
   if (thumbnailBuffer) {
     return getThumbnailUrl(thumbnailBuffer);
   }
 };
 
-const fetchFromServer = async (fileId: number, dataKey: CryptoKey) => {
+const fetchFromServer = async (fileId: Uuid, dataKey: CryptoKey) => {
   const res = await fetch(`/api/file/${fileId}/thumbnail/download`);
   if (!res.ok) return null;
 
@@ -32,7 +38,7 @@ const fetchFromServer = async (fileId: number, dataKey: CryptoKey) => {
 };
 
 export const getFileThumbnail = (file: {
-  id: number;
+  id: Uuid;
   contentType: string;
   dataKey?: { key: CryptoKey };
 }) => {
@@ -69,7 +75,7 @@ export const getFileThumbnail = (file: {
   return loadingThumbnail;
 };
 
-export const storeFileThumbnailCache = async (fileId: number, thumbnailBuffer: ArrayBuffer) => {
+export const storeFileThumbnailCache = async (fileId: Uuid, thumbnailBuffer: ArrayBuffer) => {
   await writeFile(`/thumbnail/file/${fileId}`, thumbnailBuffer);
 
   const url = getThumbnailUrl(thumbnailBuffer);
@@ -82,7 +88,7 @@ export const storeFileThumbnailCache = async (fileId: number, thumbnailBuffer: A
   }
 };
 
-export const deleteFileThumbnailCache = async (fileId: number) => {
+export const deleteFileThumbnailCache = async (fileId: Uuid) => {
   loadedThumbnails.delete(fileId);
   await deleteFile(`/thumbnail/file/${fileId}`);
 };
@@ -90,4 +96,13 @@ export const deleteFileThumbnailCache = async (fileId: number) => {
 export const deleteAllFileThumbnailCaches = async () => {
   loadedThumbnails.clear();
   await deleteDirectory(`/thumbnail/file`);
+};
+
+export const cleanupFileThumbnailCaches = async () => {
+  // Caches from when file IDs were integers
+  for (const name of await listFileNames("/thumbnail/file")) {
+    if (/^\d+$/.test(name)) {
+      await deleteFile(`/thumbnail/file/${name}`);
+    }
+  }
 };

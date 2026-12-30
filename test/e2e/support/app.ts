@@ -146,21 +146,21 @@ export class App {
   // Doesn't reload the page, which stops conversions
   async openListedFile(name: string) {
     await this.row(name).click();
-    await this.page.waitForURL(/\/file\/\d+/);
-    return Number(new URL(this.page.url()).pathname.split("/").pop());
+    await this.page.waitForURL(/\/file\/[\da-f-]{36}/);
+    return new URL(this.page.url()).pathname.split("/").pop() as Uuid;
   }
 
   // Database
 
   async getFileIds() {
-    const { rows } = await this.db.query<{ id: number; content_type: string }>(
+    const { rows } = await this.db.query<{ id: Uuid; content_type: string }>(
       `SELECT f.id, f.content_type FROM file f JOIN "user" u ON f.user_id = u.id WHERE u.email = $1`,
       [this.email],
     );
     return new Map(rows.map(({ id, content_type }) => [content_type, id]));
   }
 
-  async getFilePath(fileId: number) {
+  async getFilePath(fileId: Uuid) {
     const { rows } = await this.db.query<{ path: string }>("SELECT path FROM file WHERE id = $1", [
       fileId,
     ]);
@@ -169,7 +169,7 @@ export class App {
 
   // Service worker and cache
 
-  async fetchDecrypted(fileId: number, range?: string) {
+  async fetchDecrypted(fileId: Uuid, range?: string) {
     return await this.page.evaluate(
       async ({ fileId, range }) => {
         const res = await fetch(`/_internal/decrypted-file/${fileId}`, {
@@ -189,7 +189,7 @@ export class App {
   }
 
   // Returns the hashes of the cached chunks of the file
-  async readCache(fileId: number, variant: "file" | "rendition" = "file") {
+  async readCache(fileId: Uuid, variant: "file" | "rendition" = "file") {
     return await this.page.evaluate(
       async ({ fileId, variant }) => {
         const chunks: Record<string, string> = {};
@@ -197,7 +197,7 @@ export class App {
           const root = await navigator.storage.getDirectory();
           const cache = await root.getDirectoryHandle("cache");
           const files = await cache.getDirectoryHandle(variant);
-          const directory = await files.getDirectoryHandle(String(fileId));
+          const directory = await files.getDirectoryHandle(fileId);
           for await (const handle of directory.values()) {
             if (handle.kind === "file" && /^\d+$/.test(handle.name)) {
               const buffer = await (await (handle as FileSystemFileHandle).getFile()).arrayBuffer();
@@ -228,17 +228,17 @@ export class App {
     });
   }
 
-  async clearCache(fileId: number) {
+  async clearCache(fileId: Uuid) {
     await this.page.evaluate(async (fileId) => {
       const root = await navigator.storage.getDirectory();
       const cache = await root.getDirectoryHandle("cache", { create: true });
       const files = await cache.getDirectoryHandle("file", { create: true });
-      await files.removeEntry(String(fileId), { recursive: true }).catch(() => {});
+      await files.removeEntry(fileId, { recursive: true }).catch(() => {});
     }, fileId);
   }
 
   // Waits until the chunks (all by default) are cached with the content of the asset
-  async expectCached(fileId: number, asset: Asset, chunkIndexes?: number[]) {
+  async expectCached(fileId: Uuid, asset: Asset, chunkIndexes?: number[]) {
     const indexes = chunkIndexes ?? [...Array(Math.ceil(asset.buffer.length / CHUNK_SIZE)).keys()];
     const expected = Object.fromEntries(
       indexes.map((index) => [

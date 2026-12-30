@@ -2,7 +2,7 @@ import { Dexie, type EntityTable } from "dexie";
 import type { FileContentId, FileVariant } from "#lib/shared/service-worker.ts";
 
 export interface FileCacheIndex {
-  fileId: number;
+  fileId: Uuid;
   cachedAt: Date;
   lastRetrievedAt: Date;
   size: number;
@@ -28,6 +28,11 @@ cacheIndex
 
 cacheIndex.version(3).stores({
   renditionCache: "fileId",
+});
+
+// File IDs were integers before version 4
+cacheIndex.version(4).upgrade(async (trx) => {
+  await Promise.all([trx.table("fileCache").clear(), trx.table("renditionCache").clear()]);
 });
 
 const getTable = (variant: FileVariant) => {

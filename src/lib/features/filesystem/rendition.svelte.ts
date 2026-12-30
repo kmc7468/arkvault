@@ -27,11 +27,11 @@ export interface RenditionState {
   progress: number;
 }
 
-const states = new SvelteMap<number, RenditionState>();
+const states = new SvelteMap<Uuid, RenditionState>();
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Not used by components
-const abortControllers = new Map<number, AbortController>();
+const abortControllers = new Map<Uuid, AbortController>();
 
-export const getRenditionState = (fileId: number) => {
+export const getRenditionState = (fileId: Uuid) => {
   return states.get(fileId);
 };
 
@@ -39,7 +39,7 @@ export const isRenditionInProgress = () => {
   return states.size > 0;
 };
 
-export const cancelRendition = (fileId: number) => {
+export const cancelRendition = (fileId: Uuid) => {
   abortControllers.get(fileId)?.abort();
 };
 

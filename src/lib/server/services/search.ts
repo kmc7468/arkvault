@@ -5,8 +5,8 @@ export const search = async (
   filters: {
     ancestorId: DirectoryId;
     inFavorites: boolean;
-    includeCategoryIds: number[];
-    excludeCategoryIds: number[];
+    includeCategoryIds: Uuid[];
+    excludeCategoryIds: Uuid[];
   },
 ) => {
   // Directories can't belong to categories

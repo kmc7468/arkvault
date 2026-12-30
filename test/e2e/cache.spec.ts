@@ -10,7 +10,7 @@ let app: App;
 let image: Asset;
 let video: Asset;
 let large: Asset;
-let fileIds: Map<string, number>;
+let fileIds: Map<string, Uuid>;
 
 test.describe.configure({ mode: "serial" });
 
@@ -158,4 +158,107 @@ test("deletes legacy caches and stale upload directories on startup", async () =
     )
     .toBe(false);
   await expect.poll(() => app.listUploadCaches()).toEqual([expect.stringMatching(/-fresh$/)]);
+});
+
+test("deletes data keyed by integer IDs, but keeps the keys", async () => {
+  const { page } = app;
+
+  // Prevent the app from opening the databases before they are replaced by the old ones
+  await page.goto("/favicon.png");
+  await page.evaluate(async () => {
+    const replaceDatabase = async (
+      name: string,
+      version: number,
+      stores: Record<string, { keyPath: string; index?: string; row: object }>,
+    ) => {
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(name);
+        request.onsuccess = resolve;
+        request.onerror = reject;
+      });
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open(name, version * 10); // Multiplied by Dexie
+        request.onupgradeneeded = () => {
+          for (const [store, { keyPath, index, row }] of Object.entries(stores)) {
+            const objectStore = request.result.createObjectStore(store, { keyPath });
+            if (index) objectStore.createIndex(index, index);
+            objectStore.put(row);
+          }
+        };
+        request.onsuccess = () => {
+          request.result.close();
+          resolve();
+        };
+        request.onerror = reject;
+      });
+    };
+
+    const entry = { id: 1, parentId: "root", name: "old", isFavorite: false };
+    await replaceDatabase("filesystem", 4, {
+      directory: { keyPath: "id", index: "parentId", row: entry },
+      file: {
+        keyPath: "id",
+        index: "parentId",
+        row: { ...entry, contentType: "image/png", lastModifiedAt: new Date() },
+      },
+      category: { keyPath: "id", index: "parentId", row: entry },
+    });
+    await replaceDatabase("cacheIndex", 3, {
+      fileCache: { keyPath: "fileId", row: { fileId: 1 } },
+      renditionCache: { keyPath: "fileId", row: { fileId: 1 } },
+    });
+
+    const root = await navigator.storage.getDirectory();
+    const cache = await root.getDirectoryHandle("cache", { create: true });
+    for (const variant of ["file", "rendition"]) {
+      const directory = await cache.getDirectoryHandle(variant, { create: true });
+      await directory.getDirectoryHandle("1", { create: true });
+    }
+    const thumbnail = await root.getDirectoryHandle("thumbnail", { create: true });
+    const thumbnails = await thumbnail.getDirectoryHandle("file", { create: true });
+    await thumbnails.getFileHandle("1", { create: true });
+  });
+
+  // The keys are still available, or the app would redirect to `/key/generate`
+  await page.goto("/directory");
+  await expect(app.row(image.name)).toBeVisible();
+  await expect(app.text("old")).toBeHidden();
+
+  const findOldData = () =>
+    page.evaluate(async () => {
+      const found: string[] = [];
+      for (const [name, stores] of [
+        ["filesystem", ["directory", "file", "category"]],
+        ["cacheIndex", ["fileCache", "renditionCache"]],
+      ] as const) {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open(name);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = reject;
+        });
+        for (const store of stores) {
+          const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
+            const request = db.transaction(store).objectStore(store).getAllKeys();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = reject;
+          });
+          if (keys.includes(1)) found.push(`${name}/${store}`);
+        }
+        db.close();
+      }
+
+      const root = await navigator.storage.getDirectory();
+      for (const path of ["cache/file", "cache/rendition", "thumbnail/file"]) {
+        const [parent, child] = path.split("/") as [string, string];
+        const directory = await (
+          await root.getDirectoryHandle(parent)
+        ).getDirectoryHandle(child, { create: true });
+        for await (const name of directory.keys()) {
+          if (name === "1") found.push(path);
+        }
+      }
+      return found;
+    });
+  await page.goto("/settings/cache"); // Opens the index of the cached files
+  await expect.poll(findOldData).toEqual([]);
 });

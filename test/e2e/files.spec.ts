@@ -45,7 +45,7 @@ test("displays an image decrypted by the service worker", async () => {
   await app.openFile(image.name);
 
   const img = app.page.locator(`[data-viewer-slide] img[alt="${image.name}"]`);
-  await expect(img).toHaveAttribute("src", /^\/_internal\/decrypted-file\/\d+$/);
+  await expect(img).toHaveAttribute("src", /^\/_internal\/decrypted-file\/[\da-f-]{36}$/);
   await expect
     .poll(() => img.evaluate((element: HTMLImageElement) => element.naturalWidth))
     .toBe(640);
@@ -120,7 +120,7 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
 
   await page.goto("/category");
   await app.row("여행").click();
-  await page.waitForURL(/\/category\/\d+/);
+  await page.waitForURL(/\/category\/[\da-f-]{36}/);
   await expect(app.row(image.name)).toBeVisible();
   await app.row(image.name).locator("[data-action-button]").click();
   await expect(app.row(image.name)).toBeHidden();

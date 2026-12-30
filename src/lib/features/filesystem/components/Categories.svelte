@@ -2,7 +2,7 @@
   import type { DataKey, SubCategoryInfo } from "#lib/features/filesystem/index.ts";
 
   export interface SelectedCategory {
-    id: number;
+    id: Uuid;
     dataKey?: DataKey;
     name: string;
   }

@@ -4,7 +4,7 @@ import { decodeParentId, encodeParentId, parentIdOperator } from "../queries.ts"
 import type { CategoryTable, Ciphertext } from "../schema/index.ts";
 
 export interface Category {
-  id: number;
+  id: Uuid;
   parentId: CategoryId;
   userId: number;
   mekVersion: number;
@@ -46,7 +46,7 @@ export const createCategory = async (executor: Executor, params: NewCategory) =>
   return { id };
 };
 
-export const getCategory = async (executor: Executor, userId: number, categoryId: number) => {
+export const getCategory = async (executor: Executor, userId: number, categoryId: Uuid) => {
   const category = await executor
     .selectFrom("category")
     .selectAll()
@@ -57,7 +57,7 @@ export const getCategory = async (executor: Executor, userId: number, categoryId
   return category ? toCategory(category) : null;
 };
 
-export const lockCategory = async (trx: Tx, userId: number, categoryId: number) => {
+export const lockCategory = async (trx: Tx, userId: number, categoryId: Uuid) => {
   const category = await trx
     .selectFrom("category")
     .select("id")
@@ -86,7 +86,7 @@ export const getAllCategoriesByParent = async (
 export const setCategoryEncName = async (
   executor: Executor,
   userId: number,
-  categoryId: number,
+  categoryId: Uuid,
   dekVersion: Date,
   encName: Ciphertext,
 ) => {
@@ -101,7 +101,7 @@ export const setCategoryEncName = async (
 };
 
 // Subcategories are deleted by cascade
-export const deleteCategory = async (executor: Executor, userId: number, categoryId: number) => {
+export const deleteCategory = async (executor: Executor, userId: number, categoryId: Uuid) => {
   const { numDeletedRows } = await executor
     .deleteFrom("category")
     .where("id", "=", categoryId)

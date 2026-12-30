@@ -7,7 +7,7 @@
   import IconArrowBack from "~icons/material-symbols/arrow-back";
 
   interface Props {
-    fileId: number;
+    fileId: Uuid;
     onAdded: () => void;
     onBackClick?: () => void;
     onCreateClick: (parentId: CategoryId) => void;
@@ -30,7 +30,7 @@
   const addToCategory = async () => {
     if (
       await tryAction(
-        () => addFileToCategory(fileId, categoryId as number),
+        () => addFileToCategory(fileId, categoryId as Uuid),
         "카테고리에 파일을 추가하지 못했어요.",
       )
     ) {

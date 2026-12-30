@@ -74,7 +74,7 @@ export const createCategory = async (userId: number, parentId: CategoryId = "roo
   return id;
 };
 
-export const newEntryParams = (userId: number, parentId: number | "root") => ({
+export const newEntryParams = (userId: number, parentId: DirectoryId) => ({
   userId,
   parentId,
   mekVersion: 1,

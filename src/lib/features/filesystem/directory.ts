@@ -50,7 +50,7 @@ const cache = new FilesystemCache<DirectoryId, MaybeDirectoryInfo>({
       );
     } catch (e) {
       if (isTRPCClientError(e) && e.data?.code === "NOT_FOUND") {
-        await IndexedDB.deleteDirectoryInfo(id as number);
+        await IndexedDB.deleteDirectoryInfo(id as Uuid);
         return { id, exists: false as const };
       }
       throw e;
@@ -111,7 +111,7 @@ export const createDirectory = async (parentId: DirectoryId, name: string) => {
 };
 
 export const renameDirectory = async (
-  directory: { id: number; parentId: DirectoryId; dataKey?: DataKey },
+  directory: { id: Uuid; parentId: DirectoryId; dataKey?: DataKey },
   newName: string,
 ) => {
   if (!directory.dataKey) {
@@ -127,7 +127,7 @@ export const renameDirectory = async (
   invalidateDirectory(directory.id);
 };
 
-export const deleteDirectory = async (directory: { id: number; parentId: DirectoryId }) => {
+export const deleteDirectory = async (directory: { id: Uuid; parentId: DirectoryId }) => {
   const { deletedFiles } = await trpc.directory.delete.mutate({ id: directory.id });
   deletedFiles.forEach(cancelRendition);
   cache.evict(directory.id);
@@ -139,7 +139,7 @@ export const deleteDirectory = async (directory: { id: number; parentId: Directo
 };
 
 export const setDirectoryFavorite = async (
-  directory: { id: number; parentId: DirectoryId },
+  directory: { id: Uuid; parentId: DirectoryId },
   isFavorite: boolean,
 ) => {
   if (isFavorite) {

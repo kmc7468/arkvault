@@ -6,7 +6,7 @@
   import CategoryPicker from "./CategoryPicker.svelte";
 
   interface Props {
-    fileId: number;
+    fileId: Uuid;
     isOpen: boolean;
   }
 

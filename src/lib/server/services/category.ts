@@ -56,7 +56,7 @@ export const createCategory = async (params: CategoryRepo.NewCategory) => {
 
 export const renameCategory = async (
   userId: number,
-  categoryId: number,
+  categoryId: Uuid,
   dekVersion: Date,
   encName: Ciphertext,
 ) => {
@@ -76,13 +76,13 @@ export const renameCategory = async (
   });
 };
 
-export const deleteCategory = async (userId: number, categoryId: number) => {
+export const deleteCategory = async (userId: number, categoryId: Uuid) => {
   if (!(await CategoryRepo.deleteCategory(db, userId, categoryId))) {
     throw categoryNotFoundError();
   }
 };
 
-const lockCategoryAndFile = async (trx: Tx, userId: number, categoryId: number, fileId: number) => {
+const lockCategoryAndFile = async (trx: Tx, userId: number, categoryId: Uuid, fileId: Uuid) => {
   if (!(await CategoryRepo.lockCategory(trx, userId, categoryId))) {
     throw categoryNotFoundError();
   } else if (!(await FileRepo.lockFile(trx, userId, fileId))) {
@@ -90,7 +90,7 @@ const lockCategoryAndFile = async (trx: Tx, userId: number, categoryId: number, 
   }
 };
 
-export const addFileToCategory = async (userId: number, categoryId: number, fileId: number) => {
+export const addFileToCategory = async (userId: number, categoryId: Uuid, fileId: Uuid) => {
   try {
     await transaction(async (trx) => {
       await lockCategoryAndFile(trx, userId, categoryId, fileId);
@@ -109,11 +109,7 @@ export const addFileToCategory = async (userId: number, categoryId: number, file
   }
 };
 
-export const removeFileFromCategory = async (
-  userId: number,
-  categoryId: number,
-  fileId: number,
-) => {
+export const removeFileFromCategory = async (userId: number, categoryId: Uuid, fileId: Uuid) => {
   await transaction(async (trx) => {
     await lockCategoryAndFile(trx, userId, categoryId, fileId);
     if (!(await FileRepo.removeFileFromCategory(trx, fileId, categoryId))) {

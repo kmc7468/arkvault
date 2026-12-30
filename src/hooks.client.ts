@@ -1,5 +1,5 @@
 import type { ClientInit } from "@sveltejs/kit/hooks";
-import { cleanupFileCaches } from "#lib/client/cache/index.ts";
+import { cleanupFileCaches, cleanupFileThumbnailCaches } from "#lib/client/cache/index.ts";
 import { keyring } from "#lib/client/keys/index.ts";
 import { listenForServiceWorkerMessages } from "#lib/client/service-worker.ts";
 import { cleanupDanglingInfos } from "#lib/client/storage/indexed-db/index.ts";
@@ -20,4 +20,5 @@ export const init: ClientInit = async () => {
 
   cleanupDanglingInfos(); // Intended
   cleanupFileCaches().catch(console.error);
+  cleanupFileThumbnailCaches().catch(console.error);
 };

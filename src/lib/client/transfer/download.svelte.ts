@@ -4,7 +4,7 @@ import { createSpeedMeter } from "#lib/utils/speed-meter.ts";
 // Progress is reported by the service worker
 
 export interface FileDownloadState {
-  id: number;
+  id: Uuid;
   status: "downloading" | "completed" | "error";
   progress?: number;
   rate?: number;
@@ -17,7 +17,7 @@ export const isFileDownloading = (status: FileDownloadState["status"]) => {
   return status === "downloading";
 };
 
-export const getFileDownloadState = (fileId: number) => {
+export const getFileDownloadState = (fileId: Uuid) => {
   return downloadingFiles.find((file) => file.id === fileId && isFileDownloading(file.status));
 };
 
