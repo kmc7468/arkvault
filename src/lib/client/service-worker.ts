@@ -47,7 +47,7 @@ const getServiceWorker = async () => {
 
 // Browsers reuse images and videos loaded by the page from the same URL, even if they are `no-store`.
 // The URL must change once the cache is deleted, or the file isn't requested and cached again.
-const getStreamUrl = (url: string, fileId: number) => {
+const getStreamUrl = (url: string, fileId: Uuid) => {
   const deletionCount = getFileCacheDeletionCount(fileId);
   return deletionCount > 0 ? `${url}?v=${deletionCount}` : url;
 };
@@ -81,7 +81,7 @@ export const prepareFileDecryption = async (contentId: FileContentId, metadata: 
 };
 
 // Navigating the page itself fires `beforeunload`, and replaces the app if the download fails
-export const saveDecryptedFile = (id: number, filename: string, onError: () => void) => {
+export const saveDecryptedFile = (id: Uuid, filename: string, onError: () => void) => {
   const frame = document.createElement("iframe");
   frame.hidden = true;
   frame.src = `${getDecryptedFileUrl({ fileId: id, variant: "original" })}?download=${encodeURIComponent(filename)}`;

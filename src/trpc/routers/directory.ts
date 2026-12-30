@@ -7,6 +7,7 @@ import {
   DirectoryIdSchema,
   EncryptedNameSchema,
   IdSchema,
+  PositiveIntSchema,
   toCiphertext,
 } from "#trpc/schemas.ts";
 
@@ -33,7 +34,7 @@ const directoryRouter = router({
     .input(
       z.object({
         parent: DirectoryIdSchema,
-        mekVersion: IdSchema,
+        mekVersion: PositiveIntSchema,
         dek: Base64Schema,
         dekVersion: z.date(),
         ...EncryptedNameSchema,

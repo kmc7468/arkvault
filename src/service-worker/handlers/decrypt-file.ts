@@ -179,7 +179,9 @@ async function* fetchSegment(
       isLegacy: metadata.isLegacy,
       // Await to apply backpressure. Caching errors shouldn't fail the download.
       onChunk: (chunkIndex, chunk) =>
-        storeCachedChunk(request.contentId, chunkIndex, chunk, layout).catch(console.error),
+        storeCachedChunk(metadata.userId, request.contentId, chunkIndex, chunk, layout).catch(
+          console.error,
+        ),
     }),
   );
 }

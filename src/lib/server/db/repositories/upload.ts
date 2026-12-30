@@ -4,8 +4,8 @@ import { decodeParentId, encodeParentId } from "../queries.ts";
 import type { Ciphertext, UploadSessionTable } from "../schema/index.ts";
 
 interface BaseUploadSession {
-  id: string;
-  userId: number;
+  id: Uuid;
+  userId: Uuid;
   path: string;
   bitmap: Buffer;
   totalChunks: number;
@@ -28,13 +28,13 @@ interface FileUploadSession extends BaseUploadSession {
 
 interface ThumbnailUploadSession extends BaseUploadSession {
   type: "thumbnail";
-  fileId: number;
+  fileId: Uuid;
   dekVersion: Date;
 }
 
 interface RenditionUploadSession extends BaseUploadSession {
   type: "rendition";
-  fileId: number;
+  fileId: Uuid;
   dekVersion: Date;
   contentType: string;
 }
@@ -153,7 +153,7 @@ const toUploadSession = (session: Selectable<UploadSessionTable>): UploadSession
   }
 };
 
-const selectActiveUploadSession = (executor: Executor, sessionId: string, userId: number) =>
+const selectActiveUploadSession = (executor: Executor, sessionId: Uuid, userId: Uuid) =>
   executor
     .selectFrom("upload_session")
     .selectAll()
@@ -162,12 +162,12 @@ const selectActiveUploadSession = (executor: Executor, sessionId: string, userId
     .where("expires_at", ">", new Date())
     .limit(1);
 
-export const getUploadSession = async (executor: Executor, sessionId: string, userId: number) => {
+export const getUploadSession = async (executor: Executor, sessionId: Uuid, userId: Uuid) => {
   const session = await selectActiveUploadSession(executor, sessionId, userId).executeTakeFirst();
   return session ? toUploadSession(session) : null;
 };
 
-export const lockUploadSession = async (trx: Tx, sessionId: string, userId: number) => {
+export const lockUploadSession = async (trx: Tx, sessionId: Uuid, userId: Uuid) => {
   const session = await selectActiveUploadSession(trx, sessionId, userId)
     .forUpdate()
     .executeTakeFirst();
@@ -176,7 +176,7 @@ export const lockUploadSession = async (trx: Tx, sessionId: string, userId: numb
 
 export const markChunkAsUploaded = async (
   executor: Executor,
-  sessionId: string,
+  sessionId: Uuid,
   chunkIndex: number,
 ) => {
   await executor
@@ -188,7 +188,7 @@ export const markChunkAsUploaded = async (
     .execute();
 };
 
-export const deleteUploadSession = async (executor: Executor, sessionId: string) => {
+export const deleteUploadSession = async (executor: Executor, sessionId: Uuid) => {
   const sessions = await executor
     .deleteFrom("upload_session")
     .where("id", "=", sessionId)
@@ -199,7 +199,7 @@ export const deleteUploadSession = async (executor: Executor, sessionId: string)
 
 export const deleteUploadSessionsOf = async (
   executor: Executor,
-  { directoryIds = [], fileIds = [] }: { directoryIds?: number[]; fileIds?: number[] },
+  { directoryIds = [], fileIds = [] }: { directoryIds?: Uuid[]; fileIds?: Uuid[] },
 ) => {
   if (directoryIds.length === 0 && fileIds.length === 0) return [];
 

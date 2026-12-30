@@ -12,7 +12,7 @@
   import IconVideoSettings from "~icons/material-symbols/video-settings";
 
   interface Props {
-    directoryId?: "root" | number;
+    directoryId?: DirectoryId;
     isFavorite?: boolean;
     isOpen: boolean;
     onConvertClick?: () => void;

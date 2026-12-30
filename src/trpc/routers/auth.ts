@@ -13,13 +13,14 @@ const authRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const { sessionIdSigned } = await AuthService.login(
+      const { userId, sessionIdSigned } = await AuthService.login(
         input.email,
         input.password,
         ctx.locals.ip,
         ctx.locals.userAgent,
       );
       ctx.cookies.set("sessionId", sessionIdSigned, cookieOptions);
+      return { userId };
     }),
 
   logout: roleProcedure["any"].mutation(async ({ ctx }) => {

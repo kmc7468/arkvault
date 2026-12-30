@@ -10,8 +10,8 @@ declare global {
       userAgent: string;
       session?: {
         id: string;
-        userId: number;
-        clientId?: number;
+        userId: Uuid;
+        clientId?: Uuid;
       };
     }
   }

@@ -2,7 +2,7 @@ import { trpc } from "#trpc/client.ts";
 import { uploadBlob } from "./chunked-upload.ts";
 
 export const uploadThumbnail = async (
-  fileId: number,
+  fileId: Uuid,
   thumbnail: Blob,
   dataKey: CryptoKey,
   dataKeyVersion: Date,

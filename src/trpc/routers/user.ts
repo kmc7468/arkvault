@@ -3,8 +3,8 @@ import { router, roleProcedure } from "#trpc/init.server.ts";
 
 const userRouter = router({
   get: roleProcedure["any"].query(async ({ ctx }) => {
-    const { email, nickname } = await UserService.getUser(ctx.session.userId);
-    return { email, nickname };
+    const { id, email, nickname } = await UserService.getUser(ctx.session.userId);
+    return { id, email, nickname };
   }),
 });
 

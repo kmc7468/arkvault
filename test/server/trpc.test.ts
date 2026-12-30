@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { appRouter } from "#trpc/router.server.ts";
 import { createDirectory, createUser, resetDatabase } from "../helpers/database.ts";
 
-const createCaller = (userId: number, clientId?: number) =>
+const createCaller = (userId: Uuid, clientId?: Uuid) =>
   appRouter.createCaller({
     locals: { ip: "127.0.0.1", userAgent: "test", session: { id: "session", userId, clientId } },
   } as RequestEvent);
@@ -52,4 +52,17 @@ describe("tRPC error mapping", () => {
 
     await expect(createCaller(userId).file.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
+});
+
+describe("tRPC input validation", () => {
+  it.each([1, "1", "root", "a-b-c-d-e", "0B9C1F0A-3D52-4E6B-8F7A-1C2D3E4F5A6B"])(
+    "rejects %s as a file ID",
+    async (id) => {
+      const { userId, clientId } = await createUser();
+
+      await expect(
+        createCaller(userId, clientId).file.get({ id: id as Uuid }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    },
+  );
 });

@@ -11,7 +11,7 @@ import {
 
 export interface SelectedEntry {
   type: "directory" | "file";
-  id: number;
+  id: Uuid;
   parentId: DirectoryId;
   dataKey: DataKey | undefined;
   name: string;

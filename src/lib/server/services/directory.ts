@@ -19,7 +19,7 @@ import { schedulePendingFileDeletions } from "./file-deletion.ts";
 
 const directoryNotFoundError = () => new AppError("NOT_FOUND", "Directory not found");
 
-export const getDirectory = async (userId: number, directoryId: DirectoryId) => {
+export const getDirectory = async (userId: Uuid, directoryId: DirectoryId) => {
   const directory =
     directoryId !== "root" ? await DirectoryRepo.getDirectory(db, userId, directoryId) : undefined;
   if (directory === null) {
@@ -55,8 +55,8 @@ export const createDirectory = async (params: DirectoryRepo.NewDirectory) => {
 };
 
 export const renameDirectory = async (
-  userId: number,
-  directoryId: number,
+  userId: Uuid,
+  directoryId: Uuid,
   dekVersion: Date,
   encName: Ciphertext,
 ) => {
@@ -76,7 +76,7 @@ export const renameDirectory = async (
   });
 };
 
-export const deleteDirectory = async (userId: number, directoryId: number) => {
+export const deleteDirectory = async (userId: Uuid, directoryId: Uuid) => {
   const deletedFileIds = await transaction(async (trx) => {
     const directoryIds = await DirectoryRepo.lockDirectoryTree(trx, userId, directoryId);
     if (directoryIds.length === 0) {
@@ -102,13 +102,13 @@ export const deleteDirectory = async (userId: number, directoryId: number) => {
   return { deletedFileIds };
 };
 
-export const getFavoriteDirectories = async (userId: number) => {
+export const getFavoriteDirectories = async (userId: Uuid) => {
   return await DirectoryRepo.getAllFavoriteDirectories(db, userId);
 };
 
 export const setDirectoryFavorite = async (
-  userId: number,
-  directoryId: number,
+  userId: Uuid,
+  directoryId: Uuid,
   isFavorite: boolean,
 ) => {
   await transaction(async (trx) => {

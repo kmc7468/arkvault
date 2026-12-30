@@ -3,7 +3,7 @@ import type { Executor } from "../executor.ts";
 import type { UserTable } from "../schema/index.ts";
 
 interface User {
-  id: number;
+  id: Uuid;
   email: string;
   nickname: string;
   password: string;
@@ -16,7 +16,7 @@ const toUser = (row: Selectable<UserTable>): User => ({
   password: row.password,
 });
 
-export const getUser = async (executor: Executor, userId: number) => {
+export const getUser = async (executor: Executor, userId: Uuid) => {
   const user = await executor
     .selectFrom("user")
     .selectAll()
@@ -36,6 +36,6 @@ export const getUserByEmail = async (executor: Executor, email: string) => {
   return user ? toUser(user) : null;
 };
 
-export const setUserPassword = async (executor: Executor, userId: number, password: string) => {
+export const setUserPassword = async (executor: Executor, userId: Uuid, password: string) => {
   await executor.updateTable("user").set({ password }).where("id", "=", userId).execute();
 };

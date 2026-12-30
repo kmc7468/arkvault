@@ -9,9 +9,9 @@ import {
 import type { Ciphertext, DirectoryTable } from "../schema/index.ts";
 
 export interface Directory {
-  id: number;
+  id: Uuid;
   parentId: DirectoryId;
-  userId: number;
+  userId: Uuid;
   mekVersion: number;
   encDek: string;
   dekVersion: Date;
@@ -48,7 +48,7 @@ export const createDirectory = async (executor: Executor, params: NewDirectory) 
   return { id };
 };
 
-export const getDirectory = async (executor: Executor, userId: number, directoryId: number) => {
+export const getDirectory = async (executor: Executor, userId: Uuid, directoryId: Uuid) => {
   const directory = await executor
     .selectFrom("directory")
     .selectAll()
@@ -59,7 +59,7 @@ export const getDirectory = async (executor: Executor, userId: number, directory
   return directory ? toDirectory(directory) : null;
 };
 
-export const lockDirectory = async (trx: Tx, userId: number, directoryId: number) => {
+export const lockDirectory = async (trx: Tx, userId: Uuid, directoryId: Uuid) => {
   const directory = await trx
     .selectFrom("directory")
     .select("id")
@@ -73,7 +73,7 @@ export const lockDirectory = async (trx: Tx, userId: number, directoryId: number
 
 export const getAllDirectoriesByParent = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   parentId: DirectoryId,
 ) => {
   const directories = await executor
@@ -85,7 +85,7 @@ export const getAllDirectoriesByParent = async (
   return directories.map(toDirectory);
 };
 
-export const getAllFavoriteDirectories = async (executor: Executor, userId: number) => {
+export const getAllFavoriteDirectories = async (executor: Executor, userId: Uuid) => {
   const directories = await executor
     .selectFrom("directory")
     .selectAll()
@@ -97,7 +97,7 @@ export const getAllFavoriteDirectories = async (executor: Executor, userId: numb
 
 export const searchDirectories = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   filters: { ancestorId: DirectoryId; inFavorites: boolean },
 ) => {
   const directories = await withDirectoryTrees(executor, userId, {
@@ -125,8 +125,8 @@ export const searchDirectories = async (
 
 export const setDirectoryEncName = async (
   executor: Executor,
-  userId: number,
-  directoryId: number,
+  userId: Uuid,
+  directoryId: Uuid,
   dekVersion: Date,
   encName: Ciphertext,
 ) => {
@@ -142,8 +142,8 @@ export const setDirectoryEncName = async (
 
 export const setDirectoryFavorite = async (
   executor: Executor,
-  userId: number,
-  directoryId: number,
+  userId: Uuid,
+  directoryId: Uuid,
   isFavorite: boolean,
 ) => {
   const { numUpdatedRows } = await executor
@@ -156,7 +156,7 @@ export const setDirectoryFavorite = async (
   return numUpdatedRows > 0n;
 };
 
-export const lockDirectoryTree = async (trx: Tx, userId: number, directoryId: number) => {
+export const lockDirectoryTree = async (trx: Tx, userId: Uuid, directoryId: Uuid) => {
   const directories = await withDirectoryTrees(trx, userId, {
     rootId: directoryId,
     inFavorites: false,
@@ -169,7 +169,7 @@ export const lockDirectoryTree = async (trx: Tx, userId: number, directoryId: nu
   return directories.map(({ id }) => id);
 };
 
-export const deleteDirectories = async (executor: Executor, directoryIds: number[]) => {
+export const deleteDirectories = async (executor: Executor, directoryIds: Uuid[]) => {
   if (directoryIds.length > 0) {
     await executor
       .deleteFrom("directory")

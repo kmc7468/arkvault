@@ -7,7 +7,7 @@
   import type { SlideProps } from "./types.ts";
 
   interface Props extends SlideProps {
-    id: number;
+    id: Uuid;
   }
 
   let { id, ...props }: Props = $props();

@@ -6,7 +6,7 @@
 
   interface Props {
     category: FileInfo["categories"][number] | undefined;
-    fileId: number;
+    fileId: Uuid;
     isOpen: boolean;
   }
 

@@ -11,7 +11,7 @@
   interface Props {
     index: FileCacheIndex;
     info: MaybeFileInfo;
-    onDeleteClick: (fileId: number) => void;
+    onDeleteClick: (fileId: Uuid) => void;
   }
 
   let { index, info, onDeleteClick }: Props = $props();

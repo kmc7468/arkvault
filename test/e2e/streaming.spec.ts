@@ -14,7 +14,7 @@ const HAVE_METADATA = 1;
 let app: App;
 let video: Asset;
 let large: Asset;
-let fileIds: Map<string, number>;
+let fileIds: Map<string, Uuid>;
 
 test.describe.configure({ mode: "serial" });
 
@@ -35,7 +35,7 @@ test("plays a video decrypted by the service worker", async () => {
   await app.openFile(video.name);
 
   const element = app.page.locator("video");
-  await expect(element).toHaveAttribute("src", /^\/_internal\/decrypted-file\/\d+$/);
+  await expect(element).toHaveAttribute("src", /^\/_internal\/decrypted-file\/[\da-f-]{36}$/);
   await expect
     .poll(() => element.evaluate((video: HTMLVideoElement) => video.readyState))
     .toBeGreaterThanOrEqual(HAVE_METADATA);
@@ -180,7 +180,7 @@ test("stays in the app when a download fails", async () => {
   await page.evaluate(
     () =>
       new Promise((resolve) => {
-        indexedDB.open("cacheIndex").onsuccess = ({ target }) => {
+        indexedDB.open("CacheIndex").onsuccess = ({ target }) => {
           const db = (target as IDBOpenDBRequest).result;
           const trx = db.transaction("fileCache", "readwrite");
           trx.objectStore("fileCache").clear();
@@ -202,8 +202,9 @@ test("offers to retry instead of converting when the network fails during playba
   const { page } = app;
   const long = await createLongVideoAsset(page);
   await app.upload([long]);
-  const { rows } = await app.db.query<{ id: number }>(
-    `SELECT max(f.id) AS id FROM file f JOIN "user" u ON f.user_id = u.id WHERE u.email = $1`,
+  const { rows } = await app.db.query<{ id: Uuid }>(
+    `SELECT f.id FROM file f JOIN "user" u ON f.user_id = u.id WHERE u.email = $1
+      ORDER BY f.data_encryption_key_version DESC LIMIT 1`,
     [app.email],
   );
   await app.clearCache(rows[0]!.id);

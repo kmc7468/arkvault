@@ -1,6 +1,6 @@
 import type { Executor, Tx } from "../executor.ts";
 
-export const lockActiveHskVersion = async (trx: Tx, userId: number) => {
+export const lockActiveHskVersion = async (trx: Tx, userId: Uuid) => {
   const hsk = await trx
     .selectFrom("hmac_secret_key")
     .select("version")
@@ -14,7 +14,7 @@ export const lockActiveHskVersion = async (trx: Tx, userId: number) => {
 
 export const createInitialHsk = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   mekVersion: number,
   encHsk: string,
 ) => {
@@ -31,7 +31,7 @@ export const createInitialHsk = async (
   return { version: 1 };
 };
 
-export const getAllValidHsks = async (executor: Executor, userId: number) => {
+export const getAllValidHsks = async (executor: Executor, userId: Uuid) => {
   const hsks = await executor
     .selectFrom("hmac_secret_key")
     .select(["version", "state", "master_encryption_key_version", "encrypted_key"])

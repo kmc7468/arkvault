@@ -40,7 +40,7 @@ export const createUser = async () => {
 
 export const ciphertext = (value = "ciphertext") => ({ ciphertext: value, iv: "iv" });
 
-export const createDirectory = async (userId: number, parentId: DirectoryId = "root") => {
+export const createDirectory = async (userId: Uuid, parentId: DirectoryId = "root") => {
   const n = nextSequence();
   const { id } = await db
     .insertInto("directory")
@@ -57,7 +57,7 @@ export const createDirectory = async (userId: number, parentId: DirectoryId = "r
   return id;
 };
 
-export const createCategory = async (userId: number, parentId: CategoryId = "root") => {
+export const createCategory = async (userId: Uuid, parentId: CategoryId = "root") => {
   const n = nextSequence();
   const { id } = await db
     .insertInto("category")
@@ -74,7 +74,7 @@ export const createCategory = async (userId: number, parentId: CategoryId = "roo
   return id;
 };
 
-export const newEntryParams = (userId: number, parentId: number | "root") => ({
+export const newEntryParams = (userId: Uuid, parentId: DirectoryId) => ({
   userId,
   parentId,
   mekVersion: 1,
@@ -83,7 +83,7 @@ export const newEntryParams = (userId: number, parentId: number | "root") => ({
   encName: ciphertext(),
 });
 
-export const createFile = async (userId: number, parentId: DirectoryId, path: string) => {
+export const createFile = async (userId: Uuid, parentId: DirectoryId, path: string) => {
   const n = nextSequence();
   const { id } = await db
     .insertInto("file")

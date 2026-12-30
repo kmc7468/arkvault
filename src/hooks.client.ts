@@ -1,8 +1,8 @@
 import type { ClientInit } from "@sveltejs/kit/hooks";
-import { cleanupFileCaches } from "#lib/client/cache/index.ts";
+import { cleanupFileCaches, cleanupFileThumbnailCaches } from "#lib/client/cache/index.ts";
 import { keyring } from "#lib/client/keys/index.ts";
 import { listenForServiceWorkerMessages } from "#lib/client/service-worker.ts";
-import { cleanupDanglingInfos } from "#lib/client/storage/indexed-db/index.ts";
+import { deleteLegacyDatabases } from "#lib/client/storage/indexed-db/index.ts";
 
 const requestPersistentStorage = async () => {
   const isPersistent = await navigator.storage.persist();
@@ -18,6 +18,7 @@ export const init: ClientInit = async () => {
 
   await Promise.all([requestPersistentStorage(), keyring.load()]);
 
-  cleanupDanglingInfos(); // Intended
+  deleteLegacyDatabases().catch(console.error);
   cleanupFileCaches().catch(console.error);
+  cleanupFileThumbnailCaches().catch(console.error);
 };

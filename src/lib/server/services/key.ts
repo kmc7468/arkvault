@@ -12,12 +12,12 @@ import { AppError, invalidSessionError } from "#lib/server/errors.ts";
 import { serializeMasterKeyWrapped } from "#lib/shared/crypto/index.ts";
 import { ensureActiveMekVersion } from "./common.ts";
 
-export const getClientMeks = async (userId: number, clientId: number) => {
+export const getClientMeks = async (userId: Uuid, clientId: Uuid) => {
   return await MekRepo.getAllValidClientMeks(db, userId, clientId);
 };
 
 const verifyClientEncMekSig = async (
-  clientId: number,
+  clientId: Uuid,
   version: number,
   encMek: string,
   encMekSig: string,
@@ -32,8 +32,8 @@ const verifyClientEncMekSig = async (
 };
 
 export const registerInitialMek = async (
-  userId: number,
-  clientId: number,
+  userId: Uuid,
+  clientId: Uuid,
   encMek: string,
   encMekSig: string,
 ) => {
@@ -63,13 +63,13 @@ export const registerInitialMek = async (
   }
 };
 
-export const getHsks = async (userId: number) => {
+export const getHsks = async (userId: Uuid) => {
   return await HskRepo.getAllValidHsks(db, userId);
 };
 
 export const registerInitialHsk = async (
-  userId: number,
-  clientId: number,
+  userId: Uuid,
+  clientId: Uuid,
   mekVersion: number,
   encHsk: string,
 ) => {

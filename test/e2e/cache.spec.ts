@@ -10,7 +10,7 @@ let app: App;
 let image: Asset;
 let video: Asset;
 let large: Asset;
-let fileIds: Map<string, number>;
+let fileIds: Map<string, Uuid>;
 
 test.describe.configure({ mode: "serial" });
 
@@ -158,4 +158,88 @@ test("deletes legacy caches and stale upload directories on startup", async () =
     )
     .toBe(false);
   await expect.poll(() => app.listUploadCaches()).toEqual([expect.stringMatching(/-fresh$/)]);
+});
+
+test("deletes databases and caches keyed by integer IDs, but keeps the keys", async () => {
+  const { page } = app;
+
+  // Prevent the app from opening the databases before they are replaced by the old ones
+  await page.goto("/favicon.png");
+  await page.evaluate(async () => {
+    const replaceDatabase = async (
+      name: string,
+      version: number,
+      stores: Record<string, { keyPath: string; index?: string; row: object }>,
+    ) => {
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(name);
+        request.onsuccess = resolve;
+        request.onerror = reject;
+      });
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open(name, version * 10); // Multiplied by Dexie
+        request.onupgradeneeded = () => {
+          for (const [store, { keyPath, index, row }] of Object.entries(stores)) {
+            const objectStore = request.result.createObjectStore(store, { keyPath });
+            if (index) objectStore.createIndex(index, index);
+            objectStore.put(row);
+          }
+        };
+        request.onsuccess = () => {
+          request.result.close();
+          resolve();
+        };
+        request.onerror = reject;
+      });
+    };
+
+    const entry = { id: 1, parentId: "root", name: "old", isFavorite: false };
+    await replaceDatabase("filesystem", 4, {
+      directory: { keyPath: "id", index: "parentId", row: entry },
+      file: {
+        keyPath: "id",
+        index: "parentId",
+        row: { ...entry, contentType: "image/png", lastModifiedAt: new Date() },
+      },
+      category: { keyPath: "id", index: "parentId", row: entry },
+    });
+    await replaceDatabase("cacheIndex", 3, {
+      fileCache: { keyPath: "fileId", row: { fileId: 1 } },
+      renditionCache: { keyPath: "fileId", row: { fileId: 1 } },
+    });
+
+    const root = await navigator.storage.getDirectory();
+    const cache = await root.getDirectoryHandle("cache", { create: true });
+    for (const variant of ["file", "rendition"]) {
+      const directory = await cache.getDirectoryHandle(variant, { create: true });
+      await directory.getDirectoryHandle("1", { create: true });
+    }
+    const thumbnail = await root.getDirectoryHandle("thumbnail", { create: true });
+    const thumbnails = await thumbnail.getDirectoryHandle("file", { create: true });
+    await thumbnails.getFileHandle("1", { create: true });
+  });
+
+  // The keys are still available, or the app would redirect to `/key/generate`
+  await page.goto("/directory");
+  await expect(app.row(image.name)).toBeVisible();
+  await expect(app.text("old")).toBeHidden();
+
+  const findOldData = () =>
+    page.evaluate(async () => {
+      const databases = (await indexedDB.databases()).map(({ name }) => name!);
+      const found = databases.filter((name) => ["filesystem", "cacheIndex"].includes(name));
+
+      const root = await navigator.storage.getDirectory();
+      for (const path of ["cache/file", "cache/rendition", "thumbnail"]) {
+        let directory = root;
+        for (const name of path.split("/")) {
+          directory = await directory.getDirectoryHandle(name, { create: true });
+        }
+        for await (const name of directory.keys()) {
+          if (name === "1" || name === "file") found.push(`${path}/${name}`);
+        }
+      }
+      return found;
+    });
+  await expect.poll(findOldData).toEqual([]);
 });

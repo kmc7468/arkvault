@@ -23,7 +23,7 @@ const isMotionReduced = () => matchMedia("(prefers-reduced-motion: reduce)").mat
 // Set only on the current file once its size is known
 const findMedia = (root: Element) => root.querySelector<HTMLElement>("[data-viewer-media]");
 
-const findThumbnail = (fileId: string | number) => {
+const findThumbnail = (fileId: string) => {
   const thumbnail = document.querySelector<HTMLElement>(`img[data-thumbnail="${fileId}"]`);
   if (!thumbnail) return null;
 
@@ -86,7 +86,7 @@ const waitForAnimations = (animations: Animation[]) => {
   return Promise.allSettled(animations.map(({ finished }) => finished));
 };
 
-export const expandViewer = async (root: HTMLElement, fileId: number) => {
+export const expandViewer = async (root: HTMLElement, fileId: Uuid) => {
   if (isMotionReduced()) return;
 
   root.style.opacity = "0";

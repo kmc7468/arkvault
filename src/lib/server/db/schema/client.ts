@@ -1,7 +1,7 @@
 import type { ColumnType, Generated } from "kysely";
 
 export interface ClientTable {
-  id: Generated<number>;
+  id: Generated<Uuid>;
   encryption_public_key: string; // Base64
   signature_public_key: string; // Base64
 }
@@ -9,15 +9,15 @@ export interface ClientTable {
 export type UserClientState = "challenging" | "pending" | "active";
 
 export interface UserClientTable {
-  user_id: number;
-  client_id: number;
+  user_id: Uuid;
+  client_id: Uuid;
   state: ColumnType<UserClientState, UserClientState | undefined>;
 }
 
 export interface UserClientChallengeTable {
-  id: Generated<number>;
-  user_id: number;
-  client_id: number;
+  id: Generated<Uuid>;
+  user_id: Uuid;
+  client_id: Uuid;
   answer: string; // Base64
   allowed_ip: string;
   expires_at: ColumnType<Date, Date, never>;

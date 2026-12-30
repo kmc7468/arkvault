@@ -1,6 +1,6 @@
 import {
   deleteFileCacheIndex,
-  getFileCacheIndex as getAllFileCacheIndexes,
+  getAllFileCacheIndexes,
   getFileCacheIndexOf,
   storeFileCacheIndex,
   updateFileCacheRetrievedAt,
@@ -38,12 +38,9 @@ const getChunkSize = ({ totalSize, chunkCount }: FileCacheLayout, chunkIndex: nu
 };
 
 // Combines the original files and their renditions
-export const getFileCacheIndex = async () => {
-  const indexes = new Map<number, FileCacheIndex>();
-  for (const index of [
-    ...(await getAllFileCacheIndexes("original")),
-    ...(await getAllFileCacheIndexes("rendition")),
-  ]) {
+export const getFileCacheIndex = async (userId: Uuid) => {
+  const indexes = new Map<Uuid, FileCacheIndex>();
+  for (const index of await getAllFileCacheIndexes(userId)) {
     const other = indexes.get(index.fileId);
     indexes.set(
       index.fileId,
@@ -77,7 +74,7 @@ export const touchFileCache = async (contentId: FileContentId) => {
   await updateFileCacheRetrievedAt(contentId, new Date());
 };
 
-const updateIndex = async (contentId: FileContentId, layout: FileCacheLayout) => {
+const updateIndex = async (userId: Uuid, contentId: FileContentId, layout: FileCacheLayout) => {
   const chunkIndexes = await getCachedChunkIndexes(contentId);
   const size = chunkIndexes
     .values()
@@ -85,8 +82,10 @@ const updateIndex = async (contentId: FileContentId, layout: FileCacheLayout) =>
     .reduce((size, chunkIndex) => size + getChunkSize(layout, chunkIndex), 0);
   const now = new Date();
 
-  await storeFileCacheIndex(contentId.variant, {
+  await storeFileCacheIndex({
     fileId: contentId.fileId,
+    variant: contentId.variant,
+    userId,
     cachedAt: (await getFileCacheIndexOf(contentId))?.cachedAt ?? now,
     lastRetrievedAt: now,
     size,
@@ -113,13 +112,15 @@ const enqueueWrite = <T>(contentId: FileContentId, write: () => Promise<T>) => {
 };
 
 export const storeCachedChunk = (
+  userId: Uuid,
   contentId: FileContentId,
   chunkIndex: number,
   data: Uint8Array | Blob,
   layout: FileCacheLayout,
-) => enqueueWrite(contentId, () => writeChunk(contentId, chunkIndex, data, layout));
+) => enqueueWrite(contentId, () => writeChunk(userId, contentId, chunkIndex, data, layout));
 
 const writeChunk = async (
+  userId: Uuid,
   contentId: FileContentId,
   chunkIndex: number,
   data: Uint8Array | Blob,
@@ -140,7 +141,7 @@ const writeChunk = async (
     throw e;
   }
 
-  await updateIndex(contentId, layout);
+  await updateIndex(userId, contentId, layout);
 };
 
 const UPLOAD_CACHE_DIRECTORY = "/cache/upload";
@@ -152,7 +153,7 @@ export const createUploadDirectoryPath = () => {
 };
 
 // Chunks are moved to the cache once the file id is known
-export const createUploadFileCache = (totalSize: number) => {
+export const createUploadFileCache = (userId: Uuid, totalSize: number) => {
   const layout = { totalSize, chunkCount: getChunkCount(totalSize) };
   const directoryPath = createUploadDirectoryPath();
   const writtenChunkIndexes = new Set<number>();
@@ -188,19 +189,19 @@ export const createUploadFileCache = (totalSize: number) => {
         for (const chunkIndex of writtenChunkIndexes) {
           await moveFile(`${directoryPath}/${chunkIndex}`, getChunkPath(contentId, chunkIndex));
         }
-        await updateIndex(contentId, layout);
+        await updateIndex(userId, contentId, layout);
       }).finally(discard);
     },
     discard,
   };
 };
 
-const deletionCounts = new Map<number, number>();
+const deletionCounts = new Map<Uuid, number>();
 
 // Counts only the deletions by this page
-export const getFileCacheDeletionCount = (fileId: number) => deletionCounts.get(fileId) ?? 0;
+export const getFileCacheDeletionCount = (fileId: Uuid) => deletionCounts.get(fileId) ?? 0;
 
-export const deleteFileCache = async (fileId: number) => {
+export const deleteFileCache = async (fileId: Uuid) => {
   for (const variant of ["original", "rendition"] as const) {
     await deleteFileCacheIndex({ fileId, variant });
     await deleteDirectory(getDirectoryPath({ fileId, variant }));
@@ -211,6 +212,15 @@ export const deleteFileCache = async (fileId: number) => {
 export const cleanupFileCaches = async () => {
   // Legacy caches directly under `/cache`
   await deleteFilesInDirectory("/cache");
+
+  // Caches from when file IDs were integers
+  for (const path of ["/cache/file", "/cache/rendition"]) {
+    for (const name of await listDirectoryNames(path)) {
+      if (/^\d+$/.test(name)) {
+        await deleteDirectory(`${path}/${name}`);
+      }
+    }
+  }
 
   // Uploads might be in progress in other tabs
   for (const name of await listDirectoryNames(UPLOAD_CACHE_DIRECTORY)) {

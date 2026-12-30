@@ -11,7 +11,7 @@ import type { DataKey, FileInfo, MaybeFileInfo } from "./types.ts";
 
 const toLocalFileInfos = async (
   files: Awaited<ReturnType<typeof IndexedDB.getAllFileInfos>>,
-): Promise<Map<number, MaybeFileInfo>> => {
+): Promise<Map<Uuid, MaybeFileInfo>> => {
   const categoryIds = new Set(files.flatMap(({ categoryIds }) => categoryIds ?? []));
   const categories = new Map(
     (await IndexedDB.bulkGetCategoryInfos([...categoryIds]))
@@ -33,7 +33,7 @@ const toLocalFileInfos = async (
   );
 };
 
-const cache = new FilesystemCache<number, MaybeFileInfo>({
+const cache = new FilesystemCache<Uuid, MaybeFileInfo>({
   async fetchFromIndexedDB(id) {
     const file = await IndexedDB.getFileInfo(id);
     return file && (await toLocalFileInfos([file])).get(id);
@@ -44,7 +44,7 @@ const cache = new FilesystemCache<number, MaybeFileInfo>({
       return storeToIndexedDB(await toFileWithCategoriesInfo(await trpc.file.get.query({ id })));
     } catch (e) {
       if (isTRPCClientError(e) && e.data?.code === "NOT_FOUND") {
-        await IndexedDB.deleteFileInfo(id);
+        await IndexedDB.bulkDeleteFileInfos([id]);
         return { id, exists: false as const };
       }
       throw e;
@@ -66,7 +66,7 @@ const cache = new FilesystemCache<number, MaybeFileInfo>({
     const deletedIds = idsArray.filter((id) => !existingIds.has(id));
 
     void IndexedDB.bulkDeleteFileInfos(deletedIds);
-    return new Map<number, MaybeFileInfo>([
+    return new Map<Uuid, MaybeFileInfo>([
       ...bulkStoreToIndexedDB(files),
       ...deletedIds.map((id) => [id, { id, exists: false }] as const),
     ]);
@@ -74,52 +74,33 @@ const cache = new FilesystemCache<number, MaybeFileInfo>({
 });
 
 const storeToIndexedDB = (info: FileInfo) => {
-  void IndexedDB.storeFileInfo({
-    ...info,
-    categoryIds: info.categories.map(({ id }) => id),
-  });
-
-  info.categories.forEach((category) => {
-    void IndexedDB.storeCategoryInfo(category);
-  });
-
+  bulkStoreToIndexedDB([info]);
   return { ...info, exists: true as const };
 };
 
 const bulkStoreToIndexedDB = (infos: FileInfo[]) => {
-  // TODO: Bulk Upsert
-  infos.forEach((info) => {
-    void IndexedDB.storeFileInfo({
-      ...info,
-      categoryIds: info.categories.map(({ id }) => id),
-    });
-  });
-
-  // TODO: Bulk Upsert
-  new Map(
-    infos.flatMap(({ categories }) => categories).map((category) => [category.id, category]),
-  ).forEach((category) => {
-    void IndexedDB.storeCategoryInfo(category);
-  });
-
+  void IndexedDB.storeFileInfos(
+    infos.map((info) => ({ ...info, categoryIds: info.categories.map(({ id }) => id) })),
+    infos.flatMap(({ categories }) => categories),
+  );
   return infos.map((info) => [info.id, { ...info, exists: true }] as const);
 };
 
-export const getFileInfo = (id: number, options?: { serverResponse?: FileDto }) => {
+export const getFileInfo = (id: Uuid, options?: { serverResponse?: FileDto }) => {
   const serverResponse = options?.serverResponse;
   return cache.get(id, {
     fetchFromServer:
       serverResponse &&
-      (async (cachedValue) =>
-        storeToIndexedDB({
-          categories: [],
-          ...cachedValue,
-          ...(await toFileInfo(serverResponse)),
-        })),
+      (async (cachedValue) => {
+        // The response doesn't have the categories
+        const info = await toFileInfo(serverResponse);
+        void IndexedDB.storeFileInfos([info]);
+        return { ...info, exists: true as const, categories: cachedValue?.categories ?? [] };
+      }),
   });
 };
 
-export const bulkGetFileInfo = (ids: number[]) => {
+export const bulkGetFileInfo = (ids: Uuid[]) => {
   return cache.bulkGet(new Set(ids));
 };
 
@@ -140,24 +121,24 @@ export const syncFileInfos = async (localFiles: MaybeFileInfo[]) => {
   return [...(await bulkGetFileInfo(ids)).values()];
 };
 
-export const useFile = (getId: () => number) => {
+export const useFile = (getId: () => Uuid) => {
   return useResource(getId, (id) => getFileInfo(id));
 };
 
 // Doesn't request files already loaded from the server again, as there can be a lot of them
-export const useLoadedFile = (getId: () => number) => {
+export const useLoadedFile = (getId: () => Uuid) => {
   return useResource(getId, (id) => {
     const file = cache.peek(id);
     return file?.dataKey ? file : getFileInfo(id); // The key isn't stored locally
   });
 };
 
-export const invalidateFile = (id: number) => {
+export const invalidateFile = (id: Uuid) => {
   cache.invalidate(id);
 };
 
 export const renameFile = async (
-  file: { id: number; parentId: DirectoryId; dataKey?: DataKey },
+  file: { id: Uuid; parentId: DirectoryId; dataKey?: DataKey },
   newName: string,
 ) => {
   if (!file.dataKey) {
@@ -173,17 +154,18 @@ export const renameFile = async (
   invalidateFile(file.id);
 };
 
-export const deleteFile = async (file: { id: number; parentId: DirectoryId }) => {
+export const deleteFile = async (file: { id: Uuid; parentId: DirectoryId }) => {
   await trpc.file.delete.mutate({ id: file.id });
   cancelRendition(file.id);
   cache.evict(file.id);
+  void IndexedDB.bulkDeleteFileInfos([file.id]);
   invalidateDirectory(file.parentId);
 
   await Promise.all([deleteFileCache(file.id), deleteFileThumbnailCache(file.id)]);
 };
 
 export const setFileFavorite = async (
-  file: { id: number; parentId: DirectoryId },
+  file: { id: Uuid; parentId: DirectoryId },
   isFavorite: boolean,
 ) => {
   if (isFavorite) {
@@ -196,14 +178,6 @@ export const setFileFavorite = async (
 };
 
 export const getRecentMediaFileInfos = async (limit: number) => {
-  const files = (await IndexedDB.getAllFileInfos())
-    .filter(
-      ({ contentType }) => contentType.startsWith("image/") || contentType.startsWith("video/"),
-    )
-    .sort(
-      (a, b) =>
-        (b.createdAt ?? b.lastModifiedAt).getTime() - (a.createdAt ?? a.lastModifiedAt).getTime(),
-    )
-    .slice(0, limit);
+  const files = await IndexedDB.getRecentMediaFileInfos(limit);
   return [...cache.prime(await toLocalFileInfos(files)).values()].filter((file) => file.exists);
 };

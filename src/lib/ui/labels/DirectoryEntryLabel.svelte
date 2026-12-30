@@ -14,7 +14,7 @@
     subtext?: string;
     textClass?: ClassValue;
     thumbnail?: string;
-    thumbnailId?: number;
+    thumbnailId?: string;
     type: "directory" | "parent-directory" | "file";
   }
 

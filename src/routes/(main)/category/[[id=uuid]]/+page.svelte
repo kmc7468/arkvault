@@ -117,7 +117,7 @@
                       icon: IconClose,
                       onclick: () =>
                         tryAction(
-                          () => removeFileFromCategory(details.id, data.id as number),
+                          () => removeFileFromCategory(details.id, data.id as Uuid),
                           "카테고리에서 파일을 제거하지 못했어요.",
                         ),
                     }

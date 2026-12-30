@@ -1,7 +1,7 @@
 export type DataKey = { key: CryptoKey; version: Date };
 
 export interface LocalDirectoryInfo {
-  id: number;
+  id: Uuid;
   parentId: DirectoryId;
   dataKey?: DataKey;
   name: string;
@@ -28,7 +28,7 @@ export type MaybeDirectoryInfo =
 export type SubDirectoryInfo = Omit<LocalDirectoryInfo, "subDirectories" | "files">;
 
 export interface FileInfo {
-  id: number;
+  id: Uuid;
   isLegacy?: boolean;
   parentId: DirectoryId;
   dataKey?: DataKey;
@@ -42,13 +42,13 @@ export interface FileInfo {
 
 export type MaybeFileInfo =
   | (FileInfo & { exists: true })
-  | ({ id: number; exists: false } & AllUndefined<Omit<FileInfo, "id">>);
+  | ({ id: Uuid; exists: false } & AllUndefined<Omit<FileInfo, "id">>);
 
 export type SummarizedFileInfo = Omit<FileInfo, "categories">;
 export type CategoryFileInfo = SummarizedFileInfo & { isRecursive: boolean };
 
 export interface LocalCategoryInfo {
-  id: number;
+  id: Uuid;
   parentId: CategoryId;
   dataKey?: DataKey;
   name: string;

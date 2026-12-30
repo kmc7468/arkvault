@@ -7,6 +7,7 @@ import {
   CategoryIdSchema,
   EncryptedNameSchema,
   IdSchema,
+  PositiveIntSchema,
   toCiphertext,
 } from "#trpc/schemas.ts";
 
@@ -35,7 +36,7 @@ const categoryRouter = router({
     .input(
       z.object({
         parent: CategoryIdSchema,
-        mekVersion: IdSchema,
+        mekVersion: PositiveIntSchema,
         dek: Base64Schema,
         dekVersion: z.date(),
         ...EncryptedNameSchema,

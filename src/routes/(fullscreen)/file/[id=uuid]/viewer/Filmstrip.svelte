@@ -2,7 +2,7 @@
   import FilmstripItem from "./FilmstripItem.svelte";
 
   interface Props {
-    fileIds: number[];
+    fileIds: Uuid[];
     index: number;
     onSelect: (index: number) => void;
   }

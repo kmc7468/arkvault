@@ -2,8 +2,8 @@ import type { ColumnType, Generated } from "kysely";
 
 export interface SessionTable {
   id: string;
-  user_id: number;
-  client_id: number | null;
+  user_id: Uuid;
+  client_id: Uuid | null;
   created_at: ColumnType<Date, Date, never>;
   last_used_at: Date;
   last_used_by_ip: string | null;
@@ -11,9 +11,9 @@ export interface SessionTable {
 }
 
 export interface SessionUpgradeChallengeTable {
-  id: Generated<number>;
+  id: Generated<Uuid>;
   session_id: string;
-  client_id: number;
+  client_id: Uuid;
   answer: string; // Base64
   allowed_ip: string;
   expires_at: ColumnType<Date, Date, never>;

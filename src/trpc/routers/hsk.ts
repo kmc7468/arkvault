@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { KeyService } from "#lib/server/services/index.ts";
 import { router, roleProcedure } from "#trpc/init.server.ts";
-import { Base64Schema, IdSchema } from "#trpc/schemas.ts";
+import { Base64Schema, PositiveIntSchema } from "#trpc/schemas.ts";
 
 const hskRouter = router({
   list: roleProcedure["activeClient"].query(async ({ ctx }) => {
@@ -17,7 +17,7 @@ const hskRouter = router({
   registerInitial: roleProcedure["activeClient"]
     .input(
       z.object({
-        mekVersion: IdSchema,
+        mekVersion: PositiveIntSchema,
         hsk: Base64Schema,
       }),
     )

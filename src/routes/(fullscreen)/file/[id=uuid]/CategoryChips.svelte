@@ -8,7 +8,7 @@
   interface Props {
     categories: Category[];
     onAddClick: () => void;
-    onCategoryClick: (categoryId: number) => void;
+    onCategoryClick: (categoryId: Uuid) => void;
     onCategoryRemoveClick: (category: Category) => void;
   }
 

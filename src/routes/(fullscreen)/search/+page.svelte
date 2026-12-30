@@ -15,7 +15,7 @@
   import { search, type SearchFilter, type SearchResult } from "#lib/features/search/index.ts";
   import { Chip, FullscreenDiv, RowVirtualizer } from "#lib/ui/index.ts";
   import { searchString, sortEntries } from "#lib/utils/index.ts";
-  import { ViewerOverlay } from "../file/[id=natural]/viewer/index.ts";
+  import { ViewerOverlay } from "../file/[id=uuid]/viewer/index.ts";
   import SearchBar from "./SearchBar.svelte";
   import SelectCategoryBottomSheet from "./SelectCategoryBottomSheet.svelte";
 

@@ -2,7 +2,13 @@ import { z } from "zod";
 import { FileService } from "#lib/server/services/index.ts";
 import { toFileDto, toFileWithCategoriesDto } from "#trpc/dto.ts";
 import { router, roleProcedure } from "#trpc/init.server.ts";
-import { Base64Schema, EncryptedNameSchema, IdSchema, toCiphertext } from "#trpc/schemas.ts";
+import {
+  Base64Schema,
+  EncryptedNameSchema,
+  IdSchema,
+  PositiveIntSchema,
+  toCiphertext,
+} from "#trpc/schemas.ts";
 
 const fileRouter = router({
   get: roleProcedure["activeClient"]
@@ -33,7 +39,7 @@ const fileRouter = router({
   listByHash: roleProcedure["activeClient"]
     .input(
       z.object({
-        hskVersion: IdSchema,
+        hskVersion: PositiveIntSchema,
         contentHmac: Base64Schema,
       }),
     )
