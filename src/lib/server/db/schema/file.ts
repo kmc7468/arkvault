@@ -2,9 +2,9 @@ import type { ColumnType, Generated } from "kysely";
 import type { Ciphertext } from "./utils.ts";
 
 export interface FileTable {
-  id: Generated<number>;
-  parent_id: number | null;
-  user_id: number;
+  id: Generated<Uuid>;
+  parent_id: Uuid | null;
+  user_id: Uuid;
   path: string;
   master_encryption_key_version: number;
   encrypted_data_encryption_key: string; // Base64
@@ -22,7 +22,7 @@ export interface FileTable {
 
 export interface FileLogTable {
   id: Generated<number>;
-  file_id: number;
+  file_id: Uuid;
   timestamp: ColumnType<Date, Date, never>;
   action:
     | "create"
@@ -33,12 +33,12 @@ export interface FileLogTable {
     | "add-to-favorites"
     | "remove-from-favorites";
   new_name: Ciphertext | null;
-  category_id: number | null;
+  category_id: Uuid | null;
 }
 
 export interface FileCategoryTable {
-  file_id: number;
-  category_id: number;
+  file_id: Uuid;
+  category_id: Uuid;
 }
 
 declare module "./index" {

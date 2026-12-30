@@ -16,7 +16,7 @@ import { schedulePendingFileDeletions } from "./file-deletion.ts";
 
 const fileNotFoundError = () => new AppError("NOT_FOUND", "File not found");
 
-export const getFile = async (userId: number, fileId: number) => {
+export const getFile = async (userId: Uuid, fileId: Uuid) => {
   const file = await FileRepo.getFile(db, userId, fileId);
   if (!file) {
     throw fileNotFoundError();
@@ -26,29 +26,29 @@ export const getFile = async (userId: number, fileId: number) => {
   return { ...file, categories };
 };
 
-export const getFiles = async (userId: number, fileIds: number[]) => {
+export const getFiles = async (userId: Uuid, fileIds: Uuid[]) => {
   return await FileRepo.getFilesWithCategories(db, userId, fileIds);
 };
 
-export const getAllFileIds = async (userId: number) => {
+export const getAllFileIds = async (userId: Uuid) => {
   return await FileRepo.getAllFileIds(db, userId);
 };
 
 export const getFileIdsByContentHmac = async (
-  userId: number,
+  userId: Uuid,
   hskVersion: number,
   contentHmac: string,
 ) => {
   return await FileRepo.getAllFileIdsByContentHmac(db, userId, hskVersion, contentHmac);
 };
 
-export const getFilesWithoutThumbnail = async (userId: number) => {
+export const getFilesWithoutThumbnail = async (userId: Uuid) => {
   return await FileRepo.getFilesWithoutThumbnail(db, userId);
 };
 
 export const renameFile = async (
-  userId: number,
-  fileId: number,
+  userId: Uuid,
+  fileId: Uuid,
   dekVersion: Date,
   encName: Ciphertext,
 ) => {
@@ -64,7 +64,7 @@ export const renameFile = async (
   });
 };
 
-export const deleteFile = async (userId: number, fileId: number) => {
+export const deleteFile = async (userId: Uuid, fileId: Uuid) => {
   await transaction(async (trx) => {
     const file = await FileRepo.lockFileForDeletion(trx, userId, fileId);
     if (!file) {
@@ -85,11 +85,11 @@ export const deleteFile = async (userId: number, fileId: number) => {
   schedulePendingFileDeletions();
 };
 
-export const getFavoriteFiles = async (userId: number) => {
+export const getFavoriteFiles = async (userId: Uuid) => {
   return await FileRepo.getAllFavoriteFiles(db, userId);
 };
 
-export const setFileFavorite = async (userId: number, fileId: number, isFavorite: boolean) => {
+export const setFileFavorite = async (userId: Uuid, fileId: Uuid, isFavorite: boolean) => {
   await transaction(async (trx) => {
     if (!(await FileRepo.setFileFavorite(trx, userId, fileId, isFavorite))) {
       if (!(await FileRepo.getFile(trx, userId, fileId))) {
@@ -105,7 +105,7 @@ export const setFileFavorite = async (userId: number, fileId: number, isFavorite
   });
 };
 
-export const getFileThumbnail = async (userId: number, fileId: number) => {
+export const getFileThumbnail = async (userId: Uuid, fileId: Uuid) => {
   const thumbnail = await MediaRepo.getFileThumbnail(db, userId, fileId);
   if (!thumbnail) {
     throw new AppError("NOT_FOUND", "File or its thumbnail not found");
@@ -113,7 +113,7 @@ export const getFileThumbnail = async (userId: number, fileId: number) => {
   return thumbnail;
 };
 
-export const getVideoRendition = async (userId: number, fileId: number) => {
+export const getVideoRendition = async (userId: Uuid, fileId: Uuid) => {
   const rendition = await MediaRepo.getVideoRendition(db, userId, fileId);
   if (!rendition && !(await FileRepo.getFile(db, userId, fileId))) {
     throw fileNotFoundError();
@@ -123,7 +123,7 @@ export const getVideoRendition = async (userId: number, fileId: number) => {
 
 const decodeIv = (iv: string | null) => (iv ? Buffer.from(iv, "base64") : undefined);
 
-export const getFileStream = async (userId: number, fileId: number, range?: RangeRequest) => {
+export const getFileStream = async (userId: Uuid, fileId: Uuid, range?: RangeRequest) => {
   const file = await FileRepo.getFile(db, userId, fileId);
   if (!file) {
     throw fileNotFoundError();
@@ -131,20 +131,15 @@ export const getFileStream = async (userId: number, fileId: number, range?: Rang
   return await createEncContentStream(file.path, decodeIv(file.encContentIv), range);
 };
 
-export const getFileThumbnailStream = async (
-  userId: number,
-  fileId: number,
-  range?: RangeRequest,
-) => {
+export const getFileThumbnailStream = async (userId: Uuid, fileId: Uuid, range?: RangeRequest) => {
   const thumbnail = await getFileThumbnail(userId, fileId);
-  return await createEncContentStream(thumbnail.path, decodeIv(thumbnail.encContentIv), range);
+  return {
+    ...(await createEncContentStream(thumbnail.path, decodeIv(thumbnail.encContentIv), range)),
+    updatedAt: thumbnail.updatedAt,
+  };
 };
 
-export const getVideoRenditionStream = async (
-  userId: number,
-  fileId: number,
-  range?: RangeRequest,
-) => {
+export const getVideoRenditionStream = async (userId: Uuid, fileId: Uuid, range?: RangeRequest) => {
   const rendition = await getVideoRendition(userId, fileId);
   if (!rendition) {
     throw new AppError("NOT_FOUND", "Rendition not found");

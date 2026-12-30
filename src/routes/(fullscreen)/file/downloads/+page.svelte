@@ -5,11 +5,27 @@
     clearDownloadedFiles,
     type FileDownloadState,
   } from "#lib/client/transfer/index.ts";
-  import { bulkGetFileInfo, type MaybeFileInfo } from "#lib/features/filesystem/index.ts";
-  import { FullscreenDiv, TopBar } from "#lib/ui/index.ts";
+  import {
+    bulkGetFileInfo,
+    clearFailedFileCachings,
+    getFileCachingStates,
+    type MaybeFileInfo,
+  } from "#lib/features/filesystem/index.ts";
+  import { FullscreenDiv, RowVirtualizer, TopBar } from "#lib/ui/index.ts";
   import File from "./File.svelte";
 
   let downloadingFiles: { info: MaybeFileInfo; state: FileDownloadState }[] = $state([]);
+  let rows = $derived([
+    ...downloadingFiles.flatMap(({ info, state }) =>
+      info.exists ? [{ type: "download" as const, id: info.id, name: info.name, state }] : [],
+    ),
+    ...getFileCachingStates().map((state) => ({
+      type: "cache" as const,
+      id: state.id,
+      name: state.name,
+      state,
+    })),
+  ]);
 
   onMount(async () => {
     const states = getDownloadingFiles();
@@ -20,7 +36,10 @@
     }));
   });
 
-  $effect(() => clearDownloadedFiles);
+  $effect(() => () => {
+    clearDownloadedFiles();
+    clearFailedFileCachings();
+  });
 </script>
 
 <svelte:head>
@@ -29,11 +48,16 @@
 
 <TopBar />
 <FullscreenDiv>
-  <div class="space-y-2 pb-4">
-    {#each downloadingFiles as { info, state } (info.id)}
-      {#if info.exists}
-        <File {info} {state} />
-      {/if}
-    {/each}
-  </div>
+  <RowVirtualizer
+    count={rows.length}
+    getItemKey={(index) => `${rows[index]!.type}-${rows[index]!.id}`}
+    estimateItemHeight={() => 56}
+    itemGap={8}
+    class="pb-4"
+  >
+    {#snippet item(index)}
+      {@const { type, name, state } = rows[index]!}
+      <File {type} {name} {state} />
+    {/snippet}
+  </RowVirtualizer>
 </FullscreenDiv>

@@ -22,7 +22,7 @@ export const login = async (email: string, password: string, ip: string, userAge
 
   const { sessionId, sessionIdSigned } = await issueSessionId(32, env.session.secret);
   await SessionRepo.createSession(db, user.id, sessionId, ip, userAgent);
-  return { sessionIdSigned };
+  return { userId: user.id, sessionIdSigned };
 };
 
 export const logout = async (sessionId: string) => {
@@ -30,7 +30,7 @@ export const logout = async (sessionId: string) => {
 };
 
 export const changePassword = async (
-  userId: number,
+  userId: Uuid,
   sessionId: string,
   oldPassword: string,
   newPassword: string,
@@ -56,7 +56,7 @@ export const changePassword = async (
 };
 
 export const requestSessionUpgrade = async (
-  userId: number,
+  userId: Uuid,
   sessionId: string,
   ip: string,
   encPubKey: string,
@@ -92,10 +92,10 @@ export const requestSessionUpgrade = async (
 };
 
 export const verifySessionUpgrade = async (
-  userId: number,
+  userId: Uuid,
   sessionId: string,
   ip: string,
-  challengeId: number,
+  challengeId: Uuid,
   answerSig: string,
   force: boolean,
 ) => {

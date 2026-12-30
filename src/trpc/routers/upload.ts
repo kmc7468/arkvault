@@ -7,6 +7,7 @@ import {
   DirectoryIdSchema,
   EncryptedNameSchema,
   IdSchema,
+  PositiveIntSchema,
   toCiphertext,
 } from "#trpc/schemas.ts";
 
@@ -21,12 +22,12 @@ const uploadRouter = router({
     .input(
       z
         .object({
-          chunks: IdSchema,
+          chunks: PositiveIntSchema,
           parent: DirectoryIdSchema,
-          mekVersion: IdSchema,
+          mekVersion: PositiveIntSchema,
           dek: Base64Schema,
           dekVersion: z.date(),
-          hskVersion: IdSchema.optional(),
+          hskVersion: PositiveIntSchema.optional(),
           contentType: z
             .string()
             .trim()
@@ -64,7 +65,7 @@ const uploadRouter = router({
   completeFileUpload: roleProcedure["activeClient"]
     .input(
       z.object({
-        uploadId: z.uuidv4(),
+        uploadId: IdSchema,
         contentHmac: Base64Schema.optional(),
         encContentHash: Base64Schema,
       }),
@@ -97,11 +98,11 @@ const uploadRouter = router({
   completeFileThumbnailUpload: roleProcedure["activeClient"]
     .input(
       z.object({
-        uploadId: z.uuidv4(),
+        uploadId: IdSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await UploadService.completeFileThumbnailUpload(ctx.session.userId, input.uploadId);
+      return await UploadService.completeFileThumbnailUpload(ctx.session.userId, input.uploadId);
     }),
 
   startVideoRenditionUpload: roleProcedure["activeClient"]
@@ -109,7 +110,7 @@ const uploadRouter = router({
       z.object({
         file: IdSchema,
         dekVersion: z.date(),
-        chunks: IdSchema,
+        chunks: PositiveIntSchema,
         contentType: z.literal("video/mp4"),
       }),
     )
@@ -126,7 +127,7 @@ const uploadRouter = router({
   completeVideoRenditionUpload: roleProcedure["activeClient"]
     .input(
       z.object({
-        uploadId: z.uuidv4(),
+        uploadId: IdSchema,
         encContentHash: Base64Schema,
         videoCodec: CodecSchema,
         audioCodec: CodecSchema.optional(),

@@ -3,7 +3,7 @@ import type { Executor } from "../executor.ts";
 
 export const createSession = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   sessionId: string,
   ip: string | null,
   agent: string | null,
@@ -44,7 +44,7 @@ export const refreshSession = async (
 };
 
 // Violates `session_ak01` if the client has another session
-export const setSessionClient = async (executor: Executor, sessionId: string, clientId: number) => {
+export const setSessionClient = async (executor: Executor, sessionId: string, clientId: Uuid) => {
   const { numUpdatedRows } = await executor
     .updateTable("session")
     .set({ client_id: clientId })
@@ -60,9 +60,9 @@ export const deleteSession = async (executor: Executor, sessionId: string) => {
 
 export const deleteOtherSessions = async (
   executor: Executor,
-  userId: number,
+  userId: Uuid,
   sessionId: string,
-  clientId?: number,
+  clientId?: Uuid,
 ) => {
   await executor
     .deleteFrom("session")
@@ -82,7 +82,7 @@ export const deleteExpiredSessions = async (executor: Executor) => {
 export const createSessionUpgradeChallenge = async (
   executor: Executor,
   sessionId: string,
-  clientId: number,
+  clientId: Uuid,
   answer: string,
   allowedIp: string,
   expiresAt: Date,
@@ -103,7 +103,7 @@ export const createSessionUpgradeChallenge = async (
 
 export const consumeSessionUpgradeChallenge = async (
   executor: Executor,
-  challengeId: number,
+  challengeId: Uuid,
   sessionId: string,
   ip: string,
 ) => {

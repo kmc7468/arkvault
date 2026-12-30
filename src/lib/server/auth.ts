@@ -5,12 +5,12 @@ import { AppError, invalidSessionError } from "#lib/server/errors.ts";
 
 export interface Session {
   sessionId: string;
-  userId: number;
-  clientId?: number;
+  userId: Uuid;
+  clientId?: Uuid;
 }
 
 export interface ClientSession extends Session {
-  clientId: number;
+  clientId: Uuid;
 }
 
 export type SessionPermission =
@@ -51,8 +51,8 @@ export const authenticate = async (sessionIdSigned: string, ip: string, userAgen
 };
 
 const ensureUserClientState = async (
-  userId: number,
-  clientId: number | undefined,
+  userId: Uuid,
+  clientId: Uuid | undefined,
   state: "pending" | "active",
 ) => {
   if (!clientId) {

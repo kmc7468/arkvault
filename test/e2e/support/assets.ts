@@ -89,6 +89,32 @@ export const createLongVideoAsset = async (page: Page): Promise<Asset> => {
   return { name: "long.webm", mimeType: "video/webm", buffer: Buffer.from(webm, "base64") };
 };
 
+// Generates a video which is long enough to be seeked by tens of seconds
+export const createMinuteVideoAsset = async (page: Page): Promise<Asset> => {
+  const mediabunny = await readBundle("mediabunny/dist/bundles/mediabunny.mjs");
+  const webm = await page.evaluate(async (mediabunny) => {
+    const url = URL.createObjectURL(new Blob([mediabunny], { type: "text/javascript" }));
+    const { BufferTarget, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat } =
+      await import(url);
+
+    const output = new Output({ format: new WebMOutputFormat(), target: new BufferTarget() });
+    const videoSource = new VideoSampleSource({ codec: "vp9", quality: new Quality("medium") });
+    output.addVideoTrack(videoSource);
+    await output.start();
+
+    const canvas = new OffscreenCanvas(320, 240);
+    const context = canvas.getContext("2d")!;
+    for (let second = 0; second < 60; second++) {
+      context.fillStyle = `hsl(${second * 6}, 80%, 50%)`;
+      context.fillRect(0, 0, 320, 240);
+      await videoSource.add(new VideoSample(canvas, { timestamp: second, duration: 1 }));
+    }
+    await output.finalize();
+    return new Uint8Array(output.target.buffer).toBase64();
+  }, mediabunny);
+  return { name: "minute.webm", mimeType: "video/webm", buffer: Buffer.from(webm, "base64") };
+};
+
 // Spans three chunks, the last of which is partial
 export const createLargeAsset = (): Asset => ({
   name: "large.bin",

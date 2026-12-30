@@ -1,4 +1,5 @@
 import { limitFunction } from "p-limit";
+import { getActiveUserId } from "#lib/client/active-user.ts";
 import { createUploadFileCache } from "#lib/client/cache/index.ts";
 import { signMessageHmac } from "#lib/client/crypto/hmac.ts";
 import {
@@ -45,11 +46,12 @@ export interface FileUploadState {
 export type LiveFileUploadState = FileUploadState & { status: LiveStatus };
 
 interface UploadedFile {
-  fileId: number;
+  fileId: Uuid;
   contentType: string;
   dataKey: CryptoKey;
   dataKeyVersion: Date;
   thumbnailBuffer?: ArrayBuffer;
+  thumbnailUpdatedAt?: Date; // Only if the thumbnail is uploaded
 }
 
 const scheduler = new Scheduler<UploadedFile | undefined>();
@@ -98,7 +100,7 @@ const requestDuplicateFileScan = limitFunction(
 );
 
 interface FileMetadata {
-  parentId: "root" | number;
+  parentId: DirectoryId;
   name: string;
   createdAt?: Date;
   lastModifiedAt: Date;
@@ -151,7 +153,7 @@ const requestFileMetadataEncryption = limitFunction(
 const requestFileUpload = limitFunction(
   async (
     state: FileUploadState,
-    uploadId: string,
+    uploadId: Uuid,
     file: Blob,
     fileSigned: string,
     thumbnailBuffer: ArrayBuffer | undefined,
@@ -160,7 +162,7 @@ const requestFileUpload = limitFunction(
   ) => {
     state.status = "uploading";
 
-    const cache = createUploadFileCache(file.size);
+    const cache = createUploadFileCache(getActiveUserId(), file.size);
 
     let fileId;
     try {
@@ -184,23 +186,29 @@ const requestFileUpload = limitFunction(
 
     await cache.commit({ fileId, variant: "original" }).catch(console.error);
 
+    let thumbnailUpdatedAt: Date | undefined;
     if (thumbnailBuffer) {
       try {
-        await uploadThumbnail(fileId, new Blob([thumbnailBuffer]), dataKey, dataKeyVersion);
+        ({ updatedAt: thumbnailUpdatedAt } = await uploadThumbnail(
+          fileId,
+          new Blob([thumbnailBuffer]),
+          dataKey,
+          dataKeyVersion,
+        ));
       } catch (e) {
         console.error(e);
       }
     }
 
     state.status = "uploaded";
-    return { fileId };
+    return { fileId, thumbnailUpdatedAt };
   },
   { concurrency: 1 },
 );
 
 export const uploadFile = async (
   file: File,
-  parentId: "root" | number,
+  parentId: DirectoryId,
   onDuplicate: () => Promise<boolean>,
 ) => {
   uploadingFiles.push({
@@ -242,7 +250,7 @@ export const uploadFile = async (
         const { uploadId, thumbnailBuffer, dataKey, dataKeyVersion } =
           await requestFileMetadataEncryption(state, blob, fileMetadata, masterKey, hmacSecret);
 
-        const { fileId } = await requestFileUpload(
+        const { fileId, thumbnailUpdatedAt } = await requestFileUpload(
           state,
           uploadId,
           blob,
@@ -252,7 +260,14 @@ export const uploadFile = async (
           dataKeyVersion,
         );
 
-        return { fileId, contentType: fileType, dataKey, dataKeyVersion, thumbnailBuffer };
+        return {
+          fileId,
+          contentType: fileType,
+          dataKey,
+          dataKeyVersion,
+          thumbnailBuffer,
+          thumbnailUpdatedAt,
+        };
       });
     } catch (e) {
       state.status = "error";

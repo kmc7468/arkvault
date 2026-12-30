@@ -1,5 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { z } from "zod";
+import { IdSchema } from "#trpc/schemas.ts";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = ({ url }) => {
@@ -8,7 +9,7 @@ export const load: PageLoad = ({ url }) => {
 
   const zodRes = z
     .object({
-      directoryId: z.coerce.number().int().positive().nullable(),
+      directoryId: IdSchema.nullable(),
       from: z.enum(["favorites"]).nullable(),
     })
     .safeParse({ directoryId, from });

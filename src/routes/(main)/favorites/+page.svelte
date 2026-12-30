@@ -8,15 +8,35 @@
     removeFavorite,
     type FavoriteEntry,
   } from "#lib/features/favorites/index.ts";
-  import { DirectoryEntry, FileEntry } from "#lib/features/filesystem/components/index.ts";
-  import { openFile } from "#lib/features/filesystem/index.ts";
+  import {
+    DirectoryEntry,
+    estimateGridRowHeight,
+    FileEntry,
+    FileGridEntry,
+    FileGridRow,
+    FileListHeader,
+    splitIntoGridRows,
+  } from "#lib/features/filesystem/components/index.ts";
+  import { getFileViewMode, openFile } from "#lib/features/filesystem/index.ts";
   import { RowVirtualizer, TopBar } from "#lib/ui/index.ts";
+  import FavoriteRemoveModal from "./FavoriteRemoveModal.svelte";
 
   import IconClose from "~icons/material-symbols/close";
   import IconSearch from "~icons/material-symbols/search";
 
   let entries: FavoriteEntry[] = $state([]);
   let isLoading = $state(true);
+  let removingEntry: FavoriteEntry | undefined = $state.raw();
+  let isRemoveModalOpen = $state(false);
+
+  let directories = $derived(entries.filter((entry) => entry.type === "directory"));
+  let files = $derived(entries.filter((entry) => entry.type === "file"));
+  let rows = $derived([
+    ...directories,
+    ...(getFileViewMode() === "grid"
+      ? splitIntoGridRows(files).map((files) => ({ type: "files" as const, files }))
+      : files),
+  ]);
 
   let isViewerOpen = $derived(!!page.shallow);
 
@@ -37,19 +57,27 @@
     }
   });
 
-  const handleRemove = async (entry: FavoriteEntry) => {
-    if (await tryAction(() => removeFavorite(entry), "즐겨찾기를 해제하지 못했어요.")) {
+  const confirmRemove = (entry: FavoriteEntry) => {
+    removingEntry = entry;
+    isRemoveModalOpen = true;
+  };
+
+  const handleRemove = async () => {
+    const entry = removingEntry!;
+    const isRemoved = await tryAction(() => removeFavorite(entry), "즐겨찾기를 해제하지 못했어요.");
+    if (isRemoved) {
       entries = entries.filter(
         (e) => !(e.type === entry.type && e.details.id === entry.details.id),
       );
     }
+    return isRemoved;
   };
 
   const handleClick = (entry: FavoriteEntry) => {
     if (entry.type === "file") {
       openFile(
         entry.details.id,
-        entries.filter((entry) => entry.type === "file").map(({ details }) => details),
+        files.map(({ details }) => details),
         "favorite",
       );
     } else {
@@ -73,26 +101,43 @@
   </TopBar>
   <div class="flex grow flex-col px-4 pb-4">
     {#if entries.length > 0}
+      {#if files.length > 0}
+        <FileListHeader directoryCount={directories.length} fileCount={files.length} />
+      {/if}
       <RowVirtualizer
-        count={entries.length}
-        getItemKey={(index) => `${entries[index]!.type}-${entries[index]!.details.id}`}
-        estimateItemHeight={() => 56}
+        count={rows.length}
+        getItemKey={(index) => {
+          const row = rows[index]!;
+          return `${row.type}-${row.type === "files" ? index : row.details.id}`;
+        }}
+        estimateItemHeight={(index) =>
+          rows[index]!.type === "files" ? estimateGridRowHeight() : 56}
         itemGap={4}
       >
         {#snippet item(index)}
-          {@const entry = entries[index]!}
-          {#if entry.type === "directory"}
+          {@const row = rows[index]!}
+          {#if row.type === "directory"}
             <DirectoryEntry
-              info={entry.details}
-              onclick={() => handleClick(entry)}
-              action={{ icon: IconClose, onclick: () => handleRemove(entry) }}
+              info={row.details}
+              onclick={() => handleClick(row)}
+              action={{ icon: IconClose, onclick: () => confirmRemove(row) }}
+            />
+          {:else if row.type === "file"}
+            <FileEntry
+              info={row.details}
+              onclick={() => handleClick(row)}
+              action={{ icon: IconClose, onclick: () => confirmRemove(row) }}
             />
           {:else}
-            <FileEntry
-              info={entry.details}
-              onclick={() => handleClick(entry)}
-              action={{ icon: IconClose, onclick: () => handleRemove(entry) }}
-            />
+            <FileGridRow>
+              {#each row.files as file (file.details.id)}
+                <FileGridEntry
+                  info={file.details}
+                  onclick={() => handleClick(file)}
+                  action={{ icon: IconClose, onclick: () => confirmRemove(file) }}
+                />
+              {/each}
+            </FileGridRow>
           {/if}
         {/snippet}
       </RowVirtualizer>
@@ -109,3 +154,9 @@
     {/if}
   </div>
 </div>
+
+<FavoriteRemoveModal
+  bind:isOpen={isRemoveModalOpen}
+  entry={removingEntry}
+  onRemoveClick={handleRemove}
+/>

@@ -21,8 +21,8 @@ export const dekVersionMismatchOrNotFoundError = async (
 
 export const ensureFileDekVersion = async (
   trx: Tx,
-  userId: number,
-  fileId: number,
+  userId: Uuid,
+  fileId: Uuid,
   dekVersion: Date,
   mode: "share" | "update" = "share",
 ) => {
@@ -36,13 +36,13 @@ export const ensureFileDekVersion = async (
 
 // New data must be encrypted with the active keys
 
-export const ensureActiveMekVersion = async (trx: Tx, userId: number, mekVersion: number) => {
+export const ensureActiveMekVersion = async (trx: Tx, userId: Uuid, mekVersion: number) => {
   if ((await MekRepo.lockActiveMekVersion(trx, userId)) !== mekVersion) {
     throw new AppError("BAD_REQUEST", "Inactive MEK version");
   }
 };
 
-export const ensureActiveHskVersion = async (trx: Tx, userId: number, hskVersion: number) => {
+export const ensureActiveHskVersion = async (trx: Tx, userId: Uuid, hskVersion: number) => {
   if ((await HskRepo.lockActiveHskVersion(trx, userId)) !== hskVersion) {
     throw new AppError("BAD_REQUEST", "Inactive HSK version");
   }

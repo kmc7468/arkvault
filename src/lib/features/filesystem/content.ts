@@ -1,11 +1,13 @@
+import { getActiveUserId } from "#lib/client/active-user.ts";
 import {
   createUploadFileCache,
   deleteFileCache,
   deleteFileThumbnailCache,
+  getCachedThumbnailFileIds,
+  getFileCacheIndex,
   storeFileThumbnailCache,
 } from "#lib/client/cache/index.ts";
 import { prepareFileDecryption, saveDecryptedFile } from "#lib/client/service-worker.ts";
-import { getAllFileInfos } from "#lib/client/storage/indexed-db/index.ts";
 import { uploadBlob } from "#lib/client/transfer/chunked-upload.ts";
 import { uploadThumbnail } from "#lib/client/transfer/thumbnail-upload.ts";
 import { getChunkCount } from "#lib/shared/format/index.ts";
@@ -14,7 +16,7 @@ import { trpc } from "#trpc/client.ts";
 import type { DataKey } from "./types.ts";
 
 export interface StreamableFile {
-  id: number;
+  id: Uuid;
   isLegacy?: boolean;
   dataKey?: DataKey;
   contentType: string;
@@ -27,7 +29,7 @@ export const getFileStreamUrl = async ({ id, isLegacy, dataKey, contentType }: S
 
   return await prepareFileDecryption(
     { fileId: id, variant: "original" },
-    { isLegacy: !!isLegacy, dataKey: dataKey.key, contentType },
+    { userId: getActiveUserId(), isLegacy: !!isLegacy, dataKey: dataKey.key, contentType },
   );
 };
 
@@ -42,23 +44,28 @@ export const getVideoRenditionStreamUrl = async ({ id, dataKey }: StreamableFile
     rendition &&
     (await prepareFileDecryption(
       { fileId: id, variant: "rendition" },
-      { isLegacy: false, dataKey: dataKey.key, contentType: rendition.contentType },
+      {
+        userId: getActiveUserId(),
+        isLegacy: false,
+        dataKey: dataKey.key,
+        contentType: rendition.contentType,
+      },
     ))
   );
 };
 
 // The file must be prepared by `getFileStreamUrl`
-export const saveFile = ({ id, name }: { id: number; name: string }) => {
+export const saveFile = ({ id, name }: { id: Uuid; name: string }) => {
   saveDecryptedFile(id, name, () => showToast("파일을 다운로드하지 못했어요."));
 };
 
-export const uploadFileThumbnail = async (fileId: number, thumbnail: Blob, dataKey: DataKey) => {
-  await uploadThumbnail(fileId, thumbnail, dataKey.key, dataKey.version);
-  await storeFileThumbnailCache(fileId, await thumbnail.arrayBuffer());
+export const uploadFileThumbnail = async (fileId: Uuid, thumbnail: Blob, dataKey: DataKey) => {
+  const { updatedAt } = await uploadThumbnail(fileId, thumbnail, dataKey.key, dataKey.version);
+  await storeFileThumbnailCache(fileId, await thumbnail.arrayBuffer(), updatedAt);
 };
 
 export const uploadVideoRendition = async (
-  fileId: number,
+  fileId: Uuid,
   rendition: Blob,
   codecs: { videoCodec: string; audioCodec?: string },
   dataKey: DataKey,
@@ -71,7 +78,7 @@ export const uploadVideoRendition = async (
     contentType: "video/mp4",
   });
 
-  const cache = createUploadFileCache(rendition.size);
+  const cache = createUploadFileCache(getActiveUserId(), rendition.size);
   try {
     const { encContentHash } = await uploadBlob(uploadId, rendition, dataKey.key, {
       onProgress: ({ progress }) => onProgress?.(progress),
@@ -86,14 +93,19 @@ export const uploadVideoRendition = async (
   await cache.commit({ fileId, variant: "rendition" }).catch(console.error);
 };
 
+// The files are already deleted from the server, so failures shouldn't be reported to the user.
+// Those left are deleted at the next login.
+export const deleteLocalContents = async (fileIds: Uuid[]) => {
+  await Promise.all(fileIds.flatMap((id) => [deleteFileCache(id), deleteFileThumbnailCache(id)]));
+};
+
 // Files may be deleted on other devices
 export const cleanupDeletedFileCaches = async () => {
-  const liveFiles = new Set(await trpc.file.list.query());
-  const maybeCachedFiles = await getAllFileInfos();
+  const liveFileIds = new Set(await trpc.file.list.query());
+  const cachedFileIds = new Set([
+    ...(await getFileCacheIndex(getActiveUserId())).map(({ fileId }) => fileId),
+    ...(await getCachedThumbnailFileIds()),
+  ]);
 
-  await Promise.all(
-    maybeCachedFiles
-      .filter(({ id }) => !liveFiles.has(id))
-      .flatMap(({ id }) => [deleteFileCache(id), deleteFileThumbnailCache(id)]),
-  );
+  await deleteLocalContents([...cachedFileIds].filter((id) => !liveFileIds.has(id)));
 };

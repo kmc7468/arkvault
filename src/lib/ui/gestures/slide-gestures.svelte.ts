@@ -16,12 +16,17 @@ const FLING_DURATION_MS = 600;
 const HOLD_DELAY_MS = 500;
 const MIN_MOVE_DISTANCE = 3;
 const MIN_MAX_SCALE = 4;
+const REPEATED_TAP_DELAY_MS = 500;
 const SWIPE_UP_THRESHOLD = 50;
 const SWIPE_DOWN_THRESHOLD = 80;
+
+type Side = "left" | "right";
 
 interface SlideGesturesOptions {
   // Zooming is disabled if there is no size
   getContentSize?: () => Size | undefined;
+  // Replaces zooming by double taps. Also called for each tap which follows closely on the same side
+  onDoubleTap?: (side: Side) => void;
   onDragDown?: (offset: number) => void;
   onDragEnd?: (velocity: number) => void; // Called before `onSwipeDown`
   onHoldEnd?: () => void;
@@ -51,6 +56,8 @@ export class SlideGestures {
   private swipeStart: Point = { x: 0, y: 0 }; // Relative to the screen, as the element may move
   private startDistance = 0;
   private tapTimeout: ReturnType<typeof setTimeout> | undefined;
+  private tapSide: Side | undefined;
+  private doubleTapTime = -Infinity;
   private holdTimeout: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly options: SlideGesturesOptions) {}
@@ -273,21 +280,52 @@ export class SlideGestures {
   };
 
   private handleWindowPointerDown = ({ target }: PointerEvent) => {
-    if (this.tapTimeout !== undefined && !this.element?.contains(target as Node)) {
-      clearTimeout(this.tapTimeout);
-      this.tapTimeout = undefined;
+    if (!this.element?.contains(target as Node)) {
+      this.cancelTap();
+      this.doubleTapTime = -Infinity;
     }
   };
 
+  private scheduleTap() {
+    this.tapTimeout = setTimeout(() => {
+      this.tapTimeout = undefined;
+      this.options.onTap();
+    }, DOUBLE_TAP_DELAY_MS);
+  }
+
+  // Returns whether there was a pending tap
+  private cancelTap() {
+    const isPending = this.tapTimeout !== undefined;
+    clearTimeout(this.tapTimeout);
+    this.tapTimeout = undefined;
+    return isPending;
+  }
+
+  private handleSideTap(event: MouseEvent) {
+    const side = this.toPoint(event).x < 0 ? "left" : "right";
+    const isRepeated = event.timeStamp - this.doubleTapTime < REPEATED_TAP_DELAY_MS;
+    const isFollowing = (this.cancelTap() || isRepeated) && side === this.tapSide;
+    this.tapSide = side;
+    if (isFollowing) {
+      this.doubleTapTime = event.timeStamp;
+      this.options.onDoubleTap!(side);
+    } else {
+      this.doubleTapTime = -Infinity;
+      this.scheduleTap();
+    }
+  }
+
   private handleClick = (event: MouseEvent) => {
+    if (this.options.onDoubleTap) {
+      this.handleSideTap(event);
+      return;
+    }
     if (!this.options.getContentSize?.()) {
       this.options.onTap();
       return;
     }
 
-    if (this.tapTimeout !== undefined) {
-      clearTimeout(this.tapTimeout);
-      this.tapTimeout = undefined;
+    if (this.cancelTap()) {
       this.motion = MOVE;
       this.isFlung = false;
       this.setTransform(
@@ -295,9 +333,6 @@ export class SlideGestures {
       );
       return;
     }
-    this.tapTimeout = setTimeout(() => {
-      this.tapTimeout = undefined;
-      this.options.onTap();
-    }, DOUBLE_TAP_DELAY_MS);
+    this.scheduleTap();
   };
 }

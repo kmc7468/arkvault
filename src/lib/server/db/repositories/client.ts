@@ -3,14 +3,14 @@ import type { Executor } from "../executor.ts";
 import type { ClientTable, UserClientState, UserClientTable } from "../schema/index.ts";
 
 interface Client {
-  id: number;
+  id: Uuid;
   encPubKey: string;
   sigPubKey: string;
 }
 
 interface UserClient {
-  userId: number;
-  clientId: number;
+  userId: Uuid;
+  clientId: Uuid;
   state: UserClientState;
 }
 
@@ -54,7 +54,7 @@ export const createClient = async (executor: Executor, encPubKey: string, sigPub
   return { id };
 };
 
-export const getClient = async (executor: Executor, clientId: number) => {
+export const getClient = async (executor: Executor, clientId: Uuid) => {
   const client = await executor
     .selectFrom("client")
     .selectAll()
@@ -79,14 +79,14 @@ export const getClientByPubKeys = async (
   return client ? toClient(client) : null;
 };
 
-export const createUserClient = async (executor: Executor, userId: number, clientId: number) => {
+export const createUserClient = async (executor: Executor, userId: Uuid, clientId: Uuid) => {
   await executor
     .insertInto("user_client")
     .values({ user_id: userId, client_id: clientId })
     .execute();
 };
 
-export const getUserClient = async (executor: Executor, userId: number, clientId: number) => {
+export const getUserClient = async (executor: Executor, userId: Uuid, clientId: Uuid) => {
   const userClient = await executor
     .selectFrom("user_client")
     .selectAll()
@@ -99,8 +99,8 @@ export const getUserClient = async (executor: Executor, userId: number, clientId
 
 export const transitionUserClientState = async (
   executor: Executor,
-  userId: number,
-  clientId: number,
+  userId: Uuid,
+  clientId: Uuid,
   { from, to }: { from: UserClientState; to: UserClientState },
 ) => {
   const { numUpdatedRows } = await executor
@@ -115,8 +115,8 @@ export const transitionUserClientState = async (
 
 export const createUserClientChallenge = async (
   executor: Executor,
-  userId: number,
-  clientId: number,
+  userId: Uuid,
+  clientId: Uuid,
   answer: string,
   allowedIp: string,
   expiresAt: Date,
@@ -137,8 +137,8 @@ export const createUserClientChallenge = async (
 
 export const consumeUserClientChallenge = async (
   executor: Executor,
-  challengeId: number,
-  userId: number,
+  challengeId: Uuid,
+  userId: Uuid,
   ip: string,
 ) => {
   const challenge = await executor

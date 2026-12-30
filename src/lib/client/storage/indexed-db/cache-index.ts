@@ -1,8 +1,8 @@
-import { Dexie, type EntityTable } from "dexie";
+import { Dexie, type Table } from "dexie";
 import type { FileContentId, FileVariant } from "#lib/shared/service-worker.ts";
 
-export interface FileCacheIndex {
-  fileId: number;
+export interface FileCacheIndex extends FileContentId {
+  userId: Uuid;
   cachedAt: Date;
   lastRetrievedAt: Date;
   size: number;
@@ -11,48 +11,81 @@ export interface FileCacheIndex {
   isComplete: boolean;
 }
 
-const cacheIndex = new Dexie("cacheIndex") as Dexie & {
-  fileCache: EntityTable<FileCacheIndex, "fileId">;
-  renditionCache: EntityTable<FileCacheIndex, "fileId">;
+// Not read yet, but tells which of the cached thumbnails are outdated once changes are synced
+interface ThumbnailCacheIndex {
+  fileId: Uuid;
+  userId: Uuid;
+  updatedAt: Date; // By the clock of the server
+}
+
+interface CacheSetting {
+  key: "fileCacheLimit";
+  value: number;
+}
+
+// Not split by users, as the service worker reads the caches without knowing the user
+const cacheIndex = new Dexie("CacheIndex") as Dexie & {
+  fileCache: Table<FileCacheIndex, [Uuid, FileVariant]>;
+  thumbnailCache: Table<ThumbnailCacheIndex, Uuid>;
+  setting: Table<CacheSetting, CacheSetting["key"]>;
 };
 
-// Files were cached as single files before version 2
-cacheIndex
-  .version(2)
-  .stores({
-    fileCache: "fileId",
-  })
-  .upgrade(async (trx) => {
-    await trx.table("fileCache").clear();
-  });
-
-cacheIndex.version(3).stores({
-  renditionCache: "fileId",
+cacheIndex.version(1).stores({
+  fileCache: "[fileId+variant], userId",
+  thumbnailCache: "fileId, userId",
 });
 
-const getTable = (variant: FileVariant) => {
-  return variant === "rendition" ? cacheIndex.renditionCache : cacheIndex.fileCache;
+// Existing rows are indexed without an upgrade
+cacheIndex.version(2).stores({
+  fileCache: "[fileId+variant], userId, lastRetrievedAt",
+  setting: "key",
+});
+
+export const getAllFileCacheIndexes = async (userId: Uuid) => {
+  return await cacheIndex.fileCache.where({ userId }).toArray();
 };
 
-export const getFileCacheIndex = async (variant: FileVariant) => {
-  return await getTable(variant).toArray();
+// Includes those of all users, as they share the storage
+export const getFileCacheIndexesFromOldest = async () => {
+  return await cacheIndex.fileCache.orderBy("lastRetrievedAt").toArray();
 };
 
 export const getFileCacheIndexOf = async ({ fileId, variant }: FileContentId) => {
-  return await getTable(variant).get(fileId);
+  return await cacheIndex.fileCache.get([fileId, variant]);
 };
 
-export const storeFileCacheIndex = async (variant: FileVariant, fileCacheIndex: FileCacheIndex) => {
-  await getTable(variant).put(fileCacheIndex);
+export const storeFileCacheIndex = async (fileCacheIndex: FileCacheIndex) => {
+  await cacheIndex.fileCache.put(fileCacheIndex);
 };
 
 export const updateFileCacheRetrievedAt = async (
   { fileId, variant }: FileContentId,
   lastRetrievedAt: Date,
 ) => {
-  await getTable(variant).update(fileId, { lastRetrievedAt });
+  await cacheIndex.fileCache.update([fileId, variant], { lastRetrievedAt });
 };
 
 export const deleteFileCacheIndex = async ({ fileId, variant }: FileContentId) => {
-  await getTable(variant).delete(fileId);
+  await cacheIndex.fileCache.delete([fileId, variant]);
+};
+
+// In IndexedDB, as the service worker can't access `localStorage`
+export const getStoredFileCacheLimit = async () => {
+  return (await cacheIndex.setting.get("fileCacheLimit"))?.value;
+};
+
+export const storeFileCacheLimit = async (limit: number) => {
+  await cacheIndex.setting.put({ key: "fileCacheLimit", value: limit });
+};
+
+export const storeThumbnailCacheIndex = async (thumbnailCacheIndex: ThumbnailCacheIndex) => {
+  await cacheIndex.thumbnailCache.put(thumbnailCacheIndex);
+};
+
+export const deleteThumbnailCacheIndex = async (fileId: Uuid) => {
+  await cacheIndex.thumbnailCache.delete(fileId);
+};
+
+export const deleteAllThumbnailCacheIndexes = async (userId: Uuid) => {
+  await cacheIndex.thumbnailCache.where({ userId }).delete();
 };

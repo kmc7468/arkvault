@@ -12,8 +12,8 @@ export const uploadFile = async (
   if (!res) return false;
 
   invalidateDirectory(parentId);
-  if (res.thumbnailBuffer) {
-    void storeFileThumbnailCache(res.fileId, res.thumbnailBuffer);
+  if (res.thumbnailBuffer && res.thumbnailUpdatedAt) {
+    void storeFileThumbnailCache(res.fileId, res.thumbnailBuffer, res.thumbnailUpdatedAt);
   }
   if (res.contentType.startsWith("video/")) {
     void requestRendition(

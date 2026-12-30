@@ -2,7 +2,8 @@
   import type { Component } from "svelte";
   import type { ClassValue, SvelteHTMLElements } from "svelte/elements";
   import { getFileThumbnail } from "#lib/client/cache/index.ts";
-  import { ActionEntryButton, DirectoryEntryLabel } from "#lib/ui/index.ts";
+  import { DirectoryEntryLabel } from "#lib/features/filesystem/components/index.ts";
+  import { ActionEntryButton } from "#lib/ui/index.ts";
   import { formatDateTime } from "#lib/utils/index.ts";
   import type { SummarizedFileInfo } from "../types.ts";
 

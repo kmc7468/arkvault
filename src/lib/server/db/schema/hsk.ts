@@ -3,7 +3,7 @@ import type { ColumnType, Generated } from "kysely";
 export type HskState = "active";
 
 export interface HskTable {
-  user_id: number;
+  user_id: Uuid;
   version: number;
   state: HskState;
   master_encryption_key_version: number;
@@ -12,11 +12,11 @@ export interface HskTable {
 
 export interface HskLogTable {
   id: Generated<number>;
-  user_id: number;
+  user_id: Uuid;
   hmac_secret_key_version: number;
   timestamp: ColumnType<Date, Date, never>;
   action: "create";
-  action_by: number | null;
+  action_by: Uuid | null;
 }
 
 declare module "./index" {

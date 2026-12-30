@@ -2,14 +2,14 @@ import type { Executor, Tx } from "../executor.ts";
 
 interface FileThumbnail {
   id: number;
-  fileId: number;
+  fileId: Uuid;
   path: string;
   updatedAt: Date;
   encContentIv: string | null;
 }
 
 export interface VideoRendition {
-  fileId: number;
+  fileId: Uuid;
   path: string;
   contentType: string;
   videoCodec: string;
@@ -18,7 +18,7 @@ export interface VideoRendition {
   createdAt: Date;
 }
 
-export const getFileThumbnail = async (executor: Executor, userId: number, fileId: number) => {
+export const getFileThumbnail = async (executor: Executor, userId: Uuid, fileId: Uuid) => {
   const thumbnail = await executor
     .selectFrom("thumbnail")
     .innerJoin("file", "thumbnail.file_id", "file.id")
@@ -43,7 +43,7 @@ export const getFileThumbnail = async (executor: Executor, userId: number, fileI
     : null;
 };
 
-export const lockFileThumbnailPath = async (trx: Tx, fileId: number) => {
+export const lockFileThumbnailPath = async (trx: Tx, fileId: Uuid) => {
   const thumbnail = await trx
     .selectFrom("thumbnail")
     .select("path")
@@ -56,19 +56,21 @@ export const lockFileThumbnailPath = async (trx: Tx, fileId: number) => {
 
 export const upsertFileThumbnail = async (
   executor: Executor,
-  fileId: number,
+  fileId: Uuid,
   path: string,
   encContentIv: string | null,
 ) => {
   const values = { path, updated_at: new Date(), encrypted_content_iv: encContentIv };
-  await executor
+  const { updated_at } = await executor
     .insertInto("thumbnail")
     .values({ file_id: fileId, ...values })
     .onConflict((oc) => oc.column("file_id").doUpdateSet(values))
-    .execute();
+    .returning("updated_at")
+    .executeTakeFirstOrThrow();
+  return { updatedAt: updated_at };
 };
 
-export const getVideoRendition = async (executor: Executor, userId: number, fileId: number) => {
+export const getVideoRendition = async (executor: Executor, userId: Uuid, fileId: Uuid) => {
   const rendition = await executor
     .selectFrom("video_rendition")
     .innerJoin("file", "video_rendition.file_id", "file.id")
@@ -97,7 +99,7 @@ export const getVideoRendition = async (executor: Executor, userId: number, file
     : null;
 };
 
-export const getVideoRenditionPaths = async (executor: Executor, fileIds: number[]) => {
+export const getVideoRenditionPaths = async (executor: Executor, fileIds: Uuid[]) => {
   const renditions = await executor
     .selectFrom("video_rendition")
     .select("path")

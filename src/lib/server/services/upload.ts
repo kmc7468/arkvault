@@ -37,7 +37,7 @@ export const isChunkUploaded = (bitmap: Buffer, chunkIndex: number) => {
 
 const withReservedFile = async <T>(
   kind: "library" | "thumbnails",
-  userId: number,
+  userId: Uuid,
   callback: (path: string) => Promise<T>,
 ) => {
   const path = await reserveFile(kind, userId);
@@ -50,7 +50,7 @@ const withReservedFile = async <T>(
 };
 
 export const startFileUpload = async (params: {
-  userId: number;
+  userId: Uuid;
   totalChunks: number;
   parentId: DirectoryId;
   mekVersion: number;
@@ -89,11 +89,7 @@ export const startFileUpload = async (params: {
   });
 };
 
-export const startFileThumbnailUpload = async (
-  userId: number,
-  fileId: number,
-  dekVersion: Date,
-) => {
+export const startFileThumbnailUpload = async (userId: Uuid, fileId: Uuid, dekVersion: Date) => {
   return await withReservedFile("thumbnails", userId, async (path) => {
     const id = crypto.randomUUID();
     await transaction(async (trx) => {
@@ -115,8 +111,8 @@ export const startFileThumbnailUpload = async (
 const renditionAlreadyExistsError = () => new AppError("CONFLICT", "Rendition already exists");
 
 export const startVideoRenditionUpload = async (params: {
-  userId: number;
-  fileId: number;
+  userId: Uuid;
+  fileId: Uuid;
   dekVersion: Date;
   totalChunks: number;
   contentType: string;
@@ -141,8 +137,8 @@ export const startVideoRenditionUpload = async (params: {
 };
 
 export const uploadChunk = async (
-  userId: number,
-  sessionId: string,
+  userId: Uuid,
+  sessionId: Uuid,
   chunkIndex: number,
   encChunkStream: Readable,
 ) => {
@@ -173,8 +169,8 @@ export const uploadChunk = async (
 };
 
 const getCompletedUploadSession = async <T extends "file" | "thumbnail" | "rendition">(
-  userId: number,
-  uploadId: string,
+  userId: Uuid,
+  uploadId: Uuid,
   type: T,
 ) => {
   const session = await UploadRepo.getUploadSession(db, uploadId, userId);
@@ -186,7 +182,7 @@ const getCompletedUploadSession = async <T extends "file" | "thumbnail" | "rendi
   return session as Extract<NonNullable<typeof session>, { type: T }>;
 };
 
-const discardUploadSession = async (uploadId: string) => {
+const discardUploadSession = async (uploadId: Uuid) => {
   await transaction(async (trx) => {
     await FileDeletionRepo.enqueueFileDeletions(
       trx,
@@ -196,7 +192,7 @@ const discardUploadSession = async (uploadId: string) => {
   schedulePendingFileDeletions();
 };
 
-const ensureContentHash = async (uploadId: string, path: string, encContentHash: string) => {
+const ensureContentHash = async (uploadId: Uuid, path: string, encContentHash: string) => {
   if ((await hashFile(path)) !== encContentHash) {
     await discardUploadSession(uploadId);
     throw new AppError("CONFLICT", "Uploaded file corrupted");
@@ -204,8 +200,8 @@ const ensureContentHash = async (uploadId: string, path: string, encContentHash:
 };
 
 export const completeFileUpload = async (
-  userId: number,
-  uploadId: string,
+  userId: Uuid,
+  uploadId: Uuid,
   contentHmac: string | null,
   encContentHash: string,
 ) => {
@@ -249,10 +245,10 @@ export const completeFileUpload = async (
   });
 };
 
-export const completeFileThumbnailUpload = async (userId: number, uploadId: string) => {
+export const completeFileThumbnailUpload = async (userId: Uuid, uploadId: Uuid) => {
   await getCompletedUploadSession(userId, uploadId, "thumbnail");
 
-  await transaction(async (trx) => {
+  const { updatedAt } = await transaction(async (trx) => {
     const session = await UploadRepo.lockUploadSession(trx, uploadId, userId);
     if (session?.type !== "thumbnail") {
       throw new AppError("NOT_FOUND", "Invalid upload id");
@@ -261,16 +257,18 @@ export const completeFileThumbnailUpload = async (userId: number, uploadId: stri
     // Lock the file instead, as there may be no thumbnail row yet
     await ensureFileDekVersion(trx, userId, session.fileId, session.dekVersion, "update");
     const oldPath = await MediaRepo.lockFileThumbnailPath(trx, session.fileId);
-    await MediaRepo.upsertFileThumbnail(trx, session.fileId, session.path, null);
+    const thumbnail = await MediaRepo.upsertFileThumbnail(trx, session.fileId, session.path, null);
     await UploadRepo.deleteUploadSession(trx, uploadId);
     await FileDeletionRepo.enqueueFileDeletions(trx, [oldPath]);
+    return thumbnail;
   });
   schedulePendingFileDeletions();
+  return { updatedAt };
 };
 
 export const completeVideoRenditionUpload = async (
-  userId: number,
-  uploadId: string,
+  userId: Uuid,
+  uploadId: Uuid,
   encContentHash: string,
   codecs: { videoCodec: string; audioCodec: string | null },
 ) => {

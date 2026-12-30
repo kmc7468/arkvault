@@ -1,7 +1,7 @@
 import type { Generated } from "kysely";
 
 export interface UserTable {
-  id: Generated<number>;
+  id: Generated<Uuid>;
   email: string;
   nickname: string;
   password: string;

@@ -2,16 +2,16 @@ import type { Generated } from "kysely";
 import type { Ciphertext } from "./utils.ts";
 
 export interface UploadSessionTable {
-  id: string;
+  id: Uuid;
   type: "file" | "thumbnail" | "rendition";
-  user_id: number;
+  user_id: Uuid;
   path: string;
   bitmap: Buffer;
   total_chunks: number;
   uploaded_chunks: Generated<number>;
   expires_at: Date;
 
-  parent_id: number | null;
+  parent_id: Uuid | null;
   master_encryption_key_version: number | null;
   encrypted_data_encryption_key: string | null; // Base64
   data_encryption_key_version: Date | null;
@@ -20,7 +20,7 @@ export interface UploadSessionTable {
   encrypted_name: Ciphertext | null;
   encrypted_created_at: Ciphertext | null;
   encrypted_last_modified_at: Ciphertext | null;
-  file_id: number | null;
+  file_id: Uuid | null;
 }
 
 declare module "./index" {

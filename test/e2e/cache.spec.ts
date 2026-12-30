@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile, writeFile } from "fs/promises";
 import { App, CHUNK_SIZE, sha256 } from "./support/app.ts";
-import { createLargeAsset, createMediaAssets, type Asset } from "./support/assets.ts";
+import { createLargeAsset, createMediaAssets, loadFixture, type Asset } from "./support/assets.ts";
 
 // Values of `HTMLMediaElement.readyState`, as DOM globals aren't available in tests
 const HAVE_CURRENT_DATA = 2;
@@ -10,7 +10,7 @@ let app: App;
 let image: Asset;
 let video: Asset;
 let large: Asset;
-let fileIds: Map<string, number>;
+let fileIds: Map<string, Uuid>;
 
 test.describe.configure({ mode: "serial" });
 
@@ -85,6 +85,81 @@ test("replays cached videos from the cache instead of the server", async () => {
   }
 });
 
+test("caches files again after their caches are deleted without a reload", async () => {
+  const { page } = app;
+  const convertible = await loadFixture("xvid.avi", "video/avi");
+  await app.upload([convertible]);
+  await app.openListedFile(convertible.name);
+  await app.text("변환하기").click();
+  await expect(page.locator("video")).toHaveAttribute("src", /\/rendition$/);
+  await page.goBack();
+
+  const viewFile = async (name: string, variant: "file" | "rendition") => {
+    const id = await app.openListedFile(name);
+    if (variant === "rendition") {
+      await expect
+        .poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.readyState))
+        .toBeGreaterThanOrEqual(HAVE_CURRENT_DATA);
+    } else {
+      await expect(page.locator(`img[src^="/_internal/decrypted-file/${id}"]`)).toBeVisible();
+    }
+    await page.goBack();
+    await page.waitForURL(/\/directory/);
+    return id;
+  };
+
+  for (const { name, variant } of [
+    { name: image.name, variant: "file" },
+    { name: convertible.name, variant: "rendition" },
+  ] as const) {
+    const id = await viewFile(name, variant);
+    const cached = await app.readCache(id, variant);
+    expect(cached).toHaveProperty("0");
+
+    await app.text("전체").click();
+    await app.text("캐시").click();
+    await page.locator("div.h-14", { hasText: name }).locator("button").click();
+    await expect(app.text(name)).toBeHidden();
+    expect(await app.readCache(id, variant)).toEqual({});
+
+    await page.goBack();
+    await app.text("파일").click();
+    await viewFile(name, variant);
+    await expect.poll(() => app.readCache(id, variant)).toEqual(cached);
+  }
+});
+
+test("records when the cached thumbnails were updated", async () => {
+  const { page } = app;
+  const id = fileIds.get(image.mimeType)!;
+  const userId = await app.getUserId();
+  const readIndex = async () =>
+    (await app.readThumbnailCacheIndexes()).find(({ fileId }) => fileId === id);
+  const getUpdatedAt = async () => {
+    const { rows } = await app.db.query<{ updated_at: Date }>(
+      "SELECT updated_at FROM thumbnail WHERE file_id = $1",
+      [id],
+    );
+    return rows[0]!.updated_at;
+  };
+
+  // By the upload
+  expect(await readIndex()).toEqual({ fileId: id, userId, updatedAt: await getUpdatedAt() });
+
+  await page.goto("/settings/thumbnail");
+  await app.text("저장된 썸네일 모두 삭제하기").click();
+  await expect.poll(() => app.readThumbnailCacheIndexes()).toEqual([]);
+
+  // As if it was updated by another device
+  await app.db.query(
+    "UPDATE thumbnail SET updated_at = updated_at + interval '1 day 123 milliseconds' WHERE file_id = $1",
+    [id],
+  );
+  await page.goto("/directory");
+  await expect(page.locator(`img[data-thumbnail="${id}"]`)).toBeVisible();
+  await expect.poll(readIndex).toEqual({ fileId: id, userId, updatedAt: await getUpdatedAt() });
+});
+
 test("deletes legacy caches and stale upload directories on startup", async () => {
   const { page } = app;
   await page.evaluate(async () => {
@@ -114,4 +189,108 @@ test("deletes legacy caches and stale upload directories on startup", async () =
     )
     .toBe(false);
   await expect.poll(() => app.listUploadCaches()).toEqual([expect.stringMatching(/-fresh$/)]);
+});
+
+test("deletes caches without an index on startup", async () => {
+  const { page } = app;
+  const id = fileIds.get(image.mimeType)!;
+  await app.fetchDecrypted(id);
+  await app.expectCached(id, image);
+
+  const orphanId = crypto.randomUUID();
+  await page.evaluate(async (id) => {
+    const root = await navigator.storage.getDirectory();
+    const files = await (await root.getDirectoryHandle("cache")).getDirectoryHandle("file");
+    const directory = await files.getDirectoryHandle(id, { create: true });
+    await directory.getFileHandle("0", { create: true });
+  }, orphanId);
+  expect(await app.readCache(orphanId)).toHaveProperty("0");
+  await page.reload();
+
+  await expect.poll(() => app.readCache(orphanId)).toEqual({});
+  await app.expectCached(id, image);
+});
+
+test("deletes databases and caches keyed by integer IDs, but keeps the keys", async () => {
+  const { page } = app;
+
+  // Prevent the app from opening the databases before they are replaced by the old ones
+  await page.goto("/favicon.png");
+  await page.evaluate(async () => {
+    const replaceDatabase = async (
+      name: string,
+      version: number,
+      stores: Record<string, { keyPath: string; index?: string; row: object }>,
+    ) => {
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(name);
+        request.onsuccess = resolve;
+        request.onerror = reject;
+      });
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open(name, version * 10); // Multiplied by Dexie
+        request.onupgradeneeded = () => {
+          for (const [store, { keyPath, index, row }] of Object.entries(stores)) {
+            const objectStore = request.result.createObjectStore(store, { keyPath });
+            if (index) objectStore.createIndex(index, index);
+            objectStore.put(row);
+          }
+        };
+        request.onsuccess = () => {
+          request.result.close();
+          resolve();
+        };
+        request.onerror = reject;
+      });
+    };
+
+    const entry = { id: 1, parentId: "root", name: "old", isFavorite: false };
+    await replaceDatabase("filesystem", 4, {
+      directory: { keyPath: "id", index: "parentId", row: entry },
+      file: {
+        keyPath: "id",
+        index: "parentId",
+        row: { ...entry, contentType: "image/png", lastModifiedAt: new Date() },
+      },
+      category: { keyPath: "id", index: "parentId", row: entry },
+    });
+    await replaceDatabase("cacheIndex", 3, {
+      fileCache: { keyPath: "fileId", row: { fileId: 1 } },
+      renditionCache: { keyPath: "fileId", row: { fileId: 1 } },
+    });
+
+    const root = await navigator.storage.getDirectory();
+    const cache = await root.getDirectoryHandle("cache", { create: true });
+    for (const variant of ["file", "rendition"]) {
+      const directory = await cache.getDirectoryHandle(variant, { create: true });
+      await directory.getDirectoryHandle("1", { create: true });
+    }
+    const thumbnail = await root.getDirectoryHandle("thumbnail", { create: true });
+    const thumbnails = await thumbnail.getDirectoryHandle("file", { create: true });
+    await thumbnails.getFileHandle("1", { create: true });
+  });
+
+  // The keys are still available, or the app would redirect to `/key/generate`
+  await page.goto("/directory");
+  await expect(app.row(image.name)).toBeVisible();
+  await expect(app.text("old")).toBeHidden();
+
+  const findOldData = () =>
+    page.evaluate(async () => {
+      const databases = (await indexedDB.databases()).map(({ name }) => name!);
+      const found = databases.filter((name) => ["filesystem", "cacheIndex"].includes(name));
+
+      const root = await navigator.storage.getDirectory();
+      for (const path of ["cache/file", "cache/rendition", "thumbnail"]) {
+        let directory = root;
+        for (const name of path.split("/")) {
+          directory = await directory.getDirectoryHandle(name, { create: true });
+        }
+        for await (const name of directory.keys()) {
+          if (name === "1" || name === "file") found.push(`${path}/${name}`);
+        }
+      }
+      return found;
+    });
+  await expect.poll(findOldData).toEqual([]);
 });

@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Component } from "svelte";
   import type { SvelteHTMLElements } from "svelte/elements";
-  import { ActionEntryButton, DirectoryEntryLabel } from "#lib/ui/index.ts";
+  import { DirectoryEntryLabel } from "#lib/features/filesystem/components/index.ts";
+  import { ActionEntryButton } from "#lib/ui/index.ts";
 
   interface Props {
     action?: {

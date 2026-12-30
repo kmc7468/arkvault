@@ -4,15 +4,23 @@
 
   interface Props {
     children: Snippet;
+    color?: "gray" | "white";
     onclick?: () => void;
   }
 
-  let { children, onclick }: Props = $props();
+  let { children, color = "gray", onclick }: Props = $props();
+
+  let colorClass = $derived(
+    {
+      gray: "text-gray-800 active:bg-gray-100",
+      white: "text-white active:bg-white/20",
+    }[color],
+  );
 </script>
 
 <button
   onclick={afterPress(onclick)}
-  class="text-sm font-medium text-gray-800 underline underline-offset-2 active:rounded-xl active:bg-gray-100"
+  class={["text-sm font-medium underline underline-offset-2 active:rounded-xl", colorClass]}
 >
   <div class="h-full p-1 transition active:scale-95">
     {@render children()}

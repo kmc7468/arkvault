@@ -8,6 +8,8 @@ vi.mock("axios", () => ({ default: { post: vi.fn() } }));
 
 const post = vi.mocked(axios.post);
 
+const uploadId = crypto.randomUUID();
+
 const createBlob = (chunks: number) => new Blob([new Uint8Array((chunks - 1) * CHUNK_SIZE + 1)]);
 
 beforeEach(() => {
@@ -19,13 +21,13 @@ describe("uploadBlob", () => {
   it("uploads every chunk", async () => {
     const { dataKey } = await generateDataKey();
 
-    const { encContentHash } = await uploadBlob("upload", createBlob(3), dataKey);
+    const { encContentHash } = await uploadBlob(uploadId, createBlob(3), dataKey);
 
     expect(encContentHash).toBeTruthy();
     expect(post.mock.calls.map(([url]) => url).sort()).toEqual([
-      "/api/upload/upload/chunks/1",
-      "/api/upload/upload/chunks/2",
-      "/api/upload/upload/chunks/3",
+      `/api/upload/${uploadId}/chunks/1`,
+      `/api/upload/${uploadId}/chunks/2`,
+      `/api/upload/${uploadId}/chunks/3`,
     ]);
   });
 
@@ -34,7 +36,7 @@ describe("uploadBlob", () => {
     const error = new Error("Encryption failed");
 
     await expect(
-      uploadBlob("upload", createBlob(2), dataKey, {
+      uploadBlob(uploadId, createBlob(2), dataKey, {
         onPlaintextChunk: async (chunkIndex) => {
           if (chunkIndex === 1) throw error;
         },
@@ -51,6 +53,6 @@ describe("uploadBlob", () => {
     });
 
     // More chunks than the queue can hold, so that the producer would block if not stopped
-    await expect(uploadBlob("upload", createBlob(16), dataKey)).rejects.toBe(error);
+    await expect(uploadBlob(uploadId, createBlob(16), dataKey)).rejects.toBe(error);
   });
 });

@@ -1,12 +1,12 @@
 import { expect, test, type CDPSession, type Request } from "@playwright/test";
 import { App } from "./support/app.ts";
-import { createLargeAsset, createMediaAssets } from "./support/assets.ts";
+import { createLargeAsset, createMediaAssets, createMinuteVideoAsset } from "./support/assets.ts";
 
 type Point = [x: number, y: number];
 
 let app: App;
 let cdp: CDPSession;
-let ids: number[];
+let ids: Uuid[];
 
 // Moves the fingers from the points to the others
 const drag = async (from: Point[], to: Point[], steps = 10, session = cdp) => {
@@ -44,7 +44,7 @@ const tapInfoButton = async () => {
   await tap(x + width / 2, y + height / 2);
 };
 
-const expectFileDisplayed = async (id: number) => {
+const expectFileDisplayed = async (id: Uuid) => {
   const slide = app.page.locator(`[data-viewer-slide="${id}"]`);
   await expect
     .poll(() => slide.evaluate((element) => Math.round(element.getBoundingClientRect().left)))
@@ -52,7 +52,7 @@ const expectFileDisplayed = async (id: number) => {
   await expect(app.page).toHaveURL(new RegExp(`/file/${id}(\\?|$)`));
 };
 
-const getScale = async (id: number) => {
+const getScale = async (id: Uuid) => {
   return await app.page
     .locator(`[data-viewer-slide="${id}"] img[alt$=".png"]`)
     .evaluate((element) => {
@@ -81,7 +81,7 @@ test.beforeAll(async ({ browser }) => {
     createImage("3.png"),
     createImage("10.png"),
   ]);
-  const { rows } = await app.db.query<{ id: number }>(
+  const { rows } = await app.db.query<{ id: Uuid }>(
     `SELECT f.id FROM file f JOIN "user" u ON f.user_id = u.id
       WHERE u.email = $1 AND content_type != 'application/octet-stream'`,
     [app.email],
@@ -158,10 +158,10 @@ test("centers the opened file in the filmstrip", async () => {
 
 test("doesn't request files already loaded by the gallery again", async () => {
   const { page } = app;
-  const requestedIds = new Set<number>();
+  const requestedIds = new Set<Uuid>();
   const handleRequest = (request: Request) => {
     if (!/\/api\/trpc\/[^?]*file\.get(,|\?|$)/.test(request.url())) return;
-    const inputs = request.postDataJSON() as Record<string, { json: { id: number } }>;
+    const inputs = request.postDataJSON() as Record<string, { json: { id: Uuid } }>;
     Object.values(inputs).forEach(({ json }) => requestedIds.add(json.id));
   };
 
@@ -173,7 +173,7 @@ test("doesn't request files already loaded by the gallery again", async () => {
   const galleryIds = await page
     .locator("img[data-thumbnail]")
     .evaluateAll((elements) =>
-      elements.map((element) => Number(element.getAttribute("data-thumbnail"))),
+      elements.map((element) => element.getAttribute("data-thumbnail") as Uuid),
     );
   expect(galleryIds.length).toBe(4);
   page.on("request", handleRequest);
@@ -252,6 +252,19 @@ test("closes the information by dragging any part of it", async () => {
   await expect(panel).toBeVisible();
   expect((await panel.boundingBox())!.y).toBeCloseTo(495, 0);
   expect((await panel.locator("> div").boundingBox())!.y).toBeCloseTo(495, 0);
+});
+
+test("keeps the information open when the image is tapped", async () => {
+  const panel = app.page.locator("[data-viewer-info]");
+  await app.openFile("1.png");
+  await expect(app.page.locator(`[data-viewer-slide] img[alt="1.png"]`)).toBeVisible();
+  await swipeUp();
+  await expect(panel).toContainText("1.png");
+
+  await app.page.waitForTimeout(300);
+  await tap(200, 200);
+  await app.page.waitForTimeout(600); // Single taps are handled late
+  await expect(panel).toBeVisible();
 });
 
 test("returns to the list by dragging a file down", async () => {
@@ -401,7 +414,6 @@ test("plays videos with its own controls", async () => {
   await expectFileDisplayed(ids[1]!);
 
   await app.page.locator("[data-play-button]").click();
-  await expect(app.page.locator("[data-viewer-footer]")).toBeHidden();
   await expect
     .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime))
     .toBeGreaterThan(0);
@@ -474,6 +486,116 @@ test("keeps videos paused after jumping to a distant file and back", async () =>
   expect(await page.evaluate(() => (window as unknown as { plays: Event[] }).plays.length)).toBe(0);
 });
 
+test("hides video controls a while after the last touch during playback", async () => {
+  const { page } = app;
+  await app.openFile("2.webm");
+  const video = page.locator("video");
+  const playButton = page.locator("[data-play-button]");
+  const footer = page.locator("[data-viewer-footer]");
+  const panel = page.locator("[data-viewer-info]");
+  await expect(playButton).toBeVisible();
+  await video.evaluate((element: HTMLVideoElement) => (element.loop = true));
+  await page.waitForTimeout(2000);
+  await expect(footer).toBeVisible(); // Paused
+
+  await playButton.click();
+  await page.waitForTimeout(500);
+  await expect(footer).toBeVisible(); // Not immediately
+  await expect(footer).toBeHidden();
+  await expect(playButton).toBeHidden();
+  await tap(200, 250);
+  await expect(playButton).toBeVisible();
+
+  // Not while being touched
+  const { x, y, width, height } = (await page.locator("input[type=range]").boundingBox())!;
+  const points = [{ x: x + width / 2, y: y + height / 2 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points });
+  await page.waitForTimeout(2500);
+  await expect(playButton).toBeVisible();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(playButton).toBeHidden();
+
+  // Behind the information as well
+  await swipeUp();
+  await expect(panel).toContainText("2.webm");
+  await tap(100, 150);
+  await expect(playButton).toBeVisible();
+  await expect(playButton).toBeHidden();
+  await expect(panel).toBeVisible();
+
+  await tap(100, 150);
+  await playButton.click(); // Pause
+  await page.waitForTimeout(2000);
+  await expect(playButton).toBeVisible();
+});
+
+test("zooms only the video by pinches", async () => {
+  const { page } = app;
+  const id = await app.openFile("2.webm");
+  const video = page.locator("video");
+  const playButton = page.locator("[data-play-button]");
+  const getVideoScale = () =>
+    video.evaluate((element) => {
+      const { transform } = getComputedStyle(element.closest("[style*=transform]")!);
+      return new DOMMatrix(transform).a;
+    });
+  const pinch = (from: number, to: number) =>
+    drag(
+      [
+        [210 - from, 300],
+        [210 + from, 300],
+      ],
+      [
+        [210 - to, 300],
+        [210 + to, 300],
+      ],
+    );
+  await expect(playButton).toBeVisible();
+  const buttonBox = await playButton.boundingBox();
+
+  await pinch(40, 120);
+  await expect.poll(getVideoScale).toBeCloseTo(3, 1);
+  expect(await page.evaluate(() => visualViewport!.scale)).toBe(1); // Not by the browser
+  expect(await playButton.boundingBox()).toEqual(buttonBox);
+  await swipeLeft(); // Moves the video instead of the slides
+  await expectFileDisplayed(id);
+
+  await pinch(120, 30);
+  await expect.poll(getVideoScale).toBe(1);
+  await swipeLeft();
+  await expectFileDisplayed(ids[2]!);
+});
+
+test("doesn't let the browser zoom the whole viewer by pinches", async () => {
+  const { page } = app;
+  await app.openFile("2.webm");
+  await page.reload(); // Over a list, the overlay prevents it by itself
+  await expect(page.locator("[data-play-button]")).toBeVisible();
+
+  // The header, the controls, the filmstrip, and the buttons
+  for (const selector of [
+    "[data-viewer-header]",
+    "input[type=range]",
+    "[data-filmstrip-item]",
+    "[data-viewer-footer] > div:last-child",
+  ]) {
+    const { y, height } = (await page.locator(selector).first().boundingBox())!;
+    const centerY = y + height / 2;
+    await drag(
+      [
+        [170, centerY],
+        [250, centerY],
+      ],
+      [
+        [90, centerY],
+        [330, centerY],
+      ],
+    );
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => visualViewport!.scale), selector).toBe(1);
+  }
+});
+
 test("grows from the thumbnail and shrinks back to it", async () => {
   const { page } = app;
   await page.goto("/gallery");
@@ -494,7 +616,7 @@ test("grows from the thumbnail and shrinks back to it", async () => {
   });
   const takeRects = () =>
     page.evaluate(() => (window as unknown as { rects: DOMRect[] }).rects.splice(0));
-  const getThumbnailRect = async (id: number) =>
+  const getThumbnailRect = async (id: Uuid) =>
     (await page.locator(`img[data-thumbnail="${id}"]`).boundingBox())!;
 
   const thumbnail = await getThumbnailRect(ids[0]!);
@@ -785,4 +907,61 @@ test("restores the scroll position of the gallery", async () => {
   } finally {
     await page.setViewportSize({ width: 420, height: 900 });
   }
+});
+
+// Uploads another file, which the tests above don't expect
+test("seeks videos by 10 seconds with double taps", async () => {
+  const { page } = app;
+  await app.upload([await createMinuteVideoAsset(page)]);
+  await app.openFile("minute.webm");
+  const video = page.locator("video");
+  const footer = page.locator("[data-viewer-footer]");
+  const getTime = () => video.evaluate((element: HTMLVideoElement) => element.currentTime);
+  const doubleTap = async (x: number) => {
+    await tap(x, 250);
+    await tap(x, 250);
+  };
+  await expect(page.locator("[data-play-button]")).toBeVisible();
+
+  await doubleTap(350);
+  await expect.poll(getTime).toBeCloseTo(10, 0);
+  await expect(page.getByText("10초")).toBeVisible();
+  await tap(350, 250); // Each tap which follows seeks further
+  await expect.poll(getTime).toBeCloseTo(20, 0);
+  await expect(page.getByText("20초")).toBeVisible();
+  await expect(page.getByText("20초")).toBeHidden();
+  await expect(footer).toBeVisible(); // Not a tap
+
+  await doubleTap(70);
+  await expect.poll(getTime).toBeCloseTo(10, 0);
+  await page.waitForTimeout(600);
+  await doubleTap(70);
+  await expect.poll(getTime).toBe(0);
+  await page.waitForTimeout(600);
+
+  // Doesn't count beyond the end
+  const shortNotice = page.getByText("5초", { exact: true });
+  await video.evaluate((element: HTMLVideoElement) => (element.currentTime = 55));
+  await doubleTap(350);
+  await expect(shortNotice).toBeVisible();
+  await tap(350, 250);
+  await expect.poll(getTime).toBe(60);
+  await expect(shortNotice).toBeVisible();
+  await expect(shortNotice).toBeHidden();
+  await video.evaluate((element: HTMLVideoElement) => (element.currentTime = 0));
+
+  // Taps on different sides aren't a double tap
+  await tap(70, 250);
+  await tap(350, 250);
+  await expect(footer).toBeHidden();
+  expect(await getTime()).toBe(0);
+
+  // Keeps playing
+  await page.locator("[data-viewer-slide] video").evaluate((element: HTMLVideoElement) => {
+    void element.play();
+  });
+  await doubleTap(350);
+  await expect.poll(getTime).toBeGreaterThanOrEqual(10);
+  expect(await video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(false);
+  await expect(footer).toBeHidden();
 });

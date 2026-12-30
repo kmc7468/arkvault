@@ -11,9 +11,9 @@ import type { RouterOutputs } from "#trpc/router.server.ts";
 
 export type GenerationStatus = "queued" | "generating" | "uploading" | "uploaded" | "error";
 
-const statuses = new SvelteMap<number, GenerationStatus>();
+const statuses = new SvelteMap<Uuid, GenerationStatus>();
 
-export const getThumbnailGenerationStatus = (fileId: number) => {
+export const getThumbnailGenerationStatus = (fileId: Uuid) => {
   return statuses.get(fileId);
 };
 

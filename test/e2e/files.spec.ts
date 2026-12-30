@@ -45,7 +45,7 @@ test("displays an image decrypted by the service worker", async () => {
   await app.openFile(image.name);
 
   const img = app.page.locator(`[data-viewer-slide] img[alt="${image.name}"]`);
-  await expect(img).toHaveAttribute("src", /^\/_internal\/decrypted-file\/\d+$/);
+  await expect(img).toHaveAttribute("src", /^\/_internal\/decrypted-file\/[\da-f-]{36}$/);
   await expect
     .poll(() => img.evaluate((element: HTMLImageElement) => element.naturalWidth))
     .toBe(640);
@@ -69,7 +69,15 @@ test("adds a favorite and removes it from the favorites page", async () => {
 
   await app.page.goto("/favorites");
   await expect(app.row(image.name)).toBeVisible();
+  const favoriteTitle = app.text(`'${image.name}' 파일을 즐겨찾기에서 해제할까요?`);
   await app.row(image.name).locator("[data-action-button]").click();
+  await expect(favoriteTitle).toBeVisible();
+  await app.text("아니요").click();
+  await expect(favoriteTitle).toBeHidden();
+  await expect(app.row(image.name)).toBeVisible();
+
+  await app.row(image.name).locator("[data-action-button]").click();
+  await app.text("해제할게요").click();
   await expect(app.row(image.name)).toBeHidden();
 
   await app.page.goto("/directory");
@@ -120,9 +128,17 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
 
   await page.goto("/category");
   await app.row("여행").click();
-  await page.waitForURL(/\/category\/\d+/);
+  await page.waitForURL(/\/category\/[\da-f-]{36}/);
   await expect(app.row(image.name)).toBeVisible();
+  const title = app.text("'여행' 카테고리에서 제거할까요?");
   await app.row(image.name).locator("[data-action-button]").click();
+  await expect(title).toBeVisible();
+  await app.text("아니요").click();
+  await expect(title).toBeHidden();
+  await expect(app.row(image.name)).toBeVisible();
+
+  await app.row(image.name).locator("[data-action-button]").click();
+  await app.text("제거할게요").click();
   await expect(app.row(image.name)).toBeHidden();
 
   await page.goto("/category");
@@ -237,6 +253,14 @@ test("deletes a directory", async () => {
 
 test("keeps the screen on during uploads except while asking about duplicates", async () => {
   const { page } = app;
+  let continueUpload = () => {};
+  const isBlocked = new Promise<void>((resolve) => (continueUpload = resolve));
+  // Before loading the page, or Playwright may miss all requests passing through the service worker
+  await page.route("**/api/upload/*/chunks/*", async (route) => {
+    await isBlocked;
+    await route.continue();
+  });
+
   await page.goto("/directory");
   await page.evaluate(() => {
     const wakeLocks = { acquired: 0, held: 0 };
@@ -256,13 +280,6 @@ test("keeps the screen on during uploads except while asking about duplicates", 
     page.evaluate(
       () => (window as unknown as { wakeLocks: { acquired: number; held: number } }).wakeLocks,
     );
-
-  let continueUpload = () => {};
-  const isBlocked = new Promise<void>((resolve) => (continueUpload = resolve));
-  await page.route("**/api/upload/*/chunks/*", async (route) => {
-    await isBlocked;
-    await route.continue();
-  });
 
   try {
     await page.locator("input[type=file]").setInputFiles([image]);

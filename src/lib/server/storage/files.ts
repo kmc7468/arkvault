@@ -9,7 +9,7 @@ const roots = {
   thumbnails: () => env.thumbnailsPath,
 };
 
-export const reserveFile = async (kind: keyof typeof roots, userId: number) => {
+export const reserveFile = async (kind: keyof typeof roots, userId: Uuid) => {
   const path = `${roots[kind]()}/${userId}/${randomUUID()}`;
   await mkdir(dirname(path), { recursive: true });
   const file = await open(path, "wx", 0o600);
