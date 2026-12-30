@@ -3,16 +3,23 @@
   import {
     DirectoryEntry,
     DirectoryEntryLabel,
+    estimateGridRowHeight,
     FileEntry,
+    FileGridEntry,
+    FileGridRow,
+    FileListHeader,
+    splitIntoGridRows,
   } from "#lib/features/filesystem/components/index.ts";
-  import type {
-    DirectoryInfo,
-    SubDirectoryInfo,
-    SummarizedFileInfo,
+  import {
+    getFileViewMode,
+    type DirectoryInfo,
+    type SubDirectoryInfo,
+    type SummarizedFileInfo,
   } from "#lib/features/filesystem/index.ts";
   import { ActionEntryButton, RowVirtualizer } from "#lib/ui/index.ts";
   import { sortEntries } from "#lib/utils/index.ts";
   import UploadingFile from "./UploadingFile.svelte";
+  import UploadingFileGridEntry from "./UploadingFileGridEntry.svelte";
   import type { SelectedEntry } from "../service.svelte.ts";
 
   import IconMoreVert from "~icons/material-symbols/more-vert";
@@ -48,49 +55,81 @@
     { id, parentId, dataKey, name, isFavorite }: SubDirectoryInfo | SummarizedFileInfo,
   ): SelectedEntry => ({ type, id, parentId, dataKey, name, isFavorite });
 
-  let entries = $derived([
-    ...(showParentEntry ? ([{ type: "parent" }] as const) : []),
-    ...sortEntries(info.subDirectories.map(toEntry("directory"))),
-    ...sortEntries([
+  let files = $derived(
+    sortEntries([
       ...info.files.map(toEntry("file")),
       ...getUploadingFiles(info.id).map(toEntry("uploading-file")),
     ]),
+  );
+  let rows = $derived([
+    ...(showParentEntry ? ([{ type: "parent" }] as const) : []),
+    ...sortEntries(info.subDirectories.map(toEntry("directory"))),
+    ...(getFileViewMode() === "grid"
+      ? splitIntoGridRows(files).map((files) => ({ type: "files" as const, files }))
+      : files),
   ]);
+
+  const getRowKey = (index: number) => {
+    const row = rows[index]!;
+    switch (row.type) {
+      case "parent":
+        return row.type;
+      case "files":
+        return `${row.type}-${index}`;
+      default:
+        return `${row.type}-${row.details.id}`;
+    }
+  };
 </script>
 
-{#if entries.length > 0}
+{#if rows.length > 0}
+  {#if files.length > 0}
+    <FileListHeader directoryCount={info.subDirectories.length} fileCount={files.length} />
+  {/if}
   <RowVirtualizer
-    count={entries.length}
-    getItemKey={(index) =>
-      entries[index]!.type !== "parent"
-        ? `${entries[index]!.type}-${entries[index]!.details.id}`
-        : entries[index]!.type!}
-    estimateItemHeight={() => 56}
+    count={rows.length}
+    getItemKey={getRowKey}
+    estimateItemHeight={(index) => (rows[index]!.type === "files" ? estimateGridRowHeight() : 56)}
     itemGap={4}
     class="pb-18"
   >
     {#snippet item(index)}
-      {@const entry = entries[index]!}
-      {#if entry.type === "parent"}
+      {@const row = rows[index]!}
+      {#if row.type === "parent"}
         <ActionEntryButton class="h-14" onclick={onParentClick}>
           <DirectoryEntryLabel type="parent-directory" name=".." />
         </ActionEntryButton>
-      {:else if entry.type === "directory"}
-        {@const selected = toSelectedEntry("directory", entry.details)}
+      {:else if row.type === "directory"}
+        {@const selected = toSelectedEntry("directory", row.details)}
         <DirectoryEntry
-          info={entry.details}
+          info={row.details}
           onclick={() => onEntryClick(selected)}
           action={{ icon: IconMoreVert, onclick: () => onEntryMenuClick(selected) }}
         />
-      {:else if entry.type === "file"}
-        {@const selected = toSelectedEntry("file", entry.details)}
+      {:else if row.type === "file"}
+        {@const selected = toSelectedEntry("file", row.details)}
         <FileEntry
-          info={entry.details}
+          info={row.details}
           onclick={() => onEntryClick(selected)}
           action={{ icon: IconMoreVert, onclick: () => onEntryMenuClick(selected) }}
         />
+      {:else if row.type === "files"}
+        <FileGridRow>
+          {#each row.files as file (`${file.type}-${file.details.id}`)}
+            {#if file.type === "file"}
+              {@const selected = toSelectedEntry("file", file.details)}
+              <FileGridEntry
+                info={file.details}
+                onclick={() => onEntryClick(selected)}
+                action={{ icon: IconMoreVert, onclick: () => onEntryMenuClick(selected) }}
+              />
+            {:else}
+              <UploadingFileGridEntry state={file.details} />
+            {/if}
+          {/each}
+        </FileGridRow>
       {:else}
-        <UploadingFile state={entry.details} />
+        <UploadingFile state={row.details} />
       {/if}
     {/snippet}
   </RowVirtualizer>

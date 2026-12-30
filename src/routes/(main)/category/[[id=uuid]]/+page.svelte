@@ -3,19 +3,26 @@
   import { page } from "$app/state";
   import { tryAction } from "#lib/features/errors.ts";
   import {
+    estimateGridRowHeight,
     FileEntry,
+    FileGridEntry,
+    FileGridRow,
+    FileViewModeButton,
     SubCategories,
     CategoryCreateModal,
+    splitIntoGridRows,
   } from "#lib/features/filesystem/components/index.ts";
   import {
     createCategory,
     deleteCategory,
+    getFileViewMode,
     invalidateCategory,
     openFile,
     removeFileFromCategory,
     renameCategory,
     setCategoryFileRecursive,
     useCategory,
+    type CategoryFileInfo,
     type LocalCategoryInfo,
   } from "#lib/features/filesystem/index.ts";
   import { CheckBox, OverlayGroup, RowVirtualizer, TopBar } from "#lib/ui/index.ts";
@@ -45,6 +52,28 @@
         .filter(({ details }) => info?.isFileRecursive || !details.isRecursive) ?? [],
     ),
   );
+
+  let isGrid = $derived(getFileViewMode() === "grid");
+  let rows = $derived(isGrid ? splitIntoGridRows(files) : files.map((file) => [file]));
+
+  const handleFileClick = ({ id }: CategoryFileInfo) =>
+    openFile(
+      id,
+      files.map(({ details }) => details),
+      "category",
+    );
+
+  const getFileAction = ({ id, isRecursive }: CategoryFileInfo) =>
+    !isRecursive
+      ? {
+          icon: IconClose,
+          onclick: () =>
+            tryAction(
+              () => removeFileFromCategory(id, data.id as Uuid),
+              "카테고리에서 파일을 제거하지 못했어요.",
+            ),
+        }
+      : undefined;
 
   let isViewerOpen = $derived(!!page.shallow);
 
@@ -85,44 +114,48 @@
       </div>
       {#if info.id !== "root"}
         <div class="space-y-2 bg-white p-4">
-          <div class="flex items-center justify-between">
-            <p class="text-lg font-bold text-gray-800">파일</p>
-            <CheckBox
-              bind:checked={
-                () => info.isFileRecursive,
-                (value) => setCategoryFileRecursive(info as LocalCategoryInfo, value)
-              }
-            >
-              <p class="font-medium">하위 카테고리의 파일</p>
-            </CheckBox>
+          <div>
+            <p class="text-lg font-bold text-gray-800">
+              파일{files.length > 0 ? ` (${files.length}개)` : ""}
+            </p>
+            <div class="flex items-center justify-between text-gray-700">
+              <CheckBox
+                bind:checked={
+                  () => info.isFileRecursive,
+                  (value) => setCategoryFileRecursive(info as LocalCategoryInfo, value)
+                }
+              >
+                <p class="text-sm font-medium">하위 카테고리의 파일</p>
+              </CheckBox>
+              <FileViewModeButton />
+            </div>
           </div>
           <RowVirtualizer
-            count={files.length}
-            getItemKey={(index) => files[index]!.details.id}
-            estimateItemHeight={() => 48}
+            count={rows.length}
+            getItemKey={(index) => (isGrid ? index : rows[index]![0]!.details.id)}
+            estimateItemHeight={() => (isGrid ? estimateGridRowHeight() : 48)}
             itemGap={4}
           >
             {#snippet item(index)}
-              {@const { details } = files[index]!}
-              <FileEntry
-                info={details}
-                onclick={() =>
-                  openFile(
-                    details.id,
-                    files.map(({ details }) => details),
-                    "category",
-                  )}
-                action={!details.isRecursive
-                  ? {
-                      icon: IconClose,
-                      onclick: () =>
-                        tryAction(
-                          () => removeFileFromCategory(details.id, data.id as Uuid),
-                          "카테고리에서 파일을 제거하지 못했어요.",
-                        ),
-                    }
-                  : undefined}
-              />
+              {@const row = rows[index]!}
+              {#if isGrid}
+                <FileGridRow>
+                  {#each row as { details } (details.id)}
+                    <FileGridEntry
+                      info={details}
+                      onclick={() => handleFileClick(details)}
+                      action={getFileAction(details)}
+                    />
+                  {/each}
+                </FileGridRow>
+              {:else}
+                {@const { details } = row[0]!}
+                <FileEntry
+                  info={details}
+                  onclick={() => handleFileClick(details)}
+                  action={getFileAction(details)}
+                />
+              {/if}
             {/snippet}
             {#snippet placeholder()}
               <p class="text-center text-gray-500">이 카테고리에 추가된 파일이 없어요.</p>

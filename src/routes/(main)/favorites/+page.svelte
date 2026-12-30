@@ -8,8 +8,16 @@
     removeFavorite,
     type FavoriteEntry,
   } from "#lib/features/favorites/index.ts";
-  import { DirectoryEntry, FileEntry } from "#lib/features/filesystem/components/index.ts";
-  import { openFile } from "#lib/features/filesystem/index.ts";
+  import {
+    DirectoryEntry,
+    estimateGridRowHeight,
+    FileEntry,
+    FileGridEntry,
+    FileGridRow,
+    FileListHeader,
+    splitIntoGridRows,
+  } from "#lib/features/filesystem/components/index.ts";
+  import { getFileViewMode, openFile } from "#lib/features/filesystem/index.ts";
   import { RowVirtualizer, TopBar } from "#lib/ui/index.ts";
 
   import IconClose from "~icons/material-symbols/close";
@@ -17,6 +25,15 @@
 
   let entries: FavoriteEntry[] = $state([]);
   let isLoading = $state(true);
+
+  let directories = $derived(entries.filter((entry) => entry.type === "directory"));
+  let files = $derived(entries.filter((entry) => entry.type === "file"));
+  let rows = $derived([
+    ...directories,
+    ...(getFileViewMode() === "grid"
+      ? splitIntoGridRows(files).map((files) => ({ type: "files" as const, files }))
+      : files),
+  ]);
 
   let isViewerOpen = $derived(!!page.shallow);
 
@@ -49,7 +66,7 @@
     if (entry.type === "file") {
       openFile(
         entry.details.id,
-        entries.filter((entry) => entry.type === "file").map(({ details }) => details),
+        files.map(({ details }) => details),
         "favorite",
       );
     } else {
@@ -73,26 +90,43 @@
   </TopBar>
   <div class="flex grow flex-col px-4 pb-4">
     {#if entries.length > 0}
+      {#if files.length > 0}
+        <FileListHeader directoryCount={directories.length} fileCount={files.length} />
+      {/if}
       <RowVirtualizer
-        count={entries.length}
-        getItemKey={(index) => `${entries[index]!.type}-${entries[index]!.details.id}`}
-        estimateItemHeight={() => 56}
+        count={rows.length}
+        getItemKey={(index) => {
+          const row = rows[index]!;
+          return `${row.type}-${row.type === "files" ? index : row.details.id}`;
+        }}
+        estimateItemHeight={(index) =>
+          rows[index]!.type === "files" ? estimateGridRowHeight() : 56}
         itemGap={4}
       >
         {#snippet item(index)}
-          {@const entry = entries[index]!}
-          {#if entry.type === "directory"}
+          {@const row = rows[index]!}
+          {#if row.type === "directory"}
             <DirectoryEntry
-              info={entry.details}
-              onclick={() => handleClick(entry)}
-              action={{ icon: IconClose, onclick: () => handleRemove(entry) }}
+              info={row.details}
+              onclick={() => handleClick(row)}
+              action={{ icon: IconClose, onclick: () => handleRemove(row) }}
+            />
+          {:else if row.type === "file"}
+            <FileEntry
+              info={row.details}
+              onclick={() => handleClick(row)}
+              action={{ icon: IconClose, onclick: () => handleRemove(row) }}
             />
           {:else}
-            <FileEntry
-              info={entry.details}
-              onclick={() => handleClick(entry)}
-              action={{ icon: IconClose, onclick: () => handleRemove(entry) }}
-            />
+            <FileGridRow>
+              {#each row.files as file (file.details.id)}
+                <FileGridEntry
+                  info={file.details}
+                  onclick={() => handleClick(file)}
+                  action={{ icon: IconClose, onclick: () => handleRemove(file) }}
+                />
+              {/each}
+            </FileGridRow>
           {/if}
         {/snippet}
       </RowVirtualizer>

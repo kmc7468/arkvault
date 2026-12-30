@@ -5,9 +5,18 @@
   import { slide } from "svelte/transition";
   import { goto } from "$app/navigation";
   import { showErrorToast } from "#lib/features/errors.ts";
-  import { DirectoryEntry, FileEntry } from "#lib/features/filesystem/components/index.ts";
+  import {
+    DirectoryEntry,
+    estimateGridRowHeight,
+    FileEntry,
+    FileGridEntry,
+    FileGridRow,
+    FileViewModeButton,
+    splitIntoGridRows,
+  } from "#lib/features/filesystem/components/index.ts";
   import {
     getDirectoryInfo,
+    getFileViewMode,
     openFile,
     type LocalCategoryInfo,
     type MaybeDirectoryInfo,
@@ -88,6 +97,16 @@
       ),
     );
   });
+
+  let resultFiles = $derived(result.filter((entry) => entry.type === "file"));
+  let rows = $derived(
+    getFileViewMode() === "grid"
+      ? [
+          ...result.filter((entry) => entry.type === "directory"),
+          ...splitIntoGridRows(resultFiles).map((files) => ({ type: "files" as const, files })),
+        ]
+      : result,
+  );
 
   let isSelectCategoryBottomSheetOpen = $state(false);
   let categorySelectMode: "include" | "exclude" = $state("include");
@@ -221,33 +240,46 @@
     </div>
     {#if hasAnyFilter}
       <div class="flex grow flex-col space-y-2 bg-white p-4">
-        <p class="text-lg font-bold text-gray-800">
-          검색 결과
-          {#if result.length > 0}
-            {" "}({result.length}개)
+        <div class="flex items-center justify-between">
+          <p class="text-lg font-bold text-gray-800">
+            검색 결과
+            {#if result.length > 0}
+              {" "}({result.length}개)
+            {/if}
+          </p>
+          {#if resultFiles.length > 0}
+            <FileViewModeButton />
           {/if}
-        </p>
+        </div>
         {#if result.length > 0}
           <RowVirtualizer
-            count={result.length}
-            getItemKey={(index) => `${result[index]!.type}-${result[index]!.id}`}
-            estimateItemHeight={() => 56}
+            count={rows.length}
+            getItemKey={(index) => {
+              const row = rows[index]!;
+              return `${row.type}-${row.type === "files" ? index : row.id}`;
+            }}
+            estimateItemHeight={(index) =>
+              rows[index]!.type === "files" ? estimateGridRowHeight() : 56}
             itemGap={4}
           >
             {#snippet item(index)}
-              {@const info = result[index]!}
-              {#if info.type === "directory"}
-                <DirectoryEntry {info} onclick={() => goto(`/directory/${info.id}?from=search`)} />
-              {:else}
-                <FileEntry
-                  {info}
-                  onclick={() =>
-                    openFile(
-                      info.id,
-                      result.filter((entry) => entry.type === "file"),
-                      "search",
-                    )}
+              {@const row = rows[index]!}
+              {#if row.type === "directory"}
+                <DirectoryEntry
+                  info={row}
+                  onclick={() => goto(`/directory/${row.id}?from=search`)}
                 />
+              {:else if row.type === "file"}
+                <FileEntry info={row} onclick={() => openFile(row.id, resultFiles, "search")} />
+              {:else}
+                <FileGridRow>
+                  {#each row.files as file (file.id)}
+                    <FileGridEntry
+                      info={file}
+                      onclick={() => openFile(file.id, resultFiles, "search")}
+                    />
+                  {/each}
+                </FileGridRow>
               {/if}
             {/snippet}
           </RowVirtualizer>
