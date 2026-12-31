@@ -42,12 +42,12 @@
     title="승인을 기다리고 있어요"
     description="다른 기기에서 이 기기를 승인하면 바로 쓸 수 있어요."
   >
-    <div class="space-y-3">
+    <div class="space-y-5">
       <div class="flex flex-col items-center gap-y-3 rounded-3xl bg-fill p-5">
         <IconFingerprint class="text-[2.5rem] text-muted" />
         <p class="text-sm font-semibold text-muted">암호 키 지문</p>
         <!-- Four groups fit in a line -->
-        <p class="max-w-56 text-center text-lg leading-loose font-semibold tabular-nums">
+        <p class="max-w-56 text-center text-lg leading-[1.7em] font-semibold tabular-nums">
           {#await fingerprint}
             지문을 만들고 있어요.
           {:then fingerprint}

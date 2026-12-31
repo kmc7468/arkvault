@@ -9,6 +9,7 @@ export { default as CategoryRemoveModal } from "./CategoryRemoveModal.svelte";
 export { default as DirectoryEntry } from "./DirectoryEntry.svelte";
 export { default as DirectoryEntryLabel } from "./DirectoryEntryLabel.svelte";
 export { default as EntryTile } from "./EntryTile.svelte";
+export * from "./file-icon.ts";
 export { default as FileEntry } from "./FileEntry.svelte";
 export { default as FileGridEntry } from "./FileGridEntry.svelte";
 export * from "./FileGridRow.svelte";

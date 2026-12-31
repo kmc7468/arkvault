@@ -229,6 +229,21 @@ test("regenerates missing thumbnails", async () => {
   expect(rows[0].count).toBe(2);
 });
 
+test("lists finished uploads with their thumbnails", async () => {
+  const { page } = app;
+  const uploaded = {
+    ...image,
+    name: "uploaded.png",
+    buffer: Buffer.concat([image.buffer, Buffer.from("uploaded")]),
+  };
+  await app.upload([uploaded]);
+
+  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await page.waitForURL(/\/transfers/);
+  await expect(app.text("업로드 완료")).toBeVisible();
+  await expect(page.getByAltText(uploaded.name)).toBeVisible();
+});
+
 test("lists failed uploads until they are seen", async () => {
   const { page } = app;
   const failed = {

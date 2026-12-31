@@ -82,10 +82,10 @@
     animation-timeline: scroll(root);
   }
   [data-band] {
-    animation-range: 0 1rem;
+    animation-range: 0 2rem;
   }
   [data-compact-title] {
-    animation-range: 1.5rem 3.5rem;
+    animation-range: 0.5rem 2rem;
   }
 
   @keyframes appear {

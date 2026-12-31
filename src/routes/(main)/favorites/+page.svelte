@@ -111,13 +111,21 @@
             <DirectoryEntry
               info={row.details}
               onclick={() => handleClick(row)}
-              action={{ icon: IconClose, onclick: () => confirmRemove(row) }}
+              action={{
+                icon: IconClose,
+                label: "즐겨찾기 해제",
+                onclick: () => confirmRemove(row),
+              }}
             />
           {:else if row.type === "file"}
             <FileEntry
               info={row.details}
               onclick={() => handleClick(row)}
-              action={{ icon: IconClose, onclick: () => confirmRemove(row) }}
+              action={{
+                icon: IconClose,
+                label: "즐겨찾기 해제",
+                onclick: () => confirmRemove(row),
+              }}
             />
           {:else}
             <FileGridRow>
@@ -125,7 +133,11 @@
                 <FileGridEntry
                   info={file.details}
                   onclick={() => handleClick(file)}
-                  action={{ icon: IconClose, onclick: () => confirmRemove(file) }}
+                  action={{
+                    icon: IconClose,
+                    label: "즐겨찾기 해제",
+                    onclick: () => confirmRemove(file),
+                  }}
                 />
               {/each}
             </FileGridRow>

@@ -19,12 +19,12 @@
 </script>
 
 <div class={["space-y-1.5 text-sm text-muted", className]}>
-  <label class="block space-y-1.5 font-medium">
+  <label class="block space-y-1.5 leading-4 font-medium">
     <span class="block">{label}</span>
     <input
       bind:value
       {type}
-      class="h-13 w-full rounded-full border border-outline bg-card px-5 text-base font-normal text-content outline-hidden transition focus:border-accent"
+      class="h-13 w-full rounded-full border border-outline bg-card px-5 text-base text-content outline-hidden transition focus:border-accent"
     />
   </label>
   {#if description}

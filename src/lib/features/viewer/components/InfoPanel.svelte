@@ -51,14 +51,14 @@
       <div class="space-y-2">
         <p class="font-semibold break-all">{info.name}</p>
         <p class="flex items-center gap-x-2 text-sm text-muted">
-          <IconCalendar class="shrink-0 text-lg" />
+          <IconCalendar class="shrink-0 text-[1.35rem]" />
           {formatDateTime(info.createdAt ?? info.lastModifiedAt)}
         </p>
         <button
           onclick={() => openDirectory(info.parentId)}
           class="flex max-w-full items-center gap-x-2 rounded-lg text-sm text-muted active:bg-fill"
         >
-          <IconFolder class="shrink-0 text-lg" />
+          <IconFolder class="shrink-0 text-[1.35rem]" />
           <span class="truncate">
             {info.parentId === "root" ? "파일" : (directory.current?.name ?? "")}
           </span>

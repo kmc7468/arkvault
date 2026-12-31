@@ -15,7 +15,7 @@
     type FileCachingState,
   } from "#lib/features/filesystem/index.ts";
   import { RowVirtualizer, TopBar } from "#lib/ui/index.ts";
-  import FileRow from "./FileRow.svelte";
+  import DownloadRow from "./DownloadRow.svelte";
   import UploadRow from "./UploadRow.svelte";
 
   type Item =
@@ -78,18 +78,18 @@
       {@const row = rows[index]!}
       {#if row.type === "header"}
         <h2
-          class="mx-3 flex h-13 items-center rounded-t-3xl bg-card px-4 pt-1 text-lg font-semibold"
+          class="mx-3 flex h-13 items-center rounded-t-3xl bg-card px-4 pt-2 text-lg font-semibold"
         >
           {row.title}
         </h2>
       {:else}
         <div class={row.isLast ? "pb-3" : undefined}>
-          <div class={["mx-3 bg-card px-4", row.isLast && "rounded-b-3xl pb-2"]}>
+          <div class={["mx-3 bg-card pr-5 pl-4", row.isLast && "rounded-b-3xl pb-2"]}>
             <div class="flex min-h-16 items-center *:grow">
               {#if row.item.type === "upload"}
                 <UploadRow state={row.item.state} />
               {:else}
-                <FileRow state={row.item.state} />
+                <DownloadRow state={row.item.state} />
               {/if}
             </div>
           </div>

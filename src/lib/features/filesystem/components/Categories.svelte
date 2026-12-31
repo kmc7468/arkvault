@@ -33,6 +33,7 @@
       <ActionEntryButton
         onclick={() => onCategoryClick(category)}
         actionButtonIcon={categoryMenuIcon}
+        actionButtonLabel="더보기"
         onActionButtonClick={() => onCategoryMenuClick?.(category)}
       >
         <CategoryLabel name={category.name} />

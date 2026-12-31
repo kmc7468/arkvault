@@ -51,7 +51,7 @@
       )}
         <button {onclick} class="rounded-xl active:bg-fill">
           <div class="flex items-center gap-x-3 px-3 py-2 text-lg transition active:scale-95">
-            <Icon />
+            <Icon class="text-[1.35rem]" />
             <p class="font-medium">{text}</p>
           </div>
         </button>

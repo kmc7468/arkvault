@@ -334,7 +334,7 @@
     >
       <button
         onclick={() => history.back()}
-        class="w-[2.3rem] shrink-0 rounded-full p-1 text-2xl active:bg-white/20"
+        class="w-[2.3rem] shrink-0 rounded-full p-1 text-[1.8rem] active:bg-white/20"
       >
         <IconArrowBack />
       </button>
@@ -348,7 +348,7 @@
               e.stopPropagation(); // The menu is closed by clicks on the window
               isMenuOpen = !isMenuOpen;
             }}
-            class="w-full rounded-full p-1 text-2xl active:bg-white/20"
+            class="w-full rounded-full p-1 text-[1.8rem] active:bg-white/20"
           >
             <IconMoreVert />
           </button>
@@ -423,7 +423,7 @@
           {/if}
         </div>
       {/if}
-      <div class="flex justify-around text-xl">
+      <div class="flex justify-around text-2xl">
         <button
           onclick={info?.exists ? toggleFavorite : undefined}
           class="rounded-full p-2.5 active:bg-white/20"

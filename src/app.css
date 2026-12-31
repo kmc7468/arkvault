@@ -65,6 +65,7 @@
     --backdrop: var(--color-surface);
     background: var(--backdrop);
     color: var(--color-content);
+    line-height: 1.4;
   }
 
   /* The background of the document is also visible while it is overscrolled */

@@ -1,9 +1,7 @@
 <script lang="ts">
   import type { LiveFileUploadState } from "#lib/client/transfer/index.ts";
+  import { DirectoryEntryLabel } from "#lib/features/filesystem/components/index.ts";
   import { getUploadStatusText } from "#lib/features/transfer/index.ts";
-  import { IconLabel } from "#lib/ui/index.ts";
-
-  import IconDescription from "~icons/material-symbols/description-rounded";
 
   interface Props {
     state: LiveFileUploadState;
@@ -12,13 +10,12 @@
   let { state }: Props = $props();
 </script>
 
-<IconLabel
-  icon={IconDescription}
+<DirectoryEntryLabel
+  type="file"
+  name={state.name}
+  contentType={state.contentType}
+  thumbnail={state.thumbnailUrl}
   progress={state.status === "uploading" ? (state.progress ?? 0) : undefined}
-  class="min-h-16 px-4"
->
-  {state.name}
-  {#snippet subtext()}
-    {getUploadStatusText(state)}
-  {/snippet}
-</IconLabel>
+  subtext={getUploadStatusText(state)}
+  class="min-h-16 pr-5 pl-4"
+/>

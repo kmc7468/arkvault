@@ -26,9 +26,17 @@
 </script>
 
 {#if info.exists}
-  <FileEntry {info} subtext={description} action={{ icon: IconDelete, onclick: onDeleteClick }} />
+  <FileEntry
+    {info}
+    subtext={description}
+    action={{ icon: IconDelete, label: "앱에서 지우기", onclick: onDeleteClick }}
+  />
 {:else}
-  <ActionEntryButton actionButtonIcon={IconDelete} onActionButtonClick={onDeleteClick}>
+  <ActionEntryButton
+    actionButtonIcon={IconDelete}
+    actionButtonLabel="앱에서 지우기"
+    onActionButtonClick={onDeleteClick}
+  >
     <IconLabel icon={IconScanDelete} iconColor="danger">
       삭제된 파일
       {#snippet subtext()}

@@ -36,8 +36,11 @@ type LiveStatus = (typeof LIVE_STATUSES)[number];
 
 export interface FileUploadState {
   id: string;
+  fileId?: Uuid; // Only if it is uploaded
   name: string;
+  contentType: string;
   parentId: DirectoryId;
+  thumbnailUrl?: string; // Only until it is uploaded
   status: LiveStatus | "uploaded" | "canceled" | "error";
   progress?: number;
   rate?: number;
@@ -128,7 +131,12 @@ const requestFileMetadataEncryption = limitFunction(
         fileMetadata.createdAt &&
           encryptString(fileMetadata.createdAt.getTime().toString(), dataKey),
         encryptString(fileMetadata.lastModifiedAt.getTime().toString(), dataKey),
-        generateThumbnail(file).then((blob) => blob?.arrayBuffer()),
+        generateThumbnail(file).then((blob) => {
+          if (blob) {
+            state.thumbnailUrl = URL.createObjectURL(blob);
+          }
+          return blob?.arrayBuffer();
+        }),
       ]);
 
     const { uploadId } = await trpc.upload.startFileUpload.mutate({
@@ -203,6 +211,7 @@ const requestFileUpload = limitFunction(
       }
     }
 
+    state.fileId = fileId;
     state.status = "uploaded";
     return { fileId, thumbnailUpdatedAt };
   },
@@ -214,9 +223,11 @@ export const uploadFile = async (
   parentId: DirectoryId,
   onDuplicate: () => Promise<boolean>,
 ) => {
+  const contentType = getContentType(file);
   uploadingFiles.push({
     id: crypto.randomUUID(),
     name: file.name,
+    contentType,
     parentId,
     status: "queued",
   });
@@ -236,18 +247,17 @@ export const uploadFile = async (
         return;
       }
 
-      const fileType = getContentType(file);
       const fileMetadata: FileMetadata = {
         parentId,
         name: file.name,
         lastModifiedAt: new Date(file.lastModified),
       };
 
-      if (fileType.startsWith("image/")) {
+      if (contentType.startsWith("image/")) {
         fileMetadata.createdAt = await readExifDateTime(file);
       }
 
-      const blob = new Blob([file], { type: fileType });
+      const blob = new Blob([file], { type: contentType });
 
       return await withWakeLock(async () => {
         const { uploadId, thumbnailBuffer, dataKey, dataKeyVersion } =
@@ -265,7 +275,7 @@ export const uploadFile = async (
 
         return {
           fileId,
-          contentType: fileType,
+          contentType,
           dataKey,
           dataKeyVersion,
           thumbnailBuffer,
@@ -275,6 +285,11 @@ export const uploadFile = async (
     } catch (e) {
       state.status = "error";
       throw e;
+    } finally {
+      if (state.thumbnailUrl) {
+        URL.revokeObjectURL(state.thumbnailUrl);
+        state.thumbnailUrl = undefined;
+      }
     }
   });
 };

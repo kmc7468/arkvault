@@ -58,6 +58,7 @@
     !isRecursive
       ? {
           icon: IconClose,
+          label: "카테고리에서 제거",
           onclick: () => {
             removingFileId = id;
             isFileRemoveModalOpen = true;

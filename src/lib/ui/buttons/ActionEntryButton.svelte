@@ -6,6 +6,7 @@
   interface Props {
     actionButtonClass?: ClassValue;
     actionButtonIcon?: Component<SvelteHTMLElements["svg"]>;
+    actionButtonLabel?: string;
     children: Snippet;
     class?: ClassValue;
     onActionButtonClick?: () => void;
@@ -15,6 +16,7 @@
   let {
     actionButtonIcon: ActionButtonIcon,
     actionButtonClass: actionButtonClassName,
+    actionButtonLabel,
     children,
     class: className,
     onActionButtonClick,
@@ -38,6 +40,7 @@
     {#if ActionButtonIcon}
       <button
         data-action-button
+        aria-label={actionButtonLabel}
         onclick={(e) => {
           e.stopPropagation();
           afterPress(onActionButtonClick)?.();

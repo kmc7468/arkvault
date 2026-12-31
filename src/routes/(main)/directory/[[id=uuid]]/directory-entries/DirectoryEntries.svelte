@@ -93,14 +93,22 @@
         <DirectoryEntry
           info={row.details}
           onclick={() => onEntryClick(selected)}
-          action={{ icon: IconMoreVert, onclick: () => onEntryMenuClick(selected) }}
+          action={{
+            icon: IconMoreVert,
+            label: "더보기",
+            onclick: () => onEntryMenuClick(selected),
+          }}
         />
       {:else if row.type === "file"}
         {@const selected = { type: "file" as const, ...row.details }}
         <FileEntry
           info={row.details}
           onclick={() => onEntryClick(selected)}
-          action={{ icon: IconMoreVert, onclick: () => onEntryMenuClick(selected) }}
+          action={{
+            icon: IconMoreVert,
+            label: "더보기",
+            onclick: () => onEntryMenuClick(selected),
+          }}
         />
       {:else if row.type === "files"}
         <FileGridRow>
@@ -110,7 +118,11 @@
               <FileGridEntry
                 info={file.details}
                 onclick={() => onEntryClick(selected)}
-                action={{ icon: IconMoreVert, onclick: () => onEntryMenuClick(selected) }}
+                action={{
+                  icon: IconMoreVert,
+                  label: "더보기",
+                  onclick: () => onEntryMenuClick(selected),
+                }}
               />
             {:else}
               <UploadingFileGridEntry state={file.details} />

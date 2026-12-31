@@ -11,7 +11,7 @@
       <div
         role="alert"
         transition:fly={{ y: 8, duration: 200 }}
-        class="flex min-h-13 items-center gap-x-2 rounded-[1.625rem] bg-inverse pr-1.5 pl-5 text-sm break-keep text-on-inverse shadow-lg"
+        class="flex min-h-13 items-center gap-x-2 rounded-[1.625rem] bg-inverse pr-1.5 pl-5 text-sm font-medium break-keep text-on-inverse shadow-[0_8px_24px_rgb(8_30_28/0.24)]"
       >
         <p class="grow py-3 pr-3.5">{toast.message}</p>
         {#if toast.action}

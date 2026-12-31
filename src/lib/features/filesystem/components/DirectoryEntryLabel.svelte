@@ -51,8 +51,8 @@
     {/if}
     {#if isFavorite}
       <IconFavorite
-        class="absolute right-0.5 bottom-0.5 text-sm text-favorite"
-        style="filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px white)"
+        class="absolute right-1 bottom-1 text-sm text-favorite"
+        style="filter: drop-shadow(0 0 1px white)"
       />
     {/if}
   </div>

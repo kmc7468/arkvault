@@ -34,7 +34,7 @@
         {/snippet}
 
         {@render preview(thumbnail?.url, "지금 썸네일")}
-        <IconArrowForward class="mb-7 shrink-0 text-xl text-muted" />
+        <IconArrowForward class="mb-7 shrink-0 text-2xl text-muted" />
         {@render preview(newThumbnailUrl, "새 썸네일")}
       </div>
     </div>

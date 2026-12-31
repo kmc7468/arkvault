@@ -10,6 +10,7 @@
   interface Props {
     action?: {
       icon: Component<SvelteHTMLElements["svg"]>;
+      label: string;
       onclick: () => void;
     };
     info: SummarizedFileInfo;
@@ -46,11 +47,12 @@
       {@const ActionIcon = action.icon}
       <button
         data-action-button
+        aria-label={action.label}
         onclick={(e) => {
           e.stopPropagation();
           afterPress(action.onclick)?.();
         }}
-        class="shrink-0 rounded-full p-1 text-lg text-muted active:bg-fill"
+        class="shrink-0 rounded-full p-1 text-xl text-muted active:bg-fill"
       >
         <ActionIcon />
       </button>

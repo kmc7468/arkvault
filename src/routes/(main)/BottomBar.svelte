@@ -49,7 +49,7 @@
           onclick={() => openTab(path)}
           aria-current={isActive ? "page" : undefined}
           class={[
-            "flex h-13.5 flex-1 flex-col items-center justify-center gap-y-px rounded-full text-xs transition active:scale-95",
+            "flex h-13.5 flex-1 flex-col items-center justify-center gap-y-px rounded-full text-xs/[1.2] transition active:scale-95",
             isActive ? "bg-accent font-bold text-on-accent" : "font-medium active:bg-content/8",
           ]}
         >
