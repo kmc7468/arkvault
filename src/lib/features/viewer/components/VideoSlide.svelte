@@ -192,7 +192,7 @@
     void checkPlayability(false);
   };
 
-  const cacheVideo = () => tryAction(() => cacheFile(info), "캐시하지 못했어요.");
+  const cacheVideo = () => tryAction(() => cacheFile(info), "앱에 보관하지 못했어요.");
 
   const convertVideo = () =>
     tryAction(async () => {

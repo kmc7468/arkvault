@@ -39,7 +39,7 @@
     >
       {isFavorite ? "즐겨찾기에서 해제하기" : "즐겨찾기에 추가하기"}
     </MenuButton>
-    <MenuButton icon={IconOfflinePin} onclick={onCacheClick}>캐시하기</MenuButton>
+    <MenuButton icon={IconOfflinePin} onclick={onCacheClick}>앱에 보관</MenuButton>
     <MenuButton icon={IconEdit} onclick={onRenameClick}>이름 바꾸기</MenuButton>
     <MenuButton icon={IconDelete} onclick={onDeleteClick} color="danger">삭제하기</MenuButton>
   </BottomSheet>

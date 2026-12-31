@@ -118,8 +118,8 @@ test("caches files again after their caches are deleted without a reload", async
 
     await app.openTab("홈");
     await page.getByRole("button", { name: "내 정보" }).click();
-    await app.text("캐시").click();
-    await page.locator("div.h-14", { hasText: name }).locator("button").click();
+    await app.text("기기 저장공간").click();
+    await app.row(name).locator("[data-action-button]").click();
     await expect(app.text(name)).toBeHidden();
     expect(await app.readCache(id, variant)).toEqual({});
 
@@ -148,8 +148,8 @@ test("records when the cached thumbnails were updated", async () => {
   // By the upload
   expect(await readIndex()).toEqual({ fileId: id, userId, updatedAt: await getUpdatedAt() });
 
-  await page.goto("/settings/thumbnail");
-  await app.text("저장된 썸네일 모두 삭제하기").click();
+  await page.goto("/settings/storage");
+  await page.getByRole("button", { name: "지우기", exact: true }).click();
   await expect.poll(() => app.readThumbnailCacheIndexes()).toEqual([]);
 
   // As if it was updated by another device

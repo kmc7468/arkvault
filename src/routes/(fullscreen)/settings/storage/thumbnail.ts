@@ -7,7 +7,7 @@ import {
   uploadFileThumbnail,
   type FileInfo,
 } from "#lib/features/filesystem/index.ts";
-import type { RouterOutputs } from "#trpc/router.server.ts";
+import { trpc } from "#trpc/client.ts";
 
 export type GenerationStatus = "queued" | "generating" | "uploading" | "uploaded" | "error";
 
@@ -25,13 +25,9 @@ export const clearThumbnailGenerationStatuses = () => {
   }
 };
 
-export const requestMissingThumbnailFiles = async (
-  filesRaw: RouterOutputs["file"]["listWithoutThumbnail"],
-) => {
-  const files = await Promise.all(
-    filesRaw.map((file) => getFileInfo(file.id, { serverResponse: file })),
-  );
-  return files;
+export const getMissingThumbnailFiles = async () => {
+  const files = await trpc.file.listWithoutThumbnail.query();
+  return await Promise.all(files.map((file) => getFileInfo(file.id, { serverResponse: file })));
 };
 
 // Only decoded media occupy the memory

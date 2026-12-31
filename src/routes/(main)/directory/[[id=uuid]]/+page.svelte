@@ -1,11 +1,9 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { getDownloadingFiles, getUploadingFiles } from "#lib/client/transfer/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
   import {
     createDirectory,
-    getCachingFiles,
     openFile,
     uploadFile,
     useDirectory,
@@ -20,7 +18,6 @@
   import EntryDeleteModal from "./EntryDeleteModal.svelte";
   import EntryMenuBottomSheet from "./EntryMenuBottomSheet.svelte";
   import EntryRenameModal from "./EntryRenameModal.svelte";
-  import TransferStatusCard from "./TransferStatusCard.svelte";
   import {
     cacheEntry,
     createContext,
@@ -87,20 +84,6 @@
   {/if}
   {#if info?.exists}
     <div class="flex grow flex-col">
-      <div class="flex gap-x-2 px-4">
-        <TransferStatusCard
-          label="진행 중인 업로드"
-          count={getUploadingFiles().length}
-          color="blue"
-          onclick={() => goto("/file/uploads")}
-        />
-        <TransferStatusCard
-          label="진행 중인 다운로드"
-          count={getDownloadingFiles().length + getCachingFiles().length}
-          color="green"
-          onclick={() => goto("/file/downloads")}
-        />
-      </div>
       {#key info.id}
         <DirectoryEntries
           {info}
@@ -162,7 +145,7 @@
   bind:isOpen={overlays.getter("entryMenu"), overlays.setter("entryMenu")}
   onCacheClick={() => {
     overlays.close();
-    void tryAction(() => cacheEntry(context.selectedEntry!), "캐시하지 못했어요.");
+    void tryAction(() => cacheEntry(context.selectedEntry!), "앱에 보관하지 못했어요.");
   }}
   onRenameClick={() => overlays.open("entryRename")}
   onDeleteClick={() => overlays.open("entryDelete")}

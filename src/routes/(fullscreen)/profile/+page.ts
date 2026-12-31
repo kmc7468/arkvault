@@ -3,6 +3,6 @@ import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ parent }) => {
   await parent(); // Wait for the key guard
-  const { nickname } = await trpc.user.get.query();
-  return { nickname };
+  const { email, nickname } = await trpc.user.get.query();
+  return { email, nickname };
 };

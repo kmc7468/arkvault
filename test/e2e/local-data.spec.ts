@@ -135,6 +135,6 @@ test("deletes the caches of files deleted by other devices when logging in", asy
   await page.waitForURL(/\/home/);
 
   expect(await app.readCache(imageId)).toEqual({});
-  await page.goto("/settings/cache");
-  await expect(app.text("캐시된 파일이 없어요.")).toBeVisible();
+  await page.goto("/settings/storage");
+  await expect(app.text("앱에 보관된 파일이 없어요.")).toBeVisible();
 });

@@ -53,7 +53,7 @@ test.afterAll(async () => {
 
 test("asks before deleting caches because of a lower limit", async () => {
   const { page } = app;
-  await page.goto("/settings/cache");
+  await page.goto("/settings/storage");
   await expect(limitChip("16 GiB")).toHaveAttribute("aria-pressed", "true"); // By default
 
   // Nothing to delete
@@ -74,7 +74,7 @@ test("asks before deleting caches because of a lower limit", async () => {
 
   await limitChip("5 GiB").click();
   await app.confirm("바꾸기");
-  await expect(app.text("캐시된 파일이 없어요.")).toBeVisible();
+  await expect(app.text("앱에 보관된 파일이 없어요.")).toBeVisible();
 
   await page.reload();
   await expect(limitChip("5 GiB")).toHaveAttribute("aria-pressed", "true");
@@ -105,7 +105,7 @@ test("keeps caches being read, even if they are the least recently used", async 
   const { page } = app;
   // Let the service worker know the key, and leave only the first chunk
   await app.requestCaching(assets[0].name);
-  await expect(app.text("파일을 캐시했어요.")).toBeVisible();
+  await expect(app.text("파일을 앱에 보관했어요.")).toBeVisible();
   await app.clearCache(ids[0]);
   await app.fetchDecrypted(ids[0], "bytes=0-9");
   await app.expectCached(ids[0], assets[0], [0]);
@@ -144,8 +144,8 @@ test("reads files larger than the limit without caching them", async () => {
   await expect.poll(async () => (await Promise.all(ids.map(isCached))).some(Boolean)).toBe(false);
 
   await app.requestCaching(assets[0].name);
-  await expect(app.text("캐시 용량 제한보다 큰 파일은 캐시할 수 없어요.")).toBeVisible();
-  await expect(app.text("진행 중인 다운로드")).toBeHidden();
+  await expect(app.text("용량 제한보다 큰 파일은 앱에 보관할 수 없어요.")).toBeVisible();
+  await expect(app.transferCount).toBeHidden();
 
   expect((await app.fetchDecrypted(ids[0])).hash).toBe(sha256(assets[0].buffer));
   expect(await isCached(ids[0])).toBe(false);
@@ -165,7 +165,7 @@ test("stops caching a directory once the limit is reached", async () => {
 
   await page.goto("/directory");
   await app.requestCaching("묶음");
-  await expect(app.text("캐시 용량 제한 때문에 1개 파일을 캐시하지 못했어요.")).toBeVisible();
+  await expect(app.text("용량 제한 때문에 1개 파일을 앱에 보관하지 못했어요.")).toBeVisible();
   expect((await Promise.all(ids.map(isCached))).filter(Boolean)).toHaveLength(2);
 });
 
@@ -178,7 +178,7 @@ test("doesn't evict files in a directory being cached for each other", async () 
     }
     await app.row("묶음").click();
     await app.requestCaching(assets[ids.indexOf(cachedId)]!.name);
-    await expect(app.text("파일을 캐시했어요.")).toBeVisible();
+    await expect(app.text("파일을 앱에 보관했어요.")).toBeVisible();
 
     // Finish the second one after the cached one is checked
     let requestCount = 0;
@@ -191,7 +191,7 @@ test("doesn't evict files in a directory being cached for each other", async () 
     try {
       await page.goto("/directory");
       await app.requestCaching("묶음");
-      await expect(app.text("캐시 용량 제한 때문에 1개 파일을 캐시하지 못했어요.")).toBeVisible();
+      await expect(app.text("용량 제한 때문에 1개 파일을 앱에 보관하지 못했어요.")).toBeVisible();
       expect((await Promise.all(ids.map(isCached))).filter(Boolean)).toHaveLength(2);
     } finally {
       await app.context.unrouteAll({ behavior: "wait" });
@@ -243,8 +243,8 @@ test("deletes the least recently used cache if the storage is full", async () =>
   await app.row("묶음").click();
   for (const { name } of assets) {
     await app.requestCaching(name);
-    await expect(app.text("파일을 캐시했어요.")).toBeVisible();
-    await expect(app.text("파일을 캐시했어요.")).toBeHidden(); // Until the next one
+    await expect(app.text("파일을 앱에 보관했어요.")).toBeVisible();
+    await expect(app.text("파일을 앱에 보관했어요.")).toBeHidden(); // Until the next one
   }
   await app.clearCache(ids[2]);
   await app.fetchDecrypted(ids[0]); // Used more recently
@@ -258,7 +258,7 @@ test("deletes the least recently used cache if the storage is full", async () =>
   });
   try {
     await app.requestCaching(assets[2].name);
-    await expect(app.text("파일을 캐시했어요.")).toBeVisible();
+    await expect(app.text("파일을 앱에 보관했어요.")).toBeVisible();
     await app.expectCached(ids[2], assets[2]);
     await app.expectCached(ids[0], assets[0]);
     expect(await isCached(ids[1])).toBe(false);
@@ -270,16 +270,16 @@ test("deletes the least recently used cache if the storage is full", async () =>
 test("stops deleting caches if the limit is raised in the meantime", async () => {
   const { page } = app;
   await app.setCacheLimit(Infinity);
-  await page.goto("/settings/cache");
+  await page.goto("/settings/storage");
   await expect(limitChip("무제한")).toHaveAttribute("aria-pressed", "true");
   await putFakeCaches(4000, 8 * MIB);
 
   await limitChip("5 GiB").click();
   await app.confirm("바꾸기");
+  const getCount = async () => (await app.readFileCacheIndexes()).length;
+  await expect.poll(getCount).toBeLessThan(4000);
   await limitChip("무제한").click();
   await page.evaluate(() => navigator.locks.request("file-cache-eviction", () => {}));
 
-  const remainingCount = (await app.readFileCacheIndexes()).length;
-  expect(remainingCount).toBeLessThan(4000);
-  expect(remainingCount).toBeGreaterThan((5 * GIB) / (8 * MIB));
+  expect(await getCount()).toBeGreaterThan((5 * GIB) / (8 * MIB));
 });

@@ -7,6 +7,13 @@ export const formatDate = (date: Date) => {
   return `${year}. ${month}. ${day}.`;
 };
 
+export const formatMonthDay = (date: Date, now = new Date()) => {
+  const monthDay = `${date.getMonth() + 1}월 ${date.getDate()}일`;
+  return date.getFullYear() === now.getFullYear()
+    ? monthDay
+    : `${date.getFullYear()}년 ${monthDay}`;
+};
+
 export const formatDateSortable = (date: Date) => {
   const year = date.getFullYear();
   const month = pad2(date.getMonth() + 1);
@@ -31,10 +38,11 @@ export const formatDuration = (seconds: number) => {
 };
 
 export const formatFileSize = (size: number) => {
+  const toFixed = (value: number) => value.toFixed(Number.isInteger(value) ? 0 : 1);
   if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`;
-  if (size < 1024 * 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MiB`;
-  return `${(size / 1024 / 1024 / 1024).toFixed(1)} GiB`;
+  if (size < 1024 * 1024) return `${toFixed(size / 1024)} KiB`;
+  if (size < 1024 * 1024 * 1024) return `${toFixed(size / 1024 / 1024)} MiB`;
+  return `${toFixed(size / 1024 / 1024 / 1024)} GiB`;
 };
 
 export const formatNetworkSpeed = (speed: number) => {

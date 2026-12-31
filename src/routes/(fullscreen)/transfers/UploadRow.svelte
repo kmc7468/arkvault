@@ -1,0 +1,23 @@
+<script lang="ts">
+  import type { FileUploadState } from "#lib/client/transfer/index.ts";
+  import { DirectoryEntryLabel } from "#lib/features/filesystem/components/index.ts";
+  import { getUploadStatusText } from "#lib/features/transfer/index.ts";
+  import FailedRow from "./FailedRow.svelte";
+
+  interface Props {
+    state: FileUploadState;
+  }
+
+  let { state }: Props = $props();
+</script>
+
+{#if state.status === "error"}
+  <FailedRow name={state.name} description="파일 탭에서 다시 업로드해 주세요" />
+{:else}
+  <DirectoryEntryLabel
+    type="file"
+    name={state.name}
+    progress={state.status === "uploading" ? (state.progress ?? 0) : undefined}
+    subtext={getUploadStatusText(state)}
+  />
+{/if}

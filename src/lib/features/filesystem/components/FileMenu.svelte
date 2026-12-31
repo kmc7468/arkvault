@@ -75,7 +75,7 @@
         {@render menuButton(IconCloudDownload, "다운로드", onDownloadClick)}
       {/if}
       {#if onCacheClick}
-        {@render menuButton(IconOfflinePin, "캐시하기", onCacheClick)}
+        {@render menuButton(IconOfflinePin, "앱에 보관", onCacheClick)}
       {/if}
       {#if onThumbnailClick}
         {@render menuButton(IconCamera, "썸네일로 설정", onThumbnailClick)}

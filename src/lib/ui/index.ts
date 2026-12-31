@@ -13,6 +13,7 @@ export { default as CheckBox } from "./inputs/CheckBox.svelte";
 export { default as Chip } from "./inputs/Chip.svelte";
 export { default as TextInput } from "./inputs/TextInput.svelte";
 export { default as IconLabel } from "./labels/IconLabel.svelte";
+export { default as ProgressBar } from "./labels/ProgressBar.svelte";
 export { default as IconTile } from "./labels/IconTile.svelte";
 export { default as AdaptiveDiv } from "./layout/AdaptiveDiv.svelte";
 export { default as BottomDiv } from "./layout/BottomDiv.svelte";

@@ -67,6 +67,9 @@ export const getUploadingFiles = (parentId?: DirectoryId) => {
     .filter((file) => parentId === undefined || file.parentId === parentId);
 };
 
+// Includes finished ones until they are cleared
+export const getFileUploadStates = () => uploadingFiles;
+
 export const clearUploadedFiles = () => {
   uploadingFiles = uploadingFiles.filter(isFileUploading);
 };

@@ -25,6 +25,9 @@ export const getDownloadingFiles = () => {
   return downloadingFiles.filter((file) => isFileDownloading(file.status));
 };
 
+// Includes finished ones until they are cleared
+export const getFileDownloadStates = () => downloadingFiles;
+
 export const clearDownloadedFiles = () => {
   downloadingFiles = downloadingFiles.filter((file) => isFileDownloading(file.status));
 };

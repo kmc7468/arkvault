@@ -12,6 +12,7 @@
     contentType?: string;
     isFavorite?: boolean;
     name: string;
+    progress?: number;
     subtext?: string;
     thumbnail?: string;
     thumbnailId?: string;
@@ -23,6 +24,7 @@
     contentType,
     isFavorite = false,
     name,
+    progress,
     subtext,
     thumbnail,
     thumbnailId,
@@ -60,6 +62,11 @@
   {subtext}
 {/snippet}
 
-<IconLabel {iconSnippet} subtext={subtext ? subtextSnippet : undefined} class={className}>
+<IconLabel
+  {iconSnippet}
+  {progress}
+  subtext={subtext ? subtextSnippet : undefined}
+  class={className}
+>
   {name}
 </IconLabel>

@@ -691,7 +691,7 @@ test("grows from the thumbnails of other lists as well", async () => {
   await expectAnimated();
 
   await page.goto("/search");
-  await page.getByText("사진", { exact: true }).click();
+  await page.locator("[aria-pressed]", { hasText: "사진" }).click();
   await expectAnimated();
 });
 

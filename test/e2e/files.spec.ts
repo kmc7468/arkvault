@@ -216,11 +216,10 @@ test("regenerates missing thumbnails", async () => {
   );
   expect(rowCount).toBe(2);
 
-  await app.page.goto("/settings/thumbnail");
-  await expect(app.row(image.name)).toBeVisible();
-  await expect(app.row(video.name)).toBeVisible();
-  await app.text("모두 썸네일 생성하기").click();
-  await expect(app.text("썸네일이 누락된 파일")).toBeHidden({ timeout: 60_000 });
+  await app.page.goto("/settings/storage");
+  await expect(app.text("2개 파일에 썸네일이 없어요")).toBeVisible();
+  await app.text("만들기").click();
+  await expect(app.text("썸네일")).toBeHidden({ timeout: 60_000 });
 
   const { rows } = await app.db.query(
     `SELECT count(*)::int AS count FROM thumbnail t
@@ -228,6 +227,33 @@ test("regenerates missing thumbnails", async () => {
     [app.email],
   );
   expect(rows[0].count).toBe(2);
+});
+
+test("lists failed uploads until they are seen", async () => {
+  const { page } = app;
+  const failed = {
+    ...image,
+    name: "failed.png",
+    buffer: Buffer.concat([image.buffer, image.buffer]),
+  };
+  // Before the navigation, as it may not be applied to a page being loaded
+  await page.route("**/api/upload/*/chunks/*", (route) => route.abort());
+  try {
+    await page.goto("/directory");
+    await page.locator("input[type=file]").setInputFiles([failed]);
+    await expect(app.text("'failed.png' 파일을 업로드하지 못했어요.")).toBeVisible();
+  } finally {
+    await page.unroute("**/api/upload/*/chunks/*");
+  }
+
+  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await page.waitForURL(/\/transfers/);
+  await expect(app.text("업로드하지 못했어요")).toBeVisible();
+  await expect(app.text(failed.name)).toBeVisible();
+
+  await page.goBack();
+  await expect(app.row(image.name)).toBeVisible();
+  await expect(page.getByRole("button", { name: "전송", exact: true })).toBeHidden();
 });
 
 test("deletes a file", async () => {

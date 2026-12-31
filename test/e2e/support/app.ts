@@ -90,6 +90,11 @@ export class App {
     return this.page.locator("[data-viewer-footer] > div:last-child > button").nth(index);
   }
 
+  // Only while files are being transferred
+  get transferCount() {
+    return this.page.getByRole("button", { name: /^전송 \d+개 진행 중$/ });
+  }
+
   // Actions
 
   // Clicks a button of the opened modal
@@ -132,7 +137,7 @@ export class App {
 
   async requestCaching(name: string) {
     await this.openMenu(name);
-    await this.text("캐시하기").click();
+    await this.text("앱에 보관").click();
   }
 
   async upload(assets: Asset[]) {
@@ -144,7 +149,7 @@ export class App {
 
     // Wait until the uploads are finished
     await expect(this.page.locator("body")).not.toContainText(
-      /대기 중|준비 중|암호화하는 중|업로드를 기다리는 중|전송됨/,
+      /대기 중|준비 중|암호화하는 중|업로드를 기다리는 중|\d% ·/,
       { timeout: 120_000 },
     );
   }

@@ -19,7 +19,7 @@
     useFile,
     type FileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { TransferProgress } from "#lib/features/transfer/components/index.ts";
+  import { formatTransferProgress } from "#lib/features/transfer/index.ts";
   import {
     DragToClose,
     FADE_DURATION,
@@ -366,7 +366,7 @@
     >
       <StatusCard title="다운로드하는 중">
         {#snippet description()}
-          <TransferProgress progress={downloadState.progress} rate={downloadState.rate} />
+          {formatTransferProgress(downloadState)}
         {/snippet}
       </StatusCard>
     </div>

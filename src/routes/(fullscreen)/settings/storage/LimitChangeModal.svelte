@@ -18,7 +18,6 @@
     confirmText="바꾸기"
     onConfirmClick={onChangeClick}
   >
-    <p>제한을 넘는 만큼 읽은 지 오래된 파일의 캐시부터 바로 삭제돼요.</p>
-    <p>원본 파일은 삭제되지 않아요.</p>
+    <p>넘는 만큼 오래전에 본 파일부터 앱에서 바로 지워요. 원본은 서버에 남아 있어요.</p>
   </ActionModal>
 {/if}

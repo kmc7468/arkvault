@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { LiveFileUploadState } from "#lib/client/transfer/index.ts";
-  import { UploadStatusText } from "#lib/features/transfer/components/index.ts";
+  import { getUploadStatusText } from "#lib/features/transfer/index.ts";
 
   import IconDescription from "~icons/material-symbols/description-rounded";
 
@@ -21,6 +21,6 @@
     {state.name}
   </p>
   <p class="truncate text-xs text-muted">
-    <UploadStatusText {state} />
+    {getUploadStatusText(state)}
   </p>
 </div>
