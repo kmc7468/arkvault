@@ -12,6 +12,7 @@
   } from "#lib/features/filesystem/index.ts";
   import { FloatingButton, OverlayGroup, TopBar } from "#lib/ui/index.ts";
   import { sortEntries } from "#lib/utils/index.ts";
+  import TabTopBar from "../../TabTopBar.svelte";
   import DirectoryCreateModal from "./DirectoryCreateModal.svelte";
   import DirectoryEntries from "./directory-entries/index.ts";
   import DuplicateFileModal from "./DuplicateFileModal.svelte";
@@ -28,8 +29,7 @@
     toggleEntryFavorite,
   } from "./service.svelte.ts";
 
-  import IconSearch from "~icons/material-symbols/search";
-  import IconAdd from "~icons/material-symbols/add";
+  import IconAdd from "~icons/material-symbols/add-rounded";
 
   let { data } = $props();
   let context = createContext();
@@ -50,15 +50,6 @@
     ["file", "search", "favorite"].includes(page.url.searchParams.get("from") ?? ""),
   );
   let showBackButton = $derived(data.id !== "root" || showParentEntry);
-
-  const onSearchClick = async () => {
-    const params = new URLSearchParams();
-    if (data.id !== "root") {
-      params.set("directoryId", data.id.toString());
-    }
-    const query = params.toString();
-    await goto(`/search${query ? `?${query}` : ""}`);
-  };
 
   const uploadFiles = () => {
     const files = fileInput?.files;
@@ -83,19 +74,19 @@
 </script>
 
 <svelte:head>
-  <title>내 파일</title>
+  <title>파일</title>
 </svelte:head>
 
 <input bind:this={fileInput} onchange={uploadFiles} type="file" multiple class="hidden" />
 
-<div class="flex h-full flex-col">
-  <TopBar title={info?.name ?? "내 파일"} {showBackButton} class="shrink-0">
-    <button onclick={onSearchClick} class="w-[2.3rem] shrink-0 rounded-full p-1 active:bg-fill">
-      <IconSearch class="text-2xl" />
-    </button>
-  </TopBar>
+<div class="flex grow flex-col">
+  {#if showBackButton}
+    <TopBar title={info ? (info.name ?? "파일") : undefined} />
+  {:else}
+    <TabTopBar title="파일" />
+  {/if}
   {#if info?.exists}
-    <div class="flex grow flex-col pb-4">
+    <div class="flex grow flex-col">
       <div class="flex gap-x-2 px-4">
         <TransferStatusCard
           label="진행 중인 업로드"
@@ -139,7 +130,7 @@
   onclick={() => {
     overlays.open("entryCreate");
   }}
-  class="right-4 bottom-24"
+  class="right-3 bottom-23.5"
 />
 <EntryCreateBottomSheet
   bind:isOpen={overlays.getter("entryCreate"), overlays.setter("entryCreate")}

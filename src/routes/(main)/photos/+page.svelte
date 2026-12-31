@@ -9,8 +9,8 @@
     type MaybeFileInfo,
     type SummarizedFileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { ViewerOverlay } from "#lib/features/viewer/components/index.ts";
-  import { FullscreenDiv, RowVirtualizer, TopBar } from "#lib/ui/index.ts";
+  import { RowVirtualizer } from "#lib/ui/index.ts";
+  import TabTopBar from "../TabTopBar.svelte";
   import { formatDate, formatDateSortable, SortBy, sortEntries } from "#lib/utils/index.ts";
 
   let { data } = $props();
@@ -76,11 +76,11 @@
 </script>
 
 <svelte:head>
-  <title>사진 및 동영상</title>
+  <title>사진</title>
 </svelte:head>
 
-<TopBar title="사진 및 동영상" />
-<FullscreenDiv>
+<TabTopBar title="사진" />
+<div class="flex grow flex-col px-4">
   <RowVirtualizer
     count={rows.length}
     estimateItemHeight={(index) =>
@@ -96,7 +96,7 @@
           {#each row.files as file (file.id)}
             <FileThumbnailButton
               info={file}
-              onclick={() => openFile(file.id, sortedFiles, "gallery")}
+              onclick={() => openFile(file.id, sortedFiles, "photos")}
             />
           {/each}
         </div>
@@ -116,6 +116,4 @@
       </div>
     {/snippet}
   </RowVirtualizer>
-</FullscreenDiv>
-
-<ViewerOverlay />
+</div>

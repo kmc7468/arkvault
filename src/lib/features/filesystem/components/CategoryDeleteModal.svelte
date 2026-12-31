@@ -1,21 +1,20 @@
 <script lang="ts">
   import { ActionModal } from "#lib/ui/index.ts";
-  import { useContext } from "./service.svelte.ts";
+  import type { SelectedCategory } from "./Categories.svelte";
 
   interface Props {
+    category: SelectedCategory | undefined;
     isOpen: boolean;
     onDeleteClick: () => Promise<boolean>;
   }
 
-  let { isOpen = $bindable(), onDeleteClick }: Props = $props();
-  let context = useContext();
+  let { category, isOpen = $bindable(), onDeleteClick }: Props = $props();
 </script>
 
-{#if context.selectedCategory}
-  {@const { name } = context.selectedCategory}
+{#if category}
   <ActionModal
     bind:isOpen
-    title="{name} 카테고리를 삭제할까요?"
+    title="{category.name} 카테고리를 삭제할까요?"
     confirmColor="danger"
     confirmText="삭제"
     onConfirmClick={onDeleteClick}

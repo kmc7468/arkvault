@@ -22,7 +22,6 @@
   import FavoriteRemoveModal from "./FavoriteRemoveModal.svelte";
 
   import IconClose from "~icons/material-symbols/close";
-  import IconSearch from "~icons/material-symbols/search";
 
   let entries: FavoriteEntry[] = $state([]);
   let isLoading = $state(true);
@@ -90,16 +89,9 @@
   <title>즐겨찾기</title>
 </svelte:head>
 
-<div class="flex h-full flex-col">
-  <TopBar title="즐겨찾기" showBackButton={false}>
-    <button
-      onclick={() => goto("/search?from=favorites")}
-      class="w-full rounded-full p-1 text-2xl active:bg-fill"
-    >
-      <IconSearch />
-    </button>
-  </TopBar>
-  <div class="flex grow flex-col pb-4">
+<div class="flex grow flex-col">
+  <TopBar title="즐겨찾기" />
+  <div class="flex grow flex-col">
     {#if entries.length > 0}
       {#if files.length > 0}
         <FileListHeader directoryCount={directories.length} fileCount={files.length} />

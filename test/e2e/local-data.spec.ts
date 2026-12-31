@@ -54,8 +54,8 @@ test("opens the database of the user even if logged in before its ID was stored"
 
 test("keeps the categories of a file and the preference after listing", async () => {
   const { page } = app;
-  await page.goto("/category");
-  await app.text("카테고리 추가하기").click();
+  await page.goto("/collections");
+  await app.text("새 카테고리").click();
   await app.field("카테고리 이름").fill("여행");
   await app.text("만들기").click();
   await app.row("여행").click();
@@ -70,7 +70,7 @@ test("keeps the categories of a file and the preference after listing", async ()
   await expect.poll(getCategoryIds).toEqual([categoryId]);
 
   // Neither of the listings has them
-  for (const path of ["/directory", "/category"]) {
+  for (const path of ["/directory", "/collections"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }
@@ -100,7 +100,7 @@ test("keeps files of directories which have never been opened", async () => {
     name,
   );
 
-  await page.goto("/gallery");
+  await page.goto("/photos");
   await expect.poll(() => app.readLocalRows("file")).toHaveLength(1);
   for (let i = 0; i < 2; i++) {
     await page.goto("/home");
@@ -128,7 +128,7 @@ test("deletes the caches of files deleted by other devices when logging in", asy
   const { page } = app;
   expect(await app.readCache(imageId)).toHaveProperty("0"); // Isn't listed locally anymore
 
-  await page.goto("/menu");
+  await page.goto("/profile");
   await app.text("로그아웃").click();
   await page.waitForURL(/\/auth\/login/);
   await app.login();

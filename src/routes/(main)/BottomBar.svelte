@@ -3,36 +3,60 @@
   import { page } from "$app/state";
   import { AdaptiveDiv } from "#lib/ui/index.ts";
 
-  import IconHome from "~icons/material-symbols/home";
-  import IconFolder from "~icons/material-symbols/folder";
-  import IconFavorite from "~icons/material-symbols/favorite";
-  import IconCategory from "~icons/material-symbols/category";
-  import IconMenu from "~icons/material-symbols/menu";
+  import IconHome from "~icons/material-symbols/home-rounded";
+  import IconPhotoLibrary from "~icons/material-symbols/photo-library-sharp";
+  import IconFolder from "~icons/material-symbols/folder-rounded";
+  import IconBookmarks from "~icons/material-symbols/bookmarks-rounded";
+  import IconSearch from "~icons/material-symbols/search-rounded";
 
-  const pages = [
+  const tabs = [
     { path: "/home", label: "홈", icon: IconHome },
+    { path: "/photos", label: "사진", icon: IconPhotoLibrary },
     { path: "/directory", label: "파일", icon: IconFolder },
-    { path: "/favorites", label: "즐겨찾기", icon: IconFavorite },
-    { path: "/category", label: "카테고리", icon: IconCategory },
-    { path: "/menu", label: "전체", icon: IconMenu },
+    {
+      path: "/collections",
+      label: "모음",
+      icon: IconBookmarks,
+      childPaths: ["/favorites", "/category"],
+    },
+    { path: "/search", label: "검색", icon: IconSearch },
   ];
+
+  // Searches in the directory or the favorites being displayed
+  let searchQuery = $derived.by(() => {
+    const { pathname } = page.url;
+    if (pathname === "/favorites") {
+      return "?from=favorites";
+    } else if (pathname.startsWith("/directory/")) {
+      return `?directoryId=${page.params.id}`;
+    }
+  });
+
+  const openTab = (path: string) => {
+    if (path === "/search" && searchQuery) {
+      return goto(path + searchQuery);
+    }
+    return goto(path, { replace: true });
+  };
 </script>
 
-<div class="sticky bottom-0 h-20 shrink-0 rounded-t-2xl border-t border-gray-300 bg-white">
-  <AdaptiveDiv class="flex justify-evenly px-4 py-2">
-    {#each pages as { path, label, icon: Icon }}
-      <button
-        onclick={() => goto(path, { replace: true })}
-        class={[
-          "w-16 active:rounded-xl active:bg-gray-100",
-          !page.url.pathname.startsWith(path) && "text-gray-600",
-        ]}
-      >
-        <div class="flex flex-col items-center gap-y-1 p-1 transition active:scale-95">
-          <Icon class="text-xl" />
-          <p class="text-sm">{label}</p>
-        </div>
-      </button>
-    {/each}
+<nav class="pointer-events-none fixed inset-x-0 bottom-4 z-10">
+  <AdaptiveDiv class="px-3">
+    <div class="pointer-events-auto flex h-16.5 items-center rounded-full px-1.25 glass">
+      {#each tabs as { path, label, icon: Icon, childPaths = [] } (path)}
+        {@const isActive = [path, ...childPaths].some((path) => page.url.pathname.startsWith(path))}
+        <button
+          onclick={() => openTab(path)}
+          aria-current={isActive ? "page" : undefined}
+          class={[
+            "flex h-13.5 flex-1 flex-col items-center justify-center gap-y-px rounded-full text-xs transition active:scale-95",
+            isActive ? "bg-accent font-bold text-on-accent" : "font-medium active:bg-content/8",
+          ]}
+        >
+          <Icon class="text-2xl" />
+          {label}
+        </button>
+      {/each}
+    </div>
   </AdaptiveDiv>
-</div>
+</nav>

@@ -1,11 +1,14 @@
 export * from "./Categories.svelte";
+export { default as Categories } from "./Categories.svelte";
 export { default as CategoryChips } from "./CategoryChips.svelte";
 export { default as CategoryCreateModal } from "./CategoryCreateModal.svelte";
 export { default as CategoryLabel } from "./CategoryLabel.svelte";
+export { default as CategoryOverlays } from "./CategoryOverlays.svelte";
 export { default as CategoryPicker } from "./CategoryPicker.svelte";
 export { default as CategoryRemoveModal } from "./CategoryRemoveModal.svelte";
 export { default as DirectoryEntry } from "./DirectoryEntry.svelte";
 export { default as DirectoryEntryLabel } from "./DirectoryEntryLabel.svelte";
+export { default as EntryTile } from "./EntryTile.svelte";
 export { default as FileEntry } from "./FileEntry.svelte";
 export { default as FileGridEntry } from "./FileGridEntry.svelte";
 export * from "./FileGridRow.svelte";

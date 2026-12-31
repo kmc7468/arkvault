@@ -5,6 +5,7 @@ export { default as ActionEntryButton } from "./buttons/ActionEntryButton.svelte
 export { default as Button } from "./buttons/Button.svelte";
 export { default as EntryButton } from "./buttons/EntryButton.svelte";
 export { default as FloatingButton } from "./buttons/FloatingButton.svelte";
+export { default as IconButton } from "./buttons/IconButton.svelte";
 export { default as IconEntryButton } from "./buttons/IconEntryButton.svelte";
 export { default as MenuButton } from "./buttons/MenuButton.svelte";
 export { default as TextButton } from "./buttons/TextButton.svelte";
@@ -15,6 +16,7 @@ export { default as IconLabel } from "./labels/IconLabel.svelte";
 export { default as IconTile } from "./labels/IconTile.svelte";
 export { default as AdaptiveDiv } from "./layout/AdaptiveDiv.svelte";
 export { default as BottomDiv } from "./layout/BottomDiv.svelte";
+export { default as Card } from "./layout/Card.svelte";
 export { default as FullscreenDiv } from "./layout/FullscreenDiv.svelte";
 export { default as TitledDiv } from "./layout/TitledDiv.svelte";
 export { default as TopBar } from "./layout/TopBar.svelte";

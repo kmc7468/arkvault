@@ -98,8 +98,8 @@ test("toggles a favorite from the viewer", async () => {
 
 test("creates, fills, empties, renames, and deletes a category", async () => {
   const { page } = app;
-  await page.goto("/category");
-  await app.text("카테고리 추가하기").click();
+  await page.goto("/collections");
+  await app.text("새 카테고리").click();
   await app.field("카테고리 이름").fill("여행");
   await app.text("만들기").click();
   await expect(app.row("여행")).toBeVisible();
@@ -126,7 +126,7 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
     }
   }
 
-  await page.goto("/category");
+  await page.goto("/collections");
   await app.row("여행").click();
   await page.waitForURL(/\/category\/[\da-f-]{36}/);
   await expect(app.row(image.name)).toBeVisible();
@@ -141,7 +141,7 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
   await app.confirm("제거");
   await expect(app.row(image.name)).toBeHidden();
 
-  await page.goto("/category");
+  await page.goto("/collections");
   await app.openMenu("여행");
   await app.text("이름 바꾸기").click();
   await app.field("이름").fill("여행 기록");
@@ -163,7 +163,7 @@ test("searches by name", async () => {
 });
 
 test("displays images and videos in the gallery", async () => {
-  await app.page.goto("/gallery");
+  await app.page.goto("/photos");
 
   await expect(app.page.locator(`img[alt="${image.name}"]`)).toBeVisible();
   await expect(app.page.locator(`img[alt="${video.name}"]`)).toBeVisible();

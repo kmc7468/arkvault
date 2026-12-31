@@ -166,7 +166,7 @@ test("doesn't request files already loaded by the gallery again", async () => {
   };
 
   const response = page.waitForResponse(/\/api\/trpc\/[^?]*file\.bulkGet/);
-  await page.goto("/gallery");
+  await page.goto("/photos");
   await (await response).finished();
   await page.waitForTimeout(500);
 
@@ -212,7 +212,7 @@ test("keeps the information open while swiping", async () => {
   await expect(app.page.locator(`[data-viewer-slide] img[alt="1.png"]`)).toBeVisible();
   await swipeUp();
   await expect(panel).toContainText("1.png");
-  await expect(panel).toContainText("내 파일");
+  await expect(panel).toContainText("파일");
 
   await drag([[350, 250]], [[50, 250]]);
   await expect(panel).toContainText("2.webm");
@@ -598,7 +598,7 @@ test("doesn't let the browser zoom the whole viewer by pinches", async () => {
 
 test("grows from the thumbnail and shrinks back to it", async () => {
   const { page } = app;
-  await page.goto("/gallery");
+  await page.goto("/photos");
   await expect(page.locator("img[data-thumbnail]")).toHaveCount(4);
 
   // Records the positions of the file while it is moving
@@ -634,7 +634,7 @@ test("grows from the thumbnail and shrinks back to it", async () => {
   await expectFileDisplayed(id);
   await takeRects();
   await drag([[200, 300]], [[200, 500]]);
-  await page.waitForURL(/\/gallery/);
+  await page.waitForURL(/\/photos/);
   await expect(page.locator("[data-viewer-pager]")).toHaveCount(0);
   const closing = (await takeRects()).at(-1)!;
   const target = await getThumbnailRect(id);
@@ -686,7 +686,7 @@ test("grows from the thumbnails of other lists as well", async () => {
   await page.goto("/directory");
   await expectAnimated();
 
-  await page.goto("/category");
+  await page.goto("/collections");
   await page.locator("[data-entry-container]", { hasText: "여행" }).click();
   await expectAnimated();
 
@@ -711,9 +711,9 @@ test("updates the lists behind the viewer", async () => {
     await expect(page.locator("[data-viewer-pager]")).toHaveCount(0);
   };
 
-  for (const path of ["/home", "/directory", "/category"]) {
+  for (const path of ["/home", "/directory", "/collections"]) {
     await page.goto(path);
-    if (path === "/category") {
+    if (path === "/collections") {
       await page.locator("[data-entry-container]", { hasText: "여행" }).click();
     }
     await expect(thumbnail).toBeVisible();
@@ -733,7 +733,7 @@ test("updates the lists behind the viewer", async () => {
 
 test("opens another file while the viewer is being closed", async () => {
   const { page } = app;
-  await page.goto("/gallery");
+  await page.goto("/photos");
   await page.locator(`img[data-thumbnail="${ids[0]}"]`).click();
   await expect(page.locator("[data-viewer-footer]")).toBeVisible();
   await page.waitForTimeout(500);
@@ -764,7 +764,7 @@ test("opens another file while the viewer is being closed", async () => {
 
 test("keeps the gallery up to date behind the viewer", async () => {
   const { page } = app;
-  await page.goto("/gallery");
+  await page.goto("/photos");
   const thumbnail = page.locator("button", {
     has: page.locator(`img[data-thumbnail="${ids[0]}"]`),
   });
@@ -833,7 +833,7 @@ test("keeps the file if there is no page to return to", async () => {
 
     // Leaves an entry to go forward to
     await footer.locator("> div:last-child > button").nth(2).click();
-    await page.locator("[data-viewer-info]").getByText("내 파일").click();
+    await page.locator("[data-viewer-info]").getByText("파일", { exact: true }).click();
     await page.waitForURL(/\/directory/);
     await page.goBack();
     await expect(image).toBeVisible();
@@ -851,14 +851,15 @@ test("keeps the file if there is no page to return to", async () => {
 
 test("restores the viewer after a reload or a visit to another page", async () => {
   const { page } = app;
-  await page.goto("/gallery");
+  await page.goto("/photos");
   await page.locator(`img[data-thumbnail="${ids[3]}"]`).click();
   await expect(page.locator("[data-viewer-footer]")).toBeVisible();
   await page.waitForTimeout(500);
 
   await app.viewerButton(2).click();
-  await page.locator("[data-viewer-info]").getByText("내 파일").click();
+  await page.locator("[data-viewer-info]").getByText("파일", { exact: true }).click();
   await page.waitForURL(/\/directory/);
+  await expect(page.locator("[data-viewer-pager]")).toHaveCount(0); // Resumed if it is still being closed
   await page.goBack();
   await expectFileDisplayed(ids[3]!);
   await expect(page.locator("[data-viewer-footer]")).toBeVisible();
@@ -866,7 +867,7 @@ test("restores the viewer after a reload or a visit to another page", async () =
   await page.reload();
   await expectFileDisplayed(ids[3]!);
   await page.goBack();
-  await page.waitForURL(/\/gallery/);
+  await page.waitForURL(/\/photos/);
   await expect(page.locator("img[data-thumbnail]")).toHaveCount(4);
   await expect(page.locator("[data-viewer-pager]")).toHaveCount(0);
 });
@@ -874,12 +875,12 @@ test("restores the viewer after a reload or a visit to another page", async () =
 test("returns to the gallery even if the viewer is still being opened", async () => {
   const { page } = app;
   for (let i = 0; i < 10; i++) {
-    await page.goto("/gallery");
+    await page.goto("/photos");
     await expect(page.locator("img[data-thumbnail]")).toHaveCount(4);
     await page.locator("img[data-thumbnail]").last().click();
     await page.waitForURL(/\/file\//);
     await page.evaluate(() => history.back());
-    await page.waitForURL(/\/gallery/);
+    await page.waitForURL(/\/photos/);
     await page.waitForTimeout(200);
     await expect(page.locator("img[data-thumbnail]")).toHaveCount(4, { timeout: 2000 });
     await expect(page.locator("[data-viewer-pager]")).toBeHidden();
@@ -890,7 +891,7 @@ test("restores the scroll position of the gallery", async () => {
   const { page } = app;
   await page.setViewportSize({ width: 420, height: 120 }); // Few files are enough to scroll
   try {
-    await page.goto("/gallery");
+    await page.goto("/photos");
     await expect(page.locator("img[data-thumbnail]").first()).toBeVisible();
     await page.evaluate(() => scrollTo(0, 1000));
     const scrollY = await page.evaluate(() => window.scrollY);
@@ -902,7 +903,7 @@ test("restores the scroll position of the gallery", async () => {
       .evaluate((element: HTMLElement) => element.click());
     await page.waitForURL(/\/file\//);
     await page.goBack();
-    await page.waitForURL(/\/gallery/);
+    await page.waitForURL(/\/photos/);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
   } finally {
     await page.setViewportSize({ width: 420, height: 900 });

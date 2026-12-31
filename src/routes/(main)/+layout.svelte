@@ -6,11 +6,9 @@
   let { children } = $props();
 </script>
 
-<div class="flex h-screen flex-col justify-between">
-  <AdaptiveDiv class="w-full grow">
-    {@render children()}
-  </AdaptiveDiv>
-  <BottomBar />
-</div>
+<AdaptiveDiv class="flex min-h-svh flex-col pb-24.5">
+  {@render children()}
+</AdaptiveDiv>
+<BottomBar />
 
 <ViewerOverlay />

@@ -60,7 +60,7 @@
         >
           <IconFolder class="shrink-0 text-lg" />
           <span class="truncate">
-            {info.parentId === "root" ? "내 파일" : (directory.current?.name ?? "")}
+            {info.parentId === "root" ? "파일" : (directory.current?.name ?? "")}
           </span>
         </button>
       </div>

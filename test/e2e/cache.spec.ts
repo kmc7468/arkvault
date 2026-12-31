@@ -116,14 +116,16 @@ test("caches files again after their caches are deleted without a reload", async
     const cached = await app.readCache(id, variant);
     expect(cached).toHaveProperty("0");
 
-    await app.text("전체").click();
+    await app.openTab("홈");
+    await page.getByRole("button", { name: "내 정보" }).click();
     await app.text("캐시").click();
     await page.locator("div.h-14", { hasText: name }).locator("button").click();
     await expect(app.text(name)).toBeHidden();
     expect(await app.readCache(id, variant)).toEqual({});
 
     await page.goBack();
-    await app.text("파일").click();
+    await page.goBack();
+    await app.openTab("파일");
     await viewFile(name, variant);
     await expect.poll(() => app.readCache(id, variant)).toEqual(cached);
   }

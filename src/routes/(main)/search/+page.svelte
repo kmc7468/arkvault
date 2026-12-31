@@ -22,9 +22,9 @@
     type MaybeDirectoryInfo,
   } from "#lib/features/filesystem/index.ts";
   import { search, type SearchFilter, type SearchResult } from "#lib/features/search/index.ts";
-  import { ViewerOverlay } from "#lib/features/viewer/components/index.ts";
-  import { Chip, FullscreenDiv, RowVirtualizer } from "#lib/ui/index.ts";
+  import { Chip, RowVirtualizer } from "#lib/ui/index.ts";
   import { searchString, sortEntries } from "#lib/utils/index.ts";
+  import TabTopBar from "../TabTopBar.svelte";
   import SearchBar from "./SearchBar.svelte";
   import SelectCategoryBottomSheet from "./SelectCategoryBottomSheet.svelte";
 
@@ -194,10 +194,11 @@
   <title>검색</title>
 </svelte:head>
 
+<TabTopBar title="검색" />
 <SearchBar bind:value={filters.name} />
-<FullscreenDiv class="bg-sunken px-0!">
+<div class="flex grow flex-col">
   <div class="flex grow flex-col space-y-4">
-    <div class="space-y-2 bg-surface p-4 pt-0!">
+    <div class="px-4 pt-3">
       <div class="space-y-3">
         <div class="flex flex-wrap gap-2">
           <Chip bind:selected={filters.includeImages}>사진</Chip>
@@ -239,7 +240,7 @@
       </div>
     </div>
     {#if hasAnyFilter}
-      <div class="flex grow flex-col space-y-2 bg-card py-4">
+      <div class="flex grow flex-col">
         <div class="flex min-h-11 items-center justify-between pr-1.5 pl-4">
           <p class="text-lg font-bold text-content">
             검색 결과
@@ -290,12 +291,10 @@
       </div>
     {/if}
   </div>
-</FullscreenDiv>
+</div>
 
 <SelectCategoryBottomSheet
   bind:isOpen={isSelectCategoryBottomSheetOpen}
   mode={categorySelectMode}
   onSelectCategoryClick={addCategoryFilter}
 />
-
-<ViewerOverlay />

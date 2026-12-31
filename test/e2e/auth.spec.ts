@@ -32,7 +32,7 @@ test("shows an error toast if changing the password fails", async () => {
 });
 
 test("doesn't generate keys again when logging in with stored keys", async () => {
-  await app.page.goto("/menu");
+  await app.page.goto("/profile");
   await app.text("로그아웃").click();
   await app.page.waitForURL(/\/auth\/login/);
 

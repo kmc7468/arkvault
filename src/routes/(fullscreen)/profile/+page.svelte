@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { TopBar } from "#lib/ui/index.ts";
   import MenuEntryButton from "./MenuEntryButton.svelte";
   import { logout as requestLogout } from "#lib/features/auth/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
@@ -19,10 +20,11 @@
 </script>
 
 <svelte:head>
-  <title>메뉴</title>
+  <title>내 정보</title>
 </svelte:head>
 
-<div class="sticky top-0 bg-surface p-4">
+<TopBar title="내 정보" />
+<div class="p-4">
   <p class="font-semibold">{data.nickname}</p>
 </div>
 <div class="space-y-4 pb-4">

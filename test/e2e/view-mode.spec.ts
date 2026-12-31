@@ -106,8 +106,8 @@ test("displays a file being uploaded among thumbnails", async () => {
 
 test("displays files of a category in the same view mode", async () => {
   const { page } = app;
-  await page.goto("/category");
-  await app.text("카테고리 추가하기").click();
+  await page.goto("/collections");
+  await app.text("새 카테고리").click();
   await app.field("카테고리 이름").fill("여행");
   await app.text("만들기").click();
   await expect(app.row("여행")).toBeVisible();

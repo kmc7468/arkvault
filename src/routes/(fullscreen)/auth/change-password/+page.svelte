@@ -28,7 +28,7 @@
         "비밀번호를 바꾸지 못했어요. 기존 비밀번호를 확인해 주세요.",
       )
     ) {
-      await goto("/menu");
+      await goto("/profile");
     }
   };
 </script>
@@ -37,7 +37,7 @@
   <title>비밀번호 바꾸기</title>
 </svelte:head>
 
-<TopBar class="shrink-0" />
+<TopBar title="비밀번호 바꾸기" />
 <FullscreenDiv>
   <TitledDiv class="pt-0!" titleClass="text-2xl!" childrenClass="flex flex-col gap-y-4">
     {#snippet title()}

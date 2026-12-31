@@ -135,7 +135,8 @@ test("deletes the cache of a file being cached", async () => {
   try {
     await app.requestCaching(large.name);
     await expect.poll(() => requestedUrls.length).toBe(1);
-    await app.text("전체").click();
+    await app.openTab("홈");
+    await page.getByRole("button", { name: "내 정보" }).click();
     await app.text("캐시").click();
     await page.locator("div.h-14", { hasText: large.name }).locator("button").click();
     await expect(app.text(large.name)).toBeHidden();
@@ -145,7 +146,8 @@ test("deletes the cache of a file being cached", async () => {
   }
 
   await page.goBack();
-  await app.text("파일").click();
+  await page.goBack();
+  await app.openTab("파일");
   await expect(app.text("진행 중인 다운로드")).toBeHidden();
   expect(await app.readCache(largeId)).toEqual({});
   expect((await app.readFileCacheIndexes()).map(({ fileId }) => fileId)).not.toContain(largeId);

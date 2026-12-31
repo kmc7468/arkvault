@@ -119,6 +119,13 @@ export class App {
     await this.page.waitForURL(/\/home/);
   }
 
+  async openTab(label: string) {
+    await this.page
+      .getByRole("navigation")
+      .getByRole("button", { name: label, exact: true })
+      .click();
+  }
+
   async openMenu(name: string) {
     await this.row(name).locator("[data-action-button]").click();
   }
