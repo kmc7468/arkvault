@@ -14,7 +14,6 @@
     BottomDiv,
     Button,
     FullscreenDiv,
-    TextButton,
     TextInput,
     TitledDiv,
     showToast,
@@ -77,20 +76,14 @@
 </svelte:head>
 
 <FullscreenDiv>
-  <TitledDiv childrenClass="flex flex-col gap-y-4">
-    {#snippet title()}
-      환영합니다!
-    {/snippet}
-    {#snippet description()}
-      서비스를 이용하려면 로그인을 해야해요.
-    {/snippet}
-
-    <TextInput bind:value={email} label="이메일" />
-    <TextInput bind:value={password} label="비밀번호" type="password" />
+  <TitledDiv title="ArkVault에 로그인" description="사진과 파일을 암호화해서 보관해요.">
+    <div class="space-y-4">
+      <TextInput bind:value={email} label="이메일" />
+      <TextInput bind:value={password} label="비밀번호" type="password" />
+    </div>
   </TitledDiv>
-  <BottomDiv class="flex flex-col items-center gap-y-4">
+  <BottomDiv>
     <Button onclick={login} class="w-full">로그인</Button>
-    <TextButton>계정이 없어요</TextButton>
   </BottomDiv>
 </FullscreenDiv>
 

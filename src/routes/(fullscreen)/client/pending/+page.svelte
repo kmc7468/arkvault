@@ -6,7 +6,9 @@
     generatePublicKeyFingerprint,
     keyring,
   } from "#lib/client/keys/index.ts";
-  import { FullscreenDiv, TitledDiv } from "#lib/ui/index.ts";
+  import { logout as requestLogout } from "#lib/features/auth/index.ts";
+  import { tryAction } from "#lib/features/errors.ts";
+  import { BottomDiv, FullscreenDiv, TextButton, TitledDiv } from "#lib/ui/index.ts";
 
   import IconFingerprint from "~icons/material-symbols/fingerprint";
 
@@ -18,6 +20,12 @@
       : undefined,
   );
 
+  const logout = async () => {
+    if (await tryAction(requestLogout, "로그아웃하지 못했어요.")) {
+      await goto("/auth/login");
+    }
+  };
+
   onMount(async () => {
     if (keyring.hasMasterKeys || (keyring.clientKeys && (await downloadMasterKeys()))) {
       await goto(data.redirectPath, { replace: true });
@@ -26,36 +34,33 @@
 </script>
 
 <svelte:head>
-  <title>승인을 기다리고 있어요.</title>
+  <title>승인 대기</title>
 </svelte:head>
 
 <FullscreenDiv>
-  <TitledDiv childrenClass="space-y-4">
-    {#snippet title()}
-      승인을 기다리고 있어요.
-    {/snippet}
-    {#snippet description()}
-      회원님의 다른 디바이스에서 이 디바이스의 데이터 접근을 승인해야 서비스를 이용할 수 있어요.
-    {/snippet}
-
-    <div>
-      <IconFingerprint class="mx-auto text-7xl" />
-      <p class="text-center text-xl font-bold text-accent">암호 키 지문</p>
+  <TitledDiv
+    title="승인을 기다리고 있어요"
+    description="다른 기기에서 이 기기를 승인하면 바로 쓸 수 있어요."
+  >
+    <div class="space-y-3">
+      <div class="flex flex-col items-center gap-y-3 rounded-3xl bg-fill p-5">
+        <IconFingerprint class="text-[2.5rem] text-muted" />
+        <p class="text-sm font-semibold text-muted">암호 키 지문</p>
+        <!-- Four groups fit in a line -->
+        <p class="max-w-56 text-center text-lg leading-loose font-semibold tabular-nums">
+          {#await fingerprint}
+            지문을 만들고 있어요.
+          {:then fingerprint}
+            {fingerprint}
+          {/await}
+        </p>
+      </div>
+      <p class="text-center text-sm text-muted">
+        승인하는 기기에 같은 지문이 보이는지 확인해 주세요.
+      </p>
     </div>
-    <p class="rounded-2xl bg-fill p-4 text-center text-2xl font-medium text-content">
-      {#if !fingerprint}
-        지문 생성하는 중...
-      {:else}
-        {#await fingerprint}
-          지문 생성하는 중...
-        {:then fingerprint}
-          {fingerprint}
-        {/await}
-      {/if}
-    </p>
-    <p class="text-center">
-      암호 키 지문은 디바이스마다 다르게 생성돼요. <br />
-      지문이 일치하는지 확인 후 승인해 주세요.
-    </p>
   </TitledDiv>
+  <BottomDiv>
+    <TextButton onclick={logout} class="w-full">로그아웃</TextButton>
+  </BottomDiv>
 </FullscreenDiv>

@@ -112,9 +112,9 @@ export class App {
 
   async generateKeys() {
     await this.page.waitForURL(/\/key\/generate/);
-    await this.text("새 암호 키 생성하기").click();
+    await this.text("새 암호 키 만들기").click();
     await this.page.waitForURL(/\/key\/export/);
-    await this.text("내보내지 않을래요").click();
+    await this.text("저장하지 않고 계속하기").click();
     await this.confirm("계속하기");
   }
 

@@ -2,15 +2,7 @@
   import { goto } from "$app/navigation";
   import { changePassword as requestPasswordChange } from "#lib/features/auth/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
-  import {
-    BottomDiv,
-    Button,
-    FullscreenDiv,
-    TextInput,
-    TitledDiv,
-    TopBar,
-    showToast,
-  } from "#lib/ui/index.ts";
+  import { BottomDiv, Button, FullscreenDiv, TextInput, TopBar, showToast } from "#lib/ui/index.ts";
 
   let oldPassword = $state("");
   let newPassword = $state("");
@@ -25,7 +17,7 @@
     if (
       await tryAction(
         () => requestPasswordChange(oldPassword, newPassword),
-        "비밀번호를 바꾸지 못했어요. 기존 비밀번호를 확인해 주세요.",
+        "비밀번호를 바꾸지 못했어요. 지금 비밀번호를 확인해 주세요.",
       )
     ) {
       await goto("/profile");
@@ -39,18 +31,16 @@
 
 <TopBar title="비밀번호 바꾸기" />
 <FullscreenDiv>
-  <TitledDiv class="pt-0!" titleClass="text-2xl!" childrenClass="flex flex-col gap-y-4">
-    {#snippet title()}
-      기존 비밀번호와 새 비밀번호를 입력해 주세요.
-    {/snippet}
-    {#snippet description()}
-      새 비밀번호는 8자 이상이어야 해요. 다른 사람들이 알 수 없도록 안전하게 설정해 주세요.
-    {/snippet}
-
-    <TextInput bind:value={oldPassword} label="기존 비밀번호" type="password" />
-    <TextInput bind:value={newPassword} label="새 비밀번호" type="password" />
+  <div class="space-y-4 py-4">
+    <TextInput bind:value={oldPassword} label="지금 비밀번호" type="password" />
+    <TextInput
+      bind:value={newPassword}
+      label="새 비밀번호"
+      description="8자 이상으로 정해 주세요."
+      type="password"
+    />
     <TextInput bind:value={confirmPassword} label="새 비밀번호 확인" type="password" />
-  </TitledDiv>
+  </div>
   <BottomDiv>
     <Button onclick={changePassword} class="w-full">비밀번호 바꾸기</Button>
   </BottomDiv>
