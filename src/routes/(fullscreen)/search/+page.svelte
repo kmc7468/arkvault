@@ -195,9 +195,9 @@
 </svelte:head>
 
 <SearchBar bind:value={filters.name} />
-<FullscreenDiv class="bg-gray-100 px-0!">
+<FullscreenDiv class="bg-sunken px-0!">
   <div class="flex grow flex-col space-y-4">
-    <div class="space-y-2 bg-white p-4 pt-0!">
+    <div class="space-y-2 bg-surface p-4 pt-0!">
       <div class="space-y-3">
         <div class="flex flex-wrap gap-2">
           <Chip bind:selected={filters.includeImages}>사진</Chip>
@@ -214,7 +214,7 @@
         </div>
         {#if !filters.includeDirectories}
           <div class="space-y-2" transition:slide={{ duration: 300 }}>
-            <p class="text-sm font-medium text-gray-600">카테고리</p>
+            <p class="text-sm font-medium text-muted">카테고리</p>
             <div class="flex flex-wrap gap-2">
               {#each filters.categories as { info, type }, i (info.id)}
                 <Chip
@@ -239,9 +239,9 @@
       </div>
     </div>
     {#if hasAnyFilter}
-      <div class="flex grow flex-col space-y-2 bg-white p-4">
-        <div class="flex items-center justify-between">
-          <p class="text-lg font-bold text-gray-800">
+      <div class="flex grow flex-col space-y-2 bg-card py-4">
+        <div class="flex min-h-11 items-center justify-between pr-1.5 pl-4">
+          <p class="text-lg font-bold text-content">
             검색 결과
             {#if result.length > 0}
               {" "}({result.length}개)
@@ -259,8 +259,7 @@
               return `${row.type}-${row.type === "files" ? index : row.id}`;
             }}
             estimateItemHeight={(index) =>
-              rows[index]!.type === "files" ? estimateGridRowHeight() : 56}
-            itemGap={4}
+              rows[index]!.type === "files" ? estimateGridRowHeight() : 64}
           >
             {#snippet item(index)}
               {@const row = rows[index]!}
@@ -285,7 +284,7 @@
           </RowVirtualizer>
         {:else}
           <div class="flex grow items-center justify-center py-8">
-            <p class="text-gray-500">검색 결과가 없어요.</p>
+            <p class="text-muted">검색 결과가 없어요.</p>
           </div>
         {/if}
       </div>

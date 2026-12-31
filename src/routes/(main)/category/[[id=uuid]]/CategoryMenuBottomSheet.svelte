@@ -1,10 +1,10 @@
 <script lang="ts">
   import { CategoryLabel } from "#lib/features/filesystem/components/index.ts";
-  import { BottomSheet, IconEntryButton } from "#lib/ui/index.ts";
+  import { BottomSheet, MenuButton } from "#lib/ui/index.ts";
   import { useContext } from "./service.svelte.ts";
 
-  import IconEdit from "~icons/material-symbols/edit";
-  import IconDelete from "~icons/material-symbols/delete";
+  import IconEdit from "~icons/material-symbols/edit-outline-rounded";
+  import IconDelete from "~icons/material-symbols/delete-outline-rounded";
 
   interface Props {
     isOpen: boolean;
@@ -18,14 +18,10 @@
 
 {#if context.selectedCategory}
   {@const { name } = context.selectedCategory}
-  <BottomSheet bind:isOpen class="p-4">
-    <CategoryLabel {name} class="h-12 p-2" textClass="font-semibold!" />
-    <div class="my-2 h-px w-full bg-gray-200"></div>
-    <IconEntryButton icon={IconEdit} onclick={onRenameClick} class="h-12 w-full">
-      이름 바꾸기
-    </IconEntryButton>
-    <IconEntryButton icon={IconDelete} onclick={onDeleteClick} class="h-12 w-full text-red-500">
-      삭제하기
-    </IconEntryButton>
+  <BottomSheet bind:isOpen>
+    <CategoryLabel {name} class="min-h-16 px-4" />
+    <div class="mx-4 my-1 h-px bg-outline"></div>
+    <MenuButton icon={IconEdit} onclick={onRenameClick}>이름 바꾸기</MenuButton>
+    <MenuButton icon={IconDelete} onclick={onDeleteClick} color="danger">삭제하기</MenuButton>
   </BottomSheet>
 {/if}

@@ -94,12 +94,12 @@
   <TopBar title="즐겨찾기" showBackButton={false}>
     <button
       onclick={() => goto("/search?from=favorites")}
-      class="w-full rounded-full p-1 text-2xl active:bg-black/4"
+      class="w-full rounded-full p-1 text-2xl active:bg-fill"
     >
       <IconSearch />
     </button>
   </TopBar>
-  <div class="flex grow flex-col px-4 pb-4">
+  <div class="flex grow flex-col pb-4">
     {#if entries.length > 0}
       {#if files.length > 0}
         <FileListHeader directoryCount={directories.length} fileCount={files.length} />
@@ -111,8 +111,7 @@
           return `${row.type}-${row.type === "files" ? index : row.details.id}`;
         }}
         estimateItemHeight={(index) =>
-          rows[index]!.type === "files" ? estimateGridRowHeight() : 56}
-        itemGap={4}
+          rows[index]!.type === "files" ? estimateGridRowHeight() : 64}
       >
         {#snippet item(index)}
           {@const row = rows[index]!}
@@ -143,7 +142,7 @@
       </RowVirtualizer>
     {:else}
       <div class="flex grow items-center justify-center">
-        <p class="text-gray-500">
+        <p class="text-muted">
           {#if isLoading}
             즐겨찾기 목록을 불러오고 있어요.
           {:else}

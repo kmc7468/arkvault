@@ -22,7 +22,7 @@
     class={["mb-4 max-w-[50%] flex-1 rounded-xl p-3", colorClasses[color].button]}
   >
     <div class="text-left transition active:scale-95">
-      <p class="text-xs text-gray-800">{label}</p>
+      <p class="text-xs text-content">{label}</p>
       <p class={["font-medium", colorClasses[color].count]}>{count}개</p>
     </div>
   </button>

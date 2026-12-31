@@ -40,9 +40,9 @@
 
     <div>
       <IconFingerprint class="mx-auto text-7xl" />
-      <p class="text-center text-xl font-bold text-primary-500">암호 키 지문</p>
+      <p class="text-center text-xl font-bold text-accent">암호 키 지문</p>
     </div>
-    <p class="rounded-2xl bg-gray-100 p-4 text-center text-2xl font-medium text-gray-800">
+    <p class="rounded-2xl bg-fill p-4 text-center text-2xl font-medium text-content">
       {#if !fingerprint}
         지문 생성하는 중...
       {:else}

@@ -34,7 +34,7 @@
 {/snippet}
 
 {#snippet textButton()}
-  <TextButton color="white" onclick={onConvertClick}>변환하기</TextButton>
+  <TextButton color="white" size="sm" onclick={onConvertClick}>변환하기</TextButton>
 {/snippet}
 
 {#if track === "video"}

@@ -15,7 +15,7 @@
   bind:isOpen
   {onbeforeclose}
   title="이름 바꾸기"
-  placeholder="이름"
+  label="이름"
   defaultValue={originalName}
   submitText="바꾸기"
   onSubmitClick={onRenameClick}

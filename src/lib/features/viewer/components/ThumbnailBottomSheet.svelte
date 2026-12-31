@@ -19,22 +19,22 @@
 
 <BottomSheet bind:isOpen class="flex flex-col">
   <FullscreenDiv>
-    <div class="space-y-6 py-6">
-      <p class="text-lg font-bold">이 장면을 썸네일로 설정할까요?</p>
+    <div class="space-y-6 pt-2 pb-6">
+      <p class="text-lg font-semibold">이 장면을 썸네일로 설정할까요?</p>
       <div class="flex items-center justify-center gap-x-4">
         {#snippet preview(url: string | undefined, label: string)}
           <div class="space-y-2 text-center">
             {#if url}
               <img src={url} alt={label} class="size-28 rounded-xl object-cover" />
             {:else}
-              <div class="size-28 rounded-xl bg-gray-100"></div>
+              <div class="size-28 rounded-xl bg-fill"></div>
             {/if}
-            <p class="text-sm font-medium text-gray-600">{label}</p>
+            <p class="text-sm font-medium text-muted">{label}</p>
           </div>
         {/snippet}
 
         {@render preview(thumbnail?.url, "지금 썸네일")}
-        <IconArrowForward class="mb-7 shrink-0 text-xl text-gray-500" />
+        <IconArrowForward class="mb-7 shrink-0 text-xl text-muted" />
         {@render preview(newThumbnailUrl, "새 썸네일")}
       </div>
     </div>

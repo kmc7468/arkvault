@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import type { ClassValue } from "svelte/elements";
 
-  import IconArrowBack from "~icons/material-symbols/arrow-back";
+  import IconArrowBack from "~icons/material-symbols/arrow-back-rounded";
 
   interface Props {
     children?: Snippet;
@@ -25,7 +25,7 @@
     {#if showBackButton}
       <button
         onclick={onBackClick ?? (() => history.back())}
-        class="w-full rounded-full p-1 text-2xl active:bg-black/4"
+        class="w-full rounded-full p-1 text-2xl active:bg-fill"
       >
         <IconArrowBack />
       </button>

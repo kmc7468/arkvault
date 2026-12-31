@@ -274,7 +274,7 @@ test("cancels the conversion when the file is deleted", async () => {
   await app.page.goBack(); // Conversions stop if the page is reloaded
   await app.openMenu(name);
   await app.text("삭제하기").click();
-  await app.text("삭제할게요").click();
+  await app.confirm("삭제");
 
   await expect(app.row(name)).toBeHidden();
   await expect.poll(() => app.listUploadCaches()).toEqual([]);
@@ -293,7 +293,7 @@ test("deletes the rendition with the file", async () => {
   await app.page.goto("/directory");
   await app.openMenu(asset.name);
   await app.text("삭제하기").click();
-  await app.text("삭제할게요").click();
+  await app.confirm("삭제");
   await expect(app.row(asset.name)).toBeHidden();
   expect(await getRenditionCount(fileId)).toBe(0);
 });

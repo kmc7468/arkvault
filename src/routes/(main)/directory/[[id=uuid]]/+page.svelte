@@ -90,13 +90,13 @@
 
 <div class="flex h-full flex-col">
   <TopBar title={info?.name ?? "내 파일"} {showBackButton} class="shrink-0">
-    <button onclick={onSearchClick} class="w-[2.3rem] shrink-0 rounded-full p-1 active:bg-black/4">
+    <button onclick={onSearchClick} class="w-[2.3rem] shrink-0 rounded-full p-1 active:bg-fill">
       <IconSearch class="text-2xl" />
     </button>
   </TopBar>
   {#if info?.exists}
-    <div class="flex grow flex-col px-4 pb-4">
-      <div class="flex gap-x-2">
+    <div class="flex grow flex-col pb-4">
+      <div class="flex gap-x-2 px-4">
         <TransferStatusCard
           label="진행 중인 업로드"
           count={getUploadingFiles().length}

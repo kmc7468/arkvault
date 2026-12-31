@@ -109,7 +109,7 @@ test("queues files to cache, and skips those deleted in the meantime", async () 
     await page.goBack();
     await app.openMenu(texts[2]!.name);
     await app.text("삭제하기").click();
-    await app.text("삭제할게요").click();
+    await app.confirm("삭제");
     await expect(app.row(texts[2]!.name)).toBeHidden();
   } finally {
     await release();
@@ -169,8 +169,8 @@ test("deletes a file even if its cache is being written", async () => {
 
   await app.openMenu(writing.name);
   await app.text("삭제하기").click();
-  await app.text("삭제할게요").click();
-  await expect(app.text("삭제할게요")).toBeHidden();
+  await app.confirm("삭제");
+  await expect(app.page.getByRole("dialog")).toHaveCount(0);
   await expect(app.row(writing.name)).toBeHidden();
   await expect(app.text("삭제하지 못했어요.")).toBeHidden();
 });

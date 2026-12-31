@@ -10,6 +10,7 @@
   interface Props {
     cancelText?: string;
     children: Snippet;
+    confirmColor?: "primary" | "danger";
     confirmText: string;
     isOpen: boolean;
     onbeforeclose?: () => void;
@@ -19,8 +20,9 @@
   }
 
   let {
-    cancelText = "닫기",
+    cancelText = "취소",
     children,
+    confirmColor = "primary",
     confirmText,
     isOpen = $bindable(),
     onbeforeclose,
@@ -46,13 +48,13 @@
   };
 </script>
 
-<Modal bind:isOpen onclose={cancelAction} class="space-y-4">
-  <div class="flex flex-col gap-y-2 break-keep">
-    <p class="text-xl font-bold">{title}</p>
+<Modal bind:isOpen onclose={cancelAction} class="space-y-5">
+  <div class="space-y-1.5 break-keep text-muted">
+    <p class="text-lg font-semibold wrap-anywhere text-content">{title}</p>
     {@render children()}
   </div>
   <div class="flex gap-x-2">
     <Button color="gray" onclick={cancelAction} class="flex-1">{cancelText}</Button>
-    <Button onclick={confirmAction} class="flex-1">{confirmText}</Button>
+    <Button color={confirmColor} onclick={confirmAction} class="flex-1">{confirmText}</Button>
   </div>
 </Modal>

@@ -134,7 +134,7 @@
 
     <div>
       <IconKey class="mx-auto text-7xl" />
-      <p class="text-center text-xl font-bold text-primary-500">왜 암호 키가 필요한가요?</p>
+      <p class="text-center text-xl font-bold text-accent">왜 암호 키가 필요한가요?</p>
     </div>
     <div class="space-y-2">
       {#each orders as { title, description }, i}

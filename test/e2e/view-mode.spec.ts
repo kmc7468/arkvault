@@ -126,7 +126,7 @@ test("displays files of a category in the same view mode", async () => {
   await expectGrid(video.name);
 
   await app.row(image.name).locator("[data-action-button]").click();
-  await app.text("제거할게요").click();
+  await app.confirm("제거");
   await expect(app.row(image.name)).toBeHidden();
 
   await listButton().click();
@@ -148,7 +148,7 @@ test("displays favorites in the same view mode", async () => {
   await expectGrid(image.name);
 
   await app.row(image.name).locator("[data-action-button]").click();
-  await app.text("해제할게요").click();
+  await app.confirm("해제");
   await expect(app.row(image.name)).toBeHidden();
 });
 

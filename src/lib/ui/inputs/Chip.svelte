@@ -3,7 +3,7 @@
   import type { ClassValue } from "svelte/elements";
   import { afterPress } from "../press.ts";
 
-  import IconClose from "~icons/material-symbols/close";
+  import IconClose from "~icons/material-symbols/close-rounded";
 
   interface Props {
     children: Snippet;
@@ -30,13 +30,12 @@
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div
   onclick={afterPress(onclick)}
+  aria-pressed={selected}
   class={[
-    "inline-flex max-w-full cursor-pointer items-center gap-x-1 rounded-lg px-3 py-1.5 text-sm font-medium transition active:scale-95",
+    "inline-flex h-10 max-w-full cursor-pointer items-center gap-x-1.5 rounded-full border px-4 text-sm font-medium transition active:scale-95",
     selected
-      ? "bg-primary-500 text-white active:bg-primary-400"
-      : outlined
-        ? "text-gray-700 outline -outline-offset-1 outline-gray-400 outline-dashed active:bg-gray-100"
-        : "bg-gray-100 text-gray-700 active:bg-gray-200",
+      ? "border-accent bg-accent text-on-accent"
+      : ["border-outline bg-surface active:bg-fill", outlined && "border-dashed"],
     className,
   ]}
 >
@@ -49,7 +48,7 @@
         e.stopPropagation();
         afterPress(onRemoveClick)?.();
       }}
-      class="-my-1.5 -mr-3 -ml-1 shrink-0 py-1.5 pr-3 pl-1"
+      class="-mr-4 -ml-1.5 flex h-full shrink-0 items-center pr-3 pl-1.5 text-lg"
     >
       <IconClose />
     </button>

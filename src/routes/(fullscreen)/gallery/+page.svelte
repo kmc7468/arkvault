@@ -104,7 +104,7 @@
     {/snippet}
     {#snippet placeholder()}
       <div class="flex h-full grow items-center justify-center">
-        <p class="text-gray-500">
+        <p class="text-muted">
           {#if isSyncing}
             사진 및 동영상을 불러오고 있어요.
           {:else if files.length === 0}

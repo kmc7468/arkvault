@@ -13,9 +13,8 @@
 <ActionModal
   bind:isOpen
   title="다른 디바이스에 이미 로그인되어 있어요."
-  cancelText="아니요"
   {oncancel}
-  confirmText="네"
+  confirmText="로그인"
   onConfirmClick={onLoginClick}
 >
   <p>다른 디바이스에서는 로그아웃하고, 이 디바이스에서 로그인할까요?</p>

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { ActionModal } from "#lib/ui/index.ts";
-  import { truncateString } from "#lib/utils/index.ts";
 
   interface Props {
     file: File | undefined;
@@ -17,11 +16,10 @@
   <ActionModal
     bind:isOpen
     {onbeforeclose}
-    title="'{truncateString(name)}' 파일이 있어요."
-    cancelText="아니요"
-    confirmText="업로드할게요"
+    title="{name} 파일이 이미 있어요"
+    confirmText="업로드"
     onConfirmClick={onUploadClick}
   >
-    <p>예전에 이미 업로드된 파일이에요. 그래도 업로드할까요?</p>
+    <p>예전에 업로드한 파일이에요. 그래도 업로드할까요?</p>
   </ActionModal>
 {/if}

@@ -79,14 +79,13 @@
   <RowVirtualizer
     count={rows.length}
     getItemKey={getRowKey}
-    estimateItemHeight={(index) => (rows[index]!.type === "files" ? estimateGridRowHeight() : 56)}
-    itemGap={4}
+    estimateItemHeight={(index) => (rows[index]!.type === "files" ? estimateGridRowHeight() : 64)}
     class="pb-18"
   >
     {#snippet item(index)}
       {@const row = rows[index]!}
       {#if row.type === "parent"}
-        <ActionEntryButton class="h-14" onclick={onParentClick}>
+        <ActionEntryButton onclick={onParentClick}>
           <DirectoryEntryLabel type="parent-directory" name=".." />
         </ActionEntryButton>
       {:else if row.type === "directory"}
@@ -125,6 +124,6 @@
   </RowVirtualizer>
 {:else}
   <div class="flex grow items-center justify-center">
-    <p class="text-gray-500">폴더가 비어 있어요.</p>
+    <p class="text-muted">폴더가 비어 있어요.</p>
   </div>
 {/if}

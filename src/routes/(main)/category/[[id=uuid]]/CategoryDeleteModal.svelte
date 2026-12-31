@@ -1,6 +1,5 @@
 <script lang="ts">
   import { ActionModal } from "#lib/ui/index.ts";
-  import { truncateString } from "#lib/utils/index.ts";
   import { useContext } from "./service.svelte.ts";
 
   interface Props {
@@ -16,9 +15,9 @@
   {@const { name } = context.selectedCategory}
   <ActionModal
     bind:isOpen
-    title="'{truncateString(name)}' 카테고리를 삭제할까요?"
-    cancelText="아니요"
-    confirmText="삭제할게요"
+    title="{name} 카테고리를 삭제할까요?"
+    confirmColor="danger"
+    confirmText="삭제"
     onConfirmClick={onDeleteClick}
   >
     <p>

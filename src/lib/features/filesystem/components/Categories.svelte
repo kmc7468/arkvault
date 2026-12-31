@@ -28,10 +28,9 @@
 </script>
 
 {#if categoriesWithName.length > 0}
-  <div class="space-y-1">
+  <div>
     {#each categoriesWithName as category (category.id)}
       <ActionEntryButton
-        class="h-12"
         onclick={() => onCategoryClick(category)}
         actionButtonIcon={categoryMenuIcon}
         onActionButtonClick={() => onCategoryMenuClick?.(category)}

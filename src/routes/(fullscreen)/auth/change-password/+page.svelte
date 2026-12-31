@@ -39,7 +39,7 @@
 
 <TopBar class="shrink-0" />
 <FullscreenDiv>
-  <TitledDiv class="pt-0!" titleClass="text-2xl!" childrenClass="flex flex-col gap-y-2">
+  <TitledDiv class="pt-0!" titleClass="text-2xl!" childrenClass="flex flex-col gap-y-4">
     {#snippet title()}
       기존 비밀번호와 새 비밀번호를 입력해 주세요.
     {/snippet}
@@ -47,9 +47,9 @@
       새 비밀번호는 8자 이상이어야 해요. 다른 사람들이 알 수 없도록 안전하게 설정해 주세요.
     {/snippet}
 
-    <TextInput bind:value={oldPassword} placeholder="기존 비밀번호" type="password" />
-    <TextInput bind:value={newPassword} placeholder="새 비밀번호" type="password" />
-    <TextInput bind:value={confirmPassword} placeholder="새 비밀번호 확인" type="password" />
+    <TextInput bind:value={oldPassword} label="기존 비밀번호" type="password" />
+    <TextInput bind:value={newPassword} label="새 비밀번호" type="password" />
+    <TextInput bind:value={confirmPassword} label="새 비밀번호 확인" type="password" />
   </TitledDiv>
   <BottomDiv>
     <Button onclick={changePassword} class="w-full">비밀번호 바꾸기</Button>

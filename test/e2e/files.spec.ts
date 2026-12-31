@@ -69,15 +69,15 @@ test("adds a favorite and removes it from the favorites page", async () => {
 
   await app.page.goto("/favorites");
   await expect(app.row(image.name)).toBeVisible();
-  const favoriteTitle = app.text(`'${image.name}' 파일을 즐겨찾기에서 해제할까요?`);
+  const favoriteTitle = app.text(`${image.name} 파일을 즐겨찾기에서 해제할까요?`);
   await app.row(image.name).locator("[data-action-button]").click();
   await expect(favoriteTitle).toBeVisible();
-  await app.text("아니요").click();
+  await app.confirm("취소");
   await expect(favoriteTitle).toBeHidden();
   await expect(app.row(image.name)).toBeVisible();
 
   await app.row(image.name).locator("[data-action-button]").click();
-  await app.text("해제할게요").click();
+  await app.confirm("해제");
   await expect(app.row(image.name)).toBeHidden();
 
   await app.page.goto("/directory");
@@ -113,15 +113,15 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
     await app.text("여행 카테고리에 추가하기").click();
     await expect(chip).toBeVisible();
     if (isRemoved) {
-      const title = app.text("'여행' 카테고리에서 제거할까요?");
+      const title = app.text("여행 카테고리에서 제거할까요?");
       await chip.locator("button").click();
       await expect(title).toBeVisible();
-      await app.text("아니요").click();
+      await app.confirm("취소");
       await expect(title).toBeHidden();
       await expect(chip).toBeVisible();
 
       await chip.locator("button").click();
-      await app.text("제거할게요").click();
+      await app.confirm("제거");
       await expect(chip).toBeHidden();
     }
   }
@@ -130,15 +130,15 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
   await app.row("여행").click();
   await page.waitForURL(/\/category\/[\da-f-]{36}/);
   await expect(app.row(image.name)).toBeVisible();
-  const title = app.text("'여행' 카테고리에서 제거할까요?");
+  const title = app.text("여행 카테고리에서 제거할까요?");
   await app.row(image.name).locator("[data-action-button]").click();
   await expect(title).toBeVisible();
-  await app.text("아니요").click();
+  await app.confirm("취소");
   await expect(title).toBeHidden();
   await expect(app.row(image.name)).toBeVisible();
 
   await app.row(image.name).locator("[data-action-button]").click();
-  await app.text("제거할게요").click();
+  await app.confirm("제거");
   await expect(app.row(image.name)).toBeHidden();
 
   await page.goto("/category");
@@ -150,7 +150,7 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
 
   await app.openMenu("여행 기록");
   await app.text("삭제하기").click();
-  await app.text("삭제할게요").click();
+  await app.confirm("삭제");
   await expect(app.row("여행 기록")).toBeHidden();
 });
 
@@ -234,7 +234,7 @@ test("deletes a file", async () => {
   await app.page.goto("/directory");
   await app.openMenu(large.name);
   await app.text("삭제하기").click();
-  await app.text("삭제할게요").click();
+  await app.confirm("삭제");
   await expect(app.row(large.name)).toBeHidden();
 
   await app.page.reload();
@@ -246,7 +246,7 @@ test("deletes a directory", async () => {
   await app.page.goto("/directory");
   await app.openMenu("보관함");
   await app.text("삭제하기").click();
-  await app.text("삭제할게요").click();
+  await app.confirm("삭제");
 
   await expect(app.row("보관함")).toBeHidden();
 });
@@ -283,11 +283,11 @@ test("keeps the screen on during uploads except while asking about duplicates", 
 
   try {
     await page.locator("input[type=file]").setInputFiles([image]);
-    await expect(app.text("업로드할게요")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeVisible();
     await expect.poll(getWakeLocks).toEqual({ acquired: 1, held: 0 });
 
     const request = page.waitForRequest("**/api/upload/*/chunks/*");
-    await app.text("업로드할게요").click();
+    await app.confirm("업로드");
     await request;
     expect(await getWakeLocks()).toEqual({ acquired: 2, held: 1 });
 

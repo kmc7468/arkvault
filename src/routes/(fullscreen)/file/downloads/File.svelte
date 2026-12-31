@@ -18,22 +18,22 @@
 </script>
 
 <div class="flex h-14 items-center gap-x-4 p-2">
-  <div class="shrink-0 text-lg text-gray-600">
+  <div class="shrink-0 text-lg text-muted">
     {#if state.status === "queued"}
       <IconPending />
     {:else if state.status === "downloading"}
       <IconCloudDownload />
     {:else if state.status === "completed"}
-      <IconCheckCircle class="text-green-500" />
+      <IconCheckCircle class="text-accent" />
     {:else if state.status === "error"}
-      <IconError class="text-red-500" />
+      <IconError class="text-danger" />
     {/if}
   </div>
   <div class="grow overflow-hidden">
     <p title={name} class="truncate font-medium">
       {name}
     </p>
-    <p class="text-xs text-gray-800">
+    <p class="text-xs text-content">
       {#if state.status === "queued"}
         대기 중
       {:else if state.status === "downloading"}

@@ -77,7 +77,7 @@
 </svelte:head>
 
 <FullscreenDiv>
-  <TitledDiv childrenClass="flex flex-col gap-y-2">
+  <TitledDiv childrenClass="flex flex-col gap-y-4">
     {#snippet title()}
       환영합니다!
     {/snippet}
@@ -85,10 +85,10 @@
       서비스를 이용하려면 로그인을 해야해요.
     {/snippet}
 
-    <TextInput bind:value={email} placeholder="이메일" />
-    <TextInput bind:value={password} placeholder="비밀번호" type="password" />
+    <TextInput bind:value={email} label="이메일" />
+    <TextInput bind:value={password} label="비밀번호" type="password" />
   </TitledDiv>
-  <BottomDiv class="flex flex-col items-center gap-y-2">
+  <BottomDiv class="flex flex-col items-center gap-y-4">
     <Button onclick={login} class="w-full">로그인</Button>
     <TextButton>계정이 없어요</TextButton>
   </BottomDiv>

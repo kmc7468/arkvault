@@ -93,12 +93,12 @@
 {#if info?.id !== "root"}
   <TopBar title={info?.name} />
 {/if}
-<div class="min-h-full bg-gray-100 pb-[5.5em]">
+<div class="min-h-full bg-sunken pb-[5.5em]">
   {#if info?.exists}
     <div class="space-y-4">
-      <div class="space-y-2 bg-white p-4">
+      <div class="space-y-2 bg-card py-4">
         {#if info.id !== "root"}
-          <p class="text-lg font-bold text-gray-800">하위 카테고리</p>
+          <p class="px-4 text-lg font-semibold">하위 카테고리</p>
         {/if}
         <SubCategories
           {info}
@@ -113,12 +113,12 @@
         />
       </div>
       {#if info.id !== "root"}
-        <div class="space-y-2 bg-white p-4">
-          <div>
-            <p class="text-lg font-bold text-gray-800">
+        <div class="space-y-2 bg-card py-4">
+          <div class="pr-1.5 pl-4">
+            <p class="text-lg font-semibold">
               파일{files.length > 0 ? ` (${files.length}개)` : ""}
             </p>
-            <div class="flex items-center justify-between text-gray-700">
+            <div class="flex items-center justify-between">
               <CheckBox
                 bind:checked={
                   () => info.isFileRecursive,
@@ -133,8 +133,7 @@
           <RowVirtualizer
             count={rows.length}
             getItemKey={(index) => (isGrid ? index : rows[index]![0]!.details.id)}
-            estimateItemHeight={() => (isGrid ? estimateGridRowHeight() : 48)}
-            itemGap={4}
+            estimateItemHeight={() => (isGrid ? estimateGridRowHeight() : 64)}
           >
             {#snippet item(index)}
               {@const row = rows[index]!}
@@ -158,7 +157,7 @@
               {/if}
             {/snippet}
             {#snippet placeholder()}
-              <p class="text-center text-gray-500">이 카테고리에 추가된 파일이 없어요.</p>
+              <p class="text-center text-muted">이 카테고리에 추가된 파일이 없어요.</p>
             {/snippet}
           </RowVirtualizer>
         </div>

@@ -1,30 +1,22 @@
 <script lang="ts">
   import type { Component, Snippet } from "svelte";
-  import type { ClassValue, SvelteHTMLElements } from "svelte/elements";
+  import type { SvelteHTMLElements } from "svelte/elements";
   import IconLabel from "../labels/IconLabel.svelte";
   import EntryButton from "./EntryButton.svelte";
 
   interface Props {
     children: Snippet;
-    class?: ClassValue;
     icon: Component<SvelteHTMLElements["svg"]>;
-    iconClass?: ClassValue;
     onclick?: () => void;
-    textClass?: ClassValue;
+    showChevron?: boolean;
+    subtext?: Snippet;
   }
 
-  let {
-    children,
-    class: className,
-    icon,
-    iconClass: iconClassName,
-    onclick,
-    textClass: textClassName,
-  }: Props = $props();
+  let { children, icon, onclick, showChevron, subtext }: Props = $props();
 </script>
 
-<EntryButton {onclick} class={className}>
-  <IconLabel {icon} class="h-full" iconClass={iconClassName} textClass={textClassName}>
+<EntryButton {onclick} {showChevron}>
+  <IconLabel {icon} {subtext}>
     {@render children()}
   </IconLabel>
 </EntryButton>

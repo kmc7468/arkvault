@@ -79,12 +79,12 @@
 </svelte:head>
 
 <TopBar title="캐시" />
-<FullscreenDiv class="bg-gray-100 px-0!">
+<FullscreenDiv class="bg-sunken px-0!">
   <div class="flex grow flex-col space-y-4">
-    <div class="space-y-2 bg-white p-4 pt-0!">
-      <p class="text-lg font-bold text-gray-800">용량 제한</p>
+    <div class="space-y-2 bg-card p-4 pt-0!">
+      <p class="text-lg font-bold text-content">용량 제한</p>
       <div class="space-y-4">
-        <p class="break-keep text-gray-800">
+        <p class="break-keep text-content">
           제한을 넘으면 읽은 지 오래된 파일의 캐시부터 삭제해요.
         </p>
         <div class="flex flex-wrap gap-2">
@@ -96,11 +96,11 @@
         </div>
       </div>
     </div>
-    <div class="flex grow flex-col space-y-2 bg-white p-4">
-      <p class="text-lg font-bold text-gray-800">캐시된 파일</p>
+    <div class="flex grow flex-col space-y-2 bg-card p-4">
+      <p class="text-lg font-bold text-content">캐시된 파일</p>
       {#if fileCache && fileCache.length > 0}
         <div class="space-y-4">
-          <div class="space-y-1 break-keep text-gray-800">
+          <div class="space-y-1 break-keep text-content">
             <p>
               {fileCache.length}개 파일이 캐시되어 {formatFileSize(fileCacheTotalSize)}를 사용하고
               있어요.
@@ -115,7 +115,7 @@
         </div>
       {:else}
         <div class="flex grow items-center justify-center">
-          <p class="text-gray-500">
+          <p class="text-muted">
             {#if fileCache}
               캐시된 파일이 없어요.
             {:else}

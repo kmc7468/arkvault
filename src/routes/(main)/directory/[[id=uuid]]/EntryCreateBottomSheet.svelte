@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { BottomSheet, IconEntryButton } from "#lib/ui/index.ts";
+  import { BottomSheet, MenuButton } from "#lib/ui/index.ts";
 
-  import IconCreateNewFolder from "~icons/material-symbols/create-new-folder";
-  import IconUploadFile from "~icons/material-symbols/upload-file";
+  import IconCreateNewFolder from "~icons/material-symbols/create-new-folder-outline-rounded";
+  import IconUpload from "~icons/material-symbols/upload-rounded";
 
   interface Props {
     isOpen: boolean;
@@ -13,21 +13,7 @@
   let { isOpen = $bindable(), onDirectoryCreateClick, onFileUploadClick }: Props = $props();
 </script>
 
-<BottomSheet bind:isOpen class="p-4">
-  <IconEntryButton
-    icon={IconCreateNewFolder}
-    onclick={onDirectoryCreateClick}
-    class="h-16 w-full"
-    iconClass="text-2xl! text-yellow-500"
-  >
-    폴더 만들기
-  </IconEntryButton>
-  <IconEntryButton
-    icon={IconUploadFile}
-    onclick={onFileUploadClick}
-    class="h-16 w-full"
-    iconClass="text-2xl! text-blue-400"
-  >
-    파일 업로드
-  </IconEntryButton>
+<BottomSheet bind:isOpen>
+  <MenuButton icon={IconCreateNewFolder} onclick={onDirectoryCreateClick}>폴더 만들기</MenuButton>
+  <MenuButton icon={IconUpload} onclick={onFileUploadClick}>파일 업로드</MenuButton>
 </BottomSheet>

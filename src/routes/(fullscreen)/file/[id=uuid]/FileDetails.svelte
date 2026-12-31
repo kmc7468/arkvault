@@ -69,7 +69,7 @@
   <div onclick={(e) => e.stopPropagation()}>
     <button
       onclick={() => (isMenuOpen = !isMenuOpen)}
-      class="w-full rounded-full p-1 text-2xl active:bg-black/4"
+      class="w-full rounded-full p-1 text-2xl active:bg-fill"
     >
       <IconMoreVert />
     </button>

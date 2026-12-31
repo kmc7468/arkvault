@@ -54,11 +54,11 @@ test.afterAll(async () => {
 test("asks before deleting caches because of a lower limit", async () => {
   const { page } = app;
   await page.goto("/settings/cache");
-  await expect(limitChip("16 GiB")).toHaveClass(/bg-primary-500/); // By default
+  await expect(limitChip("16 GiB")).toHaveAttribute("aria-pressed", "true"); // By default
 
   // Nothing to delete
   await limitChip("32 GiB").click();
-  await expect(limitChip("32 GiB")).toHaveClass(/bg-primary-500/);
+  await expect(limitChip("32 GiB")).toHaveAttribute("aria-pressed", "true");
 
   await putFakeCaches(1, 6 * GIB);
   await page.reload();
@@ -67,17 +67,17 @@ test("asks before deleting caches because of a lower limit", async () => {
   const title = app.text("용량 제한을 5 GiB로 바꿀까요?");
   await limitChip("5 GiB").click();
   await expect(title).toBeVisible();
-  await app.text("아니요").click();
+  await app.confirm("취소");
   await expect(title).toBeHidden();
-  await expect(limitChip("32 GiB")).toHaveClass(/bg-primary-500/);
+  await expect(limitChip("32 GiB")).toHaveAttribute("aria-pressed", "true");
   await expect(app.text("삭제된 파일")).toBeVisible();
 
   await limitChip("5 GiB").click();
-  await app.text("바꿀게요").click();
+  await app.confirm("바꾸기");
   await expect(app.text("캐시된 파일이 없어요.")).toBeVisible();
 
   await page.reload();
-  await expect(limitChip("5 GiB")).toHaveClass(/bg-primary-500/);
+  await expect(limitChip("5 GiB")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("deletes the least recently used cache beyond the limit", async () => {
@@ -271,11 +271,11 @@ test("stops deleting caches if the limit is raised in the meantime", async () =>
   const { page } = app;
   await app.setCacheLimit(Infinity);
   await page.goto("/settings/cache");
-  await expect(limitChip("무제한")).toHaveClass(/bg-primary-500/);
+  await expect(limitChip("무제한")).toHaveAttribute("aria-pressed", "true");
   await putFakeCaches(4000, 8 * MIB);
 
   await limitChip("5 GiB").click();
-  await app.text("바꿀게요").click();
+  await app.confirm("바꾸기");
   await limitChip("무제한").click();
   await page.evaluate(() => navigator.locks.request("file-cache-eviction", () => {}));
 

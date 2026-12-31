@@ -383,7 +383,7 @@
     >
       <div
         {@attach infoDrag.attach}
-        class="rounded-t-2xl bg-white"
+        class="rounded-t-4xl bg-raised [--backdrop:var(--color-raised)]"
         style:height="{(PICKER_HEIGHT / INFO_HEIGHT) * 100}%"
         style:transition={infoDrag.transition}
         style:transform="translateY(calc({infoDrag.offset}px - {isPickingCategory

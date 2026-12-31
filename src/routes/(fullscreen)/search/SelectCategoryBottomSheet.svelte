@@ -24,14 +24,10 @@
 
 {#if categoryInfo?.exists}
   <BottomSheet bind:isOpen class="flex flex-col">
-    <FullscreenDiv>
-      <SubCategories
-        class="py-4"
-        info={categoryInfo}
-        onSubCategoryClick={({ id }) => (categoryId = id)}
-      />
+    <FullscreenDiv class="px-0!">
+      <SubCategories info={categoryInfo} onSubCategoryClick={({ id }) => (categoryId = id)} />
       {#if categoryInfo.id !== "root"}
-        <BottomDiv>
+        <BottomDiv class="px-4 pt-2">
           <Button
             onclick={() => onSelectCategoryClick(categoryInfo as LocalCategoryInfo)}
             class="w-full"

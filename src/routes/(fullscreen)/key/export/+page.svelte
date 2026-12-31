@@ -73,7 +73,7 @@
       암호 키를 파일로 내보낼까요?
     {/snippet}
 
-    <div class="space-y-2 text-lg break-keep text-gray-800">
+    <div class="space-y-2 text-lg break-keep text-content">
       <p>
         모든 디바이스의 암호 키가 유실되면, 서버에 저장된 데이터를 영원히 복호화할 수 없게 돼요.
       </p>

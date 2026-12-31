@@ -10,7 +10,7 @@
 </script>
 
 {#if isFileDownloading(state.status)}
-  <div class="w-full rounded-xl bg-gray-100 p-3">
+  <div class="w-full rounded-xl bg-sunken p-3">
     <p class="font-medium">다운로드하는 중</p>
     <p class="text-xs">
       <TransferProgress progress={state.progress} rate={state.rate} />

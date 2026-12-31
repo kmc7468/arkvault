@@ -3,7 +3,7 @@
   const GAP = 8;
   const HORIZONTAL_PADDING = 32;
   const MAX_WIDTH = 768; // `AdaptiveDiv`
-  const LABEL_HEIGHT = 44;
+  const LABEL_HEIGHT = 48;
 
   export const splitIntoGridRows = <T,>(files: T[]) => {
     return Array.from({ length: Math.ceil(files.length / COLUMNS) }, (_, i) =>
@@ -28,7 +28,7 @@
 </script>
 
 <div
-  class="grid pb-1"
+  class="grid px-4 pb-2"
   style:grid-template-columns="repeat({COLUMNS}, minmax(0, 1fr))"
   style:column-gap="{GAP}px"
 >

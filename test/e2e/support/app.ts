@@ -73,14 +73,8 @@ export class App {
     return this.page.locator("[data-entry-container]", { hasText: name }).first();
   }
 
-  // Inputs are labeled by sibling elements instead of placeholders
   field(label: string) {
-    return this.page
-      .locator("div.relative", {
-        has: this.page.locator("label", { hasText: new RegExp(`^\\s*${label}\\s*$`) }),
-      })
-      .locator("input")
-      .last();
+    return this.page.getByLabel(label, { exact: true });
   }
 
   text(text: string) {
@@ -98,6 +92,11 @@ export class App {
 
   // Actions
 
+  // Clicks a button of the opened modal
+  async confirm(label: string) {
+    await this.page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
+  }
+
   async login() {
     await this.page.goto("/home");
     await this.page.waitForURL(/\/auth\/login/);
@@ -111,7 +110,7 @@ export class App {
     await this.text("새 암호 키 생성하기").click();
     await this.page.waitForURL(/\/key\/export/);
     await this.text("내보내지 않을래요").click();
-    await this.text("계속할게요").click();
+    await this.confirm("계속하기");
   }
 
   async signUp() {

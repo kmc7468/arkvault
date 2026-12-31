@@ -22,38 +22,24 @@
   <title>메뉴</title>
 </svelte:head>
 
-<div class="sticky top-0 bg-white px-6 py-4">
+<div class="sticky top-0 bg-surface p-4">
   <p class="font-semibold">{data.nickname}</p>
 </div>
-<div class="space-y-4 px-4 pb-4">
+<div class="space-y-4 pb-4">
   <div class="space-y-2">
-    <p class="font-semibold">설정</p>
-    <MenuEntryButton
-      onclick={() => goto("/settings/cache")}
-      icon={IconStorage}
-      iconColor="text-green-500"
-    >
+    <p class="px-4 font-semibold">설정</p>
+    <MenuEntryButton onclick={() => goto("/settings/cache")} icon={IconStorage}>
       캐시
     </MenuEntryButton>
-    <MenuEntryButton
-      onclick={() => goto("/settings/thumbnail")}
-      icon={IconImage}
-      iconColor="text-blue-500"
-    >
+    <MenuEntryButton onclick={() => goto("/settings/thumbnail")} icon={IconImage}>
       썸네일
     </MenuEntryButton>
   </div>
   <div class="space-y-2">
-    <p class="font-semibold">보안</p>
-    <MenuEntryButton
-      onclick={() => goto("/auth/change-password")}
-      icon={IconPassword}
-      iconColor="text-blue-500"
-    >
+    <p class="px-4 font-semibold">보안</p>
+    <MenuEntryButton onclick={() => goto("/auth/change-password")} icon={IconPassword}>
       비밀번호 바꾸기
     </MenuEntryButton>
-    <MenuEntryButton onclick={logout} icon={IconLogout} iconColor="text-red-500">
-      로그아웃
-    </MenuEntryButton>
+    <MenuEntryButton onclick={logout} icon={IconLogout}>로그아웃</MenuEntryButton>
   </div>
 </div>

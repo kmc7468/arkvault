@@ -25,7 +25,7 @@
       data-thumbnail={info.id}
     />
   {:else}
-    <div class="size-full bg-gray-100"></div>
+    <div class="size-full bg-fill"></div>
   {/if}
   <ThumbnailBadges {info} />
 </button>

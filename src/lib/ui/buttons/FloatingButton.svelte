@@ -18,7 +18,7 @@
     <button
       onclick={afterPress(onclick)}
       class={[
-        "pointer-events-auto absolute flex size-14 items-center justify-center rounded-full bg-gray-300 text-xl shadow-lg transition active:scale-95 active:bg-gray-400",
+        "pointer-events-auto absolute flex size-15 items-center justify-center rounded-full bg-accent text-3xl text-on-accent shadow-[0_8px_24px_rgb(8_30_28/0.28)] transition active:scale-95 active:brightness-90",
         className,
       ]}
     >

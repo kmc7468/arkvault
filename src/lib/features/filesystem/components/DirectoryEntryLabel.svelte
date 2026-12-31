@@ -1,18 +1,18 @@
 <script lang="ts">
   import type { ClassValue } from "svelte/elements";
-  import { IconLabel } from "#lib/ui/index.ts";
+  import { IconLabel, IconTile } from "#lib/ui/index.ts";
+  import { getFileIcon } from "./file-icon.ts";
 
-  import IconFolder from "~icons/material-symbols/folder";
-  import IconDriveFolderUpload from "~icons/material-symbols/drive-folder-upload";
-  import IconDraft from "~icons/material-symbols/draft";
-  import IconFavorite from "~icons/material-symbols/favorite";
+  import IconFolder from "~icons/material-symbols/folder-rounded";
+  import IconDriveFolderUpload from "~icons/material-symbols/drive-folder-upload-rounded";
+  import IconFavorite from "~icons/material-symbols/favorite-rounded";
 
   interface Props {
     class?: ClassValue;
+    contentType?: string;
     isFavorite?: boolean;
     name: string;
     subtext?: string;
-    textClass?: ClassValue;
     thumbnail?: string;
     thumbnailId?: string;
     type: "directory" | "parent-directory" | "file";
@@ -20,10 +20,10 @@
 
   let {
     class: className,
+    contentType,
     isFavorite = false,
     name,
     subtext,
-    textClass: textClassName,
     thumbnail,
     thumbnailId,
     type,
@@ -31,29 +31,27 @@
 </script>
 
 {#snippet iconSnippet()}
-  <div class="relative flex size-10 items-center justify-center text-xl">
+  <div class="relative size-11 shrink-0">
     {#if thumbnail}
       <img
         src={thumbnail}
         alt={name}
         loading="lazy"
-        class="aspect-square rounded-sm object-cover"
+        class="size-full rounded-lg object-cover"
         data-thumbnail={thumbnailId}
       />
     {:else if type === "directory"}
-      <IconFolder />
+      <IconTile icon={IconFolder} color="accent" />
     {:else if type === "parent-directory"}
-      <IconDriveFolderUpload class="text-yellow-500" />
+      <IconTile icon={IconDriveFolderUpload} color="accent" />
     {:else}
-      <IconDraft class="text-blue-400" />
+      <IconTile icon={getFileIcon(contentType)} />
     {/if}
     {#if isFavorite}
-      <div class={["absolute right-0 bottom-0", !thumbnail && "rounded-full bg-white p-0.5"]}>
-        <IconFavorite
-          class="text-xs text-red-500"
-          style="filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px white)"
-        />
-      </div>
+      <IconFavorite
+        class="absolute right-0.5 bottom-0.5 text-sm text-favorite"
+        style="filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px white)"
+      />
     {/if}
   </div>
 {/snippet}
@@ -62,11 +60,6 @@
   {subtext}
 {/snippet}
 
-<IconLabel
-  {iconSnippet}
-  subtext={subtext ? subtextSnippet : undefined}
-  class={className}
-  textClass={textClassName}
->
+<IconLabel {iconSnippet} subtext={subtext ? subtextSnippet : undefined} class={className}>
   {name}
 </IconLabel>

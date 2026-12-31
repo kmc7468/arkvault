@@ -33,9 +33,9 @@
     goto(id === "root" ? "/directory?from=file" : `/directory/${id}?from=file`);
 </script>
 
-<div class="flex flex-col text-black" style:height="{height}%">
+<div class="flex flex-col text-content" style:height="{height}%">
   <div class="flex shrink-0 justify-center py-3">
-    <div class="h-1 w-10 rounded-full bg-gray-300"></div>
+    <div class="h-1 w-10 rounded-full bg-outline"></div>
   </div>
   {#if info?.exists && isPickingCategory}
     <div class="flex grow flex-col overflow-y-auto overscroll-contain">
@@ -50,15 +50,15 @@
     <div class="grow space-y-5 overflow-y-auto overscroll-contain px-4 pb-4">
       <div class="space-y-2">
         <p class="font-semibold break-all">{info.name}</p>
-        <p class="flex items-center gap-x-2 text-sm text-gray-700">
-          <IconCalendar class="shrink-0 text-lg text-gray-600" />
+        <p class="flex items-center gap-x-2 text-sm text-muted">
+          <IconCalendar class="shrink-0 text-lg" />
           {formatDateTime(info.createdAt ?? info.lastModifiedAt)}
         </p>
         <button
           onclick={() => openDirectory(info.parentId)}
-          class="flex max-w-full items-center gap-x-2 rounded-lg text-sm text-gray-700 active:bg-gray-100"
+          class="flex max-w-full items-center gap-x-2 rounded-lg text-sm text-muted active:bg-fill"
         >
-          <IconFolder class="shrink-0 text-lg text-gray-600" />
+          <IconFolder class="shrink-0 text-lg" />
           <span class="truncate">
             {info.parentId === "root" ? "내 파일" : (directory.current?.name ?? "")}
           </span>

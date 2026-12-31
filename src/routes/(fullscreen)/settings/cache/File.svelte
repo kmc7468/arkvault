@@ -19,12 +19,12 @@
 
 <div class="flex h-14 items-center gap-x-4 p-2">
   {#if info.exists}
-    <div class="shrink-0 rounded-full bg-blue-100 p-1 text-xl">
-      <IconDraft class="text-blue-400" />
+    <div class="shrink-0 rounded-full bg-accent-soft p-1 text-xl">
+      <IconDraft class="text-accent" />
     </div>
   {:else}
-    <div class="shrink-0 rounded-full bg-red-100 p-1 text-xl">
-      <IconScanDelete class="text-red-400" />
+    <div class="shrink-0 rounded-full bg-danger-soft p-1 text-xl">
+      <IconScanDelete class="text-danger" />
     </div>
   {/if}
   <div class="grow overflow-hidden">
@@ -33,7 +33,7 @@
     {:else}
       <p class="font-medium">삭제된 파일</p>
     {/if}
-    <p class="text-xs text-gray-800">
+    <p class="text-xs text-content">
       읽음 {formatDate(index.lastRetrievedAt)} · {formatFileSize(index.size)}
       {#if !index.isComplete}
         · 일부
@@ -42,8 +42,8 @@
   </div>
   <button
     onclick={afterPress(() => onDeleteClick(index.fileId))}
-    class="shrink-0 rounded-full p-1 active:bg-gray-100"
+    class="shrink-0 rounded-full p-1 active:bg-fill"
   >
-    <IconDelete class="text-lg text-gray-600" />
+    <IconDelete class="text-lg text-muted" />
   </button>
 </div>

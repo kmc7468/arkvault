@@ -59,21 +59,21 @@
 </svelte:head>
 
 <TopBar title="썸네일" />
-<FullscreenDiv class="bg-gray-100 px-0!">
+<FullscreenDiv class="bg-sunken px-0!">
   <div class="flex grow flex-col space-y-4">
-    <div class="bg-white p-4 pt-0!">
-      <IconEntryButton icon={IconDelete} onclick={deleteAllFileThumbnailCaches} class="w-full">
+    <div class="bg-card">
+      <IconEntryButton icon={IconDelete} onclick={deleteAllFileThumbnailCaches} showChevron={false}>
         저장된 썸네일 모두 삭제하기
       </IconEntryButton>
     </div>
     {#if files.length > 0}
-      <div class="grow space-y-2 bg-white p-4">
-        <p class="text-lg font-bold text-gray-800">썸네일이 누락된 파일</p>
+      <div class="grow space-y-2 bg-card py-4">
+        <p class="px-4 text-lg font-semibold">썸네일이 누락된 파일</p>
         <div class="space-y-4">
-          <p class="break-keep text-gray-800">
+          <p class="px-4 break-keep text-muted">
             {files.length}개 파일의 썸네일이 존재하지 않아요.
           </p>
-          <div class="space-y-2">
+          <div>
             {#each files as { info, status } (info.id)}
               {#if info.exists}
                 <FileEntry
@@ -85,7 +85,6 @@
                     ? {
                         icon: IconCamera,
                         onclick: () => requestThumbnailGeneration(info),
-                        class: "text-gray-800",
                       }
                     : undefined}
                 />
@@ -97,7 +96,7 @@
     {/if}
   </div>
   {#if files.length > 0}
-    <BottomDiv class="px-4">
+    <BottomDiv class="px-4 pt-2">
       <Button onclick={generateAllThumbnails} class="w-full">모두 썸네일 생성하기</Button>
     </BottomDiv>
   {/if}

@@ -16,11 +16,6 @@
   let { action, info, onclick }: Props = $props();
 </script>
 
-<ActionEntryButton
-  class="h-14"
-  {onclick}
-  actionButtonIcon={action?.icon}
-  onActionButtonClick={action?.onclick}
->
+<ActionEntryButton {onclick} actionButtonIcon={action?.icon} onActionButtonClick={action?.onclick}>
   <DirectoryEntryLabel type="directory" name={info.name} isFavorite={info.isFavorite} />
 </ActionEntryButton>

@@ -679,7 +679,7 @@ test("grows from the thumbnails of other lists as well", async () => {
     await drag([[200, 300]], [[200, 500]]);
     await page.waitForURL(url);
     await expect(media).toHaveCount(0);
-    expect((await takeWidths()).at(-1)).toBeCloseTo(40, 0);
+    expect((await takeWidths()).at(-1)).toBeCloseTo(44, 0);
     await expect(thumbnail).toBeVisible();
   };
 
