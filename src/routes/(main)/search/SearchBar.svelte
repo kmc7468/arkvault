@@ -8,7 +8,7 @@
   let { value = $bindable() }: Props = $props();
 </script>
 
-<label class="mx-3 flex h-13 shrink-0 items-center gap-x-3.5 rounded-full bg-fill px-4">
+<label class="mx-3 flex h-13 shrink-0 items-center gap-x-3 rounded-full bg-fill pr-5 pl-4">
   <IconSearch class="shrink-0 text-2xl text-muted" />
   <input
     bind:value

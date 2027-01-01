@@ -7,7 +7,10 @@
   --color-raised: light-dark(#ffffff, #1f2827); /* Sheets and modals */
   --color-fill: light-dark(#edf2f1, #27322f);
   --color-outline: light-dark(#dde4e3, #2f3a38);
-  --color-scrim: rgb(8 20 19 / 0.52);
+  --color-scrim: light-dark(rgb(8 20 19 / 0.4), rgb(8 20 19 / 0.52));
+  --color-glass: light-dark(rgb(255 255 255 / 0.76), rgb(30 42 40 / 0.72));
+  --color-glass-strong: light-dark(rgb(255 255 255 / 0.84), rgb(31 40 39 / 0.84));
+  --color-glass-fill: light-dark(rgb(20 32 31 / 0.08), rgb(255 255 255 / 0.1));
 
   --color-content: light-dark(#14201f, #e7edec);
   --color-muted: light-dark(#53615f, #a0aeac);
@@ -84,11 +87,17 @@
 
 @utility glass {
   border: 1px solid light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14));
-  background: light-dark(rgb(255 255 255 / 0.76), rgb(30 42 40 / 0.72));
+  background: var(--glass, var(--color-glass));
   box-shadow:
     0 8px 28px light-dark(rgb(8 30 28 / 0.16), rgb(0 0 0 / 0.4)),
     0 0 0 1px light-dark(rgb(20 32 31 / 0.06), transparent);
   backdrop-filter: blur(24px) saturate(1.6);
+}
+
+/* Dimmed texts are still readable over dark photos. Don't make it more transparent */
+@utility glass-strong {
+  --glass: var(--color-glass-strong);
+  --color-fill: var(--color-glass-fill);
 }
 
 @utility scrollbar-none {

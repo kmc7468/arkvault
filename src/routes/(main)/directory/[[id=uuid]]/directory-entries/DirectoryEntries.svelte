@@ -80,7 +80,7 @@
     count={rows.length}
     getItemKey={getRowKey}
     estimateItemHeight={(index) => (rows[index]!.type === "files" ? estimateGridRowHeight() : 64)}
-    class="pb-18"
+    class="pb-16"
   >
     {#snippet item(index)}
       {@const row = rows[index]!}

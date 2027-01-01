@@ -20,7 +20,7 @@
 <BottomSheet bind:isOpen class="flex flex-col">
   <FullscreenDiv>
     <div class="space-y-6 pt-2 pb-6">
-      <p class="text-lg font-semibold">이 장면을 썸네일로 설정할까요?</p>
+      <h2 class="text-lg font-semibold">이 장면을 썸네일로 설정할까요?</h2>
       <div class="flex items-center justify-center gap-x-4">
         {#snippet preview(url: string | undefined, label: string)}
           <div class="space-y-2 text-center">

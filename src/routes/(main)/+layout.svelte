@@ -6,7 +6,8 @@
   let { children } = $props();
 </script>
 
-<AdaptiveDiv class="flex min-h-svh flex-col pb-24.5">
+<!-- Not `svh`, as browsers hide their toolbars only if the page can be scrolled -->
+<AdaptiveDiv class="flex min-h-screen flex-col pb-24.5">
   {@render children()}
 </AdaptiveDiv>
 <BottomBar />

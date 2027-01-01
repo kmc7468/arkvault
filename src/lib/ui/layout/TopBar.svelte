@@ -13,6 +13,13 @@
     title?: string;
   }
 
+  // Blurred less and less towards the bottom, not to show where the band ends
+  const BLURS = [
+    { radius: 3, start: 44, end: 84 },
+    { radius: 6, start: 32, end: 76 },
+    { radius: 12, start: 20, end: 68 },
+  ];
+
   let {
     children,
     hasLargeTitle = false,
@@ -31,14 +38,24 @@
 
 <div class="pointer-events-none fixed inset-x-0 top-0 z-10">
   <AdaptiveDiv class="relative h-18">
-    <div data-band class="absolute inset-x-0 top-0 h-28"></div>
+    {#each BLURS as { radius, start, end } (radius)}
+      <div
+        data-band
+        style:--start="{start}px"
+        style:--end="{end}px"
+        style:backdrop-filter="blur({radius}px)"
+      ></div>
+    {/each}
+    <div data-band data-veil style:--start="26px" style:--end="84px"></div>
     {#if title}
       <div
         class="absolute inset-x-29 inset-y-0 flex items-center justify-center"
         data-compact-title={hasLargeTitle || undefined}
         aria-hidden={hasLargeTitle}
       >
-        <p class="truncate text-lg font-semibold">{title}</p>
+        <svelte:element this={hasLargeTitle ? "p" : "h1"} class="truncate text-lg font-semibold">
+          {title}
+        </svelte:element>
       </div>
     {/if}
     <div class="absolute inset-x-3 top-3 flex justify-between">
@@ -63,15 +80,29 @@
 </div>
 
 <style>
+  /* Fades out along a smooth curve */
   [data-band] {
-    background: linear-gradient(
+    --length: calc(var(--end) - var(--start));
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--end);
+    mask-image: linear-gradient(
       to bottom,
-      color-mix(in srgb, var(--backdrop) 82%, transparent),
-      color-mix(in srgb, var(--backdrop) 70%, transparent) 60%,
-      transparent
+      black var(--start),
+      rgb(0 0 0 / 0.94) calc(var(--start) + var(--length) * 0.2),
+      rgb(0 0 0 / 0.84) calc(var(--start) + var(--length) * 0.3),
+      rgb(0 0 0 / 0.68) calc(var(--start) + var(--length) * 0.4),
+      rgb(0 0 0 / 0.5) calc(var(--start) + var(--length) * 0.5),
+      rgb(0 0 0 / 0.32) calc(var(--start) + var(--length) * 0.6),
+      rgb(0 0 0 / 0.16) calc(var(--start) + var(--length) * 0.7),
+      rgb(0 0 0 / 0.06) calc(var(--start) + var(--length) * 0.8),
+      transparent var(--end)
     );
-    backdrop-filter: blur(20px);
-    mask-image: linear-gradient(to bottom, black 60%, transparent);
+  }
+
+  /* The title is still readable over dark photos. Don't make it more transparent */
+  [data-veil] {
+    background: color-mix(in srgb, var(--backdrop) 72%, transparent);
   }
 
   /* Invisible unless the page is scrolled */

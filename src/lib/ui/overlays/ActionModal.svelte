@@ -50,7 +50,7 @@
 
 <Modal bind:isOpen onclose={cancelAction} class="space-y-5">
   <div class="space-y-1.5 break-keep text-muted">
-    <p class="text-lg font-semibold wrap-anywhere text-content">{title}</p>
+    <h2 class="text-lg font-semibold wrap-anywhere text-content">{title}</h2>
     {@render children()}
   </div>
   <div class="flex gap-x-2">

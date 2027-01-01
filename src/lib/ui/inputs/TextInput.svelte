@@ -18,9 +18,10 @@
   }: Props = $props();
 </script>
 
+<!-- The texts are aligned with the value, which is inset by the round ends of the input -->
 <div class={["space-y-1.5 text-sm text-muted", className]}>
   <label class="block space-y-1.5 leading-4 font-medium">
-    <span class="block">{label}</span>
+    <span class="block px-5.25">{label}</span>
     <input
       bind:value
       {type}
@@ -28,6 +29,6 @@
     />
   </label>
   {#if description}
-    <p>{description}</p>
+    <p class="px-5.25">{description}</p>
   {/if}
 </div>

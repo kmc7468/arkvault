@@ -110,6 +110,7 @@
 
 <FloatingButton
   icon={IconAdd}
+  label="추가"
   onclick={() => {
     overlays.open("entryCreate");
   }}

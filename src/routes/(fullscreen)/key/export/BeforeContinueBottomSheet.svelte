@@ -13,7 +13,7 @@
 <BottomSheet bind:isOpen>
   <div class="space-y-5 px-4 pt-2 break-keep">
     <div class="space-y-1.5">
-      <p class="text-lg font-semibold">키 파일이 잘 저장됐나요?</p>
+      <h2 class="text-lg font-semibold">키 파일이 잘 저장됐나요?</h2>
       <p class="text-muted">
         키 파일은 이 화면에서만 저장할 수 있어요. 파일이 있는지 다시 한번 확인해 주세요.
       </p>
