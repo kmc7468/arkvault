@@ -69,6 +69,28 @@ export const lockCategory = async (trx: Tx, userId: Uuid, categoryId: Uuid) => {
   return !!category;
 };
 
+// Returns the IDs of those which exist
+export const lockCategories = async (trx: Tx, userId: Uuid, categoryIds: Uuid[]) => {
+  const categories = await trx
+    .selectFrom("category")
+    .select("id")
+    .where("id", "=", (eb) => eb.fn.any(eb.val(categoryIds)))
+    .where("user_id", "=", userId)
+    .orderBy("id")
+    .forShare()
+    .execute();
+  return categories.map(({ id }) => id);
+};
+
+export const getAllCategories = async (executor: Executor, userId: Uuid) => {
+  const categories = await executor
+    .selectFrom("category")
+    .selectAll()
+    .where("user_id", "=", userId)
+    .execute();
+  return categories.map(toCategory);
+};
+
 export const getAllCategoriesByParent = async (
   executor: Executor,
   userId: Uuid,

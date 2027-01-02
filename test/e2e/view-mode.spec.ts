@@ -96,9 +96,7 @@ test("displays a file being uploaded among thumbnails", async () => {
 test("displays files of a category in the same view mode", async () => {
   const { page } = app;
   await page.goto("/collections");
-  await app.text("새 카테고리").click();
-  await app.field("카테고리 이름").fill("여행");
-  await app.text("만들기").click();
+  await app.createCategory("여행");
   await expect(app.row("여행")).toBeVisible();
 
   const { rows } = await app.db.query<{ id: Uuid }>(
@@ -106,17 +104,14 @@ test("displays files of a category in the same view mode", async () => {
     [app.email],
   );
   const fileIds = await app.getFileIds();
-  for (const { mimeType } of [image, video]) {
-    await app.mutate("category.addFile", { id: rows[0]!.id, file: fileIds.get(mimeType)! });
-  }
+  await app.mutate("category.updateFiles", {
+    files: [image, video].map(({ mimeType }) => fileIds.get(mimeType)!),
+    add: [rows[0]!.id],
+  });
 
   await app.row("여행").click();
   await expectGrid(image.name);
   await expectGrid(video.name);
-
-  await app.row(image.name).locator("[data-action-button]").click();
-  await app.confirm("제거");
-  await expect(app.row(image.name)).toBeHidden();
 
   await listButton().click();
   await expectList(video.name);
@@ -135,10 +130,6 @@ test("displays favorites in the same view mode", async () => {
   await expectList(image.name);
   await gridButton().click();
   await expectGrid(image.name);
-
-  await app.row(image.name).locator("[data-action-button]").click();
-  await app.confirm("해제");
-  await expect(app.row(image.name)).toBeHidden();
 });
 
 test("displays search results in the same view mode", async () => {

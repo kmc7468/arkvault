@@ -1,4 +1,4 @@
-import type { Insertable } from "kysely";
+import { sql, type Insertable } from "kysely";
 import type { Executor } from "../executor.ts";
 import type {
   CategoryLogTable,
@@ -21,6 +21,38 @@ export const appendFileLog = async (executor: Executor, log: NewLog<FileLogTable
   await executor
     .insertInto("file_log")
     .values({ ...log, timestamp: new Date() })
+    .execute();
+};
+
+export const appendFileCategoryLogs = async (
+  executor: Executor,
+  action: "add-to-category" | "remove-from-category",
+  changes: { fileId: Uuid; categoryId: Uuid }[],
+) => {
+  if (changes.length === 0) return;
+
+  const fileIds = changes.map(({ fileId }) => fileId);
+  const categoryIds = changes.map(({ categoryId }) => categoryId);
+  await executor
+    .insertInto("file_log")
+    .columns(["file_id", "category_id", "timestamp", "action"])
+    .expression((eb) =>
+      eb
+        .selectFrom(
+          sql<{
+            file_id: Uuid;
+            category_id: Uuid;
+          }>`unnest(${fileIds}::uuid[], ${categoryIds}::uuid[])`.as<"c">(
+            sql`c(file_id, category_id)`,
+          ),
+        )
+        .select([
+          "c.file_id",
+          "c.category_id",
+          eb.val(new Date()).as("timestamp"),
+          eb.val(action).as("action"),
+        ]),
+    )
     .execute();
 };
 

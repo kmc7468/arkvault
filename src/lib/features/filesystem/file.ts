@@ -138,6 +138,10 @@ export const invalidateFile = (id: Uuid) => {
   cache.invalidate(id);
 };
 
+export const bulkInvalidateFiles = (ids: Uuid[]) => {
+  cache.bulkInvalidate(ids);
+};
+
 export const renameFile = async (
   file: { id: Uuid; parentId: DirectoryId; dataKey?: DataKey },
   newName: string,

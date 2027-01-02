@@ -77,7 +77,11 @@
   </Card>
   <Card title="카테고리">
     {#snippet action()}
-      <TextButton size="sm" icon={IconAdd} onclick={() => categoryOverlays?.openCreateModal()}>
+      <TextButton
+        size="sm"
+        icon={IconAdd}
+        onclick={() => categoryOverlays?.openCreateModal("root")}
+      >
         새 카테고리
       </TextButton>
     {/snippet}
@@ -97,4 +101,4 @@
   </Card>
 </div>
 
-<CategoryOverlays bind:this={categoryOverlays} parentId="root" />
+<CategoryOverlays bind:this={categoryOverlays} />

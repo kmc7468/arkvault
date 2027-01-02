@@ -7,6 +7,7 @@
 
   import IconFavorite from "~icons/material-symbols/favorite-rounded";
   import IconFavoriteBorder from "~icons/material-symbols/favorite-outline-rounded";
+  import IconLabelOutline from "~icons/material-symbols/label-outline-rounded";
   import IconDownload from "~icons/material-symbols/download-rounded";
   import IconOfflinePin from "~icons/material-symbols/offline-pin-outline-rounded";
   import IconOfflinePinOff from "~icons/material-symbols/offline-pin-off-outline-rounded";
@@ -17,6 +18,7 @@
     entry: Entry | undefined;
     isOpen: boolean;
     onCacheClick: () => void;
+    onCategoryClick: () => void;
     onDeleteClick: () => void;
     onDownloadClick: () => void;
     onFavoriteClick: () => void;
@@ -28,6 +30,7 @@
     entry,
     isOpen = $bindable(),
     onCacheClick,
+    onCategoryClick,
     onDeleteClick,
     onDownloadClick,
     onFavoriteClick,
@@ -59,6 +62,7 @@
       {isFavorite ? "즐겨찾기에서 빼기" : "즐겨찾기"}
     </MenuButton>
     {#if file}
+      <MenuButton icon={IconLabelOutline} onclick={onCategoryClick}>카테고리</MenuButton>
       <MenuButton icon={IconDownload} onclick={onDownloadClick}>다운로드</MenuButton>
     {/if}
     {#if onUncacheClick}

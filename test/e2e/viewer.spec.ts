@@ -306,23 +306,16 @@ test("opens the information right after a tap on the image", async () => {
   await expect(app.page.locator("[data-viewer-info]")).toBeVisible();
 });
 
-test("picks a category inside the information", async () => {
+test("creates and adds a category from the information", async () => {
   const { page } = app;
   const panel = page.locator("[data-viewer-info]");
   await app.openFile("1.png");
   await app.viewerButton(2).click();
   await panel.getByText("+ 추가", { exact: true }).click();
 
-  await panel.getByText("카테고리 추가하기", { exact: true }).click();
-  await app.field("카테고리 이름").fill("여행");
-  await app.text("만들기").click();
-  await panel.locator("[data-entry-container]", { hasText: "여행" }).click();
-  await expect(panel.getByText("여행 카테고리에 추가하기")).toBeVisible();
-
-  await panel.locator("button").first().click(); // Back to the root
-  await expect(panel.getByText("카테고리 선택")).toBeVisible();
-  await panel.locator("[data-entry-container]", { hasText: "여행" }).click();
-  await panel.getByText("여행 카테고리에 추가하기").click();
+  await app.createCategory("여행");
+  await expect(app.categoryOption("여행")).toBeChecked();
+  await app.text("완료").click();
   await expect(panel.locator("div.flex-wrap > div", { hasText: "여행" })).toBeVisible();
 });
 

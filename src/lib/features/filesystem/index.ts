@@ -1,4 +1,5 @@
 export * from "./category.ts";
+export * from "./category-tree.ts";
 export * from "./content.ts";
 export * from "./directory.ts";
 export * from "./entry.ts";

@@ -3,6 +3,7 @@
 
   export interface SelectedCategory {
     id: Uuid;
+    parentId: CategoryId;
     dataKey?: DataKey;
     name: string;
   }

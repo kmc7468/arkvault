@@ -12,15 +12,20 @@
   import CategoryMenuBottomSheet from "./CategoryMenuBottomSheet.svelte";
 
   interface Props {
-    parentId: CategoryId; // Of the created or selected category
+    onDelete?: (category: SelectedCategory) => void;
   }
 
-  let { parentId }: Props = $props();
+  let { onDelete }: Props = $props();
 
   const overlays = new OverlayGroup<"create" | "menu" | "rename" | "delete">();
   let selectedCategory: SelectedCategory | undefined = $state.raw();
 
-  export const openCreateModal = () => overlays.open("create");
+  let parentId: CategoryId = $state("root"); // Of the category being created
+
+  export const openCreateModal = (newParentId: CategoryId) => {
+    parentId = newParentId;
+    overlays.open("create");
+  };
 
   export const openMenu = (category: SelectedCategory) => {
     selectedCategory = category;
@@ -36,6 +41,7 @@
 <CategoryMenuBottomSheet
   bind:isOpen={overlays.getter("menu"), overlays.setter("menu")}
   category={selectedCategory}
+  onCreateClick={() => openCreateModal(selectedCategory!.id)}
   onRenameClick={() => overlays.open("rename")}
   onDeleteClick={() => overlays.open("delete")}
 />
@@ -43,17 +49,19 @@
   bind:isOpen={overlays.getter("rename"), overlays.setter("rename")}
   originalName={selectedCategory?.name}
   onRenameClick={(newName: string) =>
-    tryAction(
-      () => renameCategory({ ...selectedCategory!, parentId }, newName),
-      "이름을 바꾸지 못했어요.",
-    )}
+    tryAction(() => renameCategory(selectedCategory!, newName), "이름을 바꾸지 못했어요.")}
 />
 <CategoryDeleteModal
   bind:isOpen={overlays.getter("delete"), overlays.setter("delete")}
   category={selectedCategory}
-  onDeleteClick={() =>
-    tryAction(
-      () => deleteCategory({ ...selectedCategory!, parentId }),
+  onDeleteClick={async () => {
+    const isDeleted = await tryAction(
+      () => deleteCategory(selectedCategory!),
       "카테고리를 삭제하지 못했어요.",
-    )}
+    );
+    if (isDeleted) {
+      onDelete?.(selectedCategory!);
+    }
+    return isDeleted;
+  }}
 />

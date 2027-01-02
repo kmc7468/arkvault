@@ -6,12 +6,10 @@
   import { getFileDownloadState, isFileDownloading } from "#lib/client/transfer/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
   import {
-    CategoryCreateModal,
-    CategoryRemoveModal,
+    CategoryAssignBottomSheet,
     FileMenu,
   } from "#lib/features/filesystem/components/index.ts";
   import {
-    createCategory,
     getDirectoryId,
     getRenditionState,
     setFileFavorite,
@@ -60,7 +58,6 @@
 
   // Percentages of the screen
   const INFO_HEIGHT = 45;
-  const PICKER_HEIGHT = 65;
   const RENDERED_SLIDES = 2; // On each side
   const URL_UPDATE_DELAY = 300;
   const CHROME_HIDE_DELAY = 1500; // During playback
@@ -90,11 +87,9 @@
   let dragOffset = $state(0);
   let isDragging = $state(false);
   let dragMotion: Motion = $state.raw(MOVE);
-  const overlays = new OverlayGroup<"categoryCreate" | "categoryRemove" | "thumbnail">();
+  const overlays = new OverlayGroup<"category" | "thumbnail">();
 
-  let isPickingCategory = $state(false);
-  let parentCategoryId: CategoryId = $state("root");
-  let removingCategory: FileInfo["categories"][number] | undefined = $state.raw();
+  let assignedFileIds: Uuid[] = $state.raw([]);
   const infoDrag = new DragToClose((velocity) => closeInfo(velocity));
   let infoMotion = MOVE;
   let finishDrop: (() => void) | undefined;
@@ -228,12 +223,6 @@
     void isInfoOpen;
     // Slides are also updated by their effects
     void tick().then(() => previousLayout && animateLayout(previousLayout, infoMotion));
-  });
-
-  $effect(() => {
-    void currentId;
-    void isInfoOpen;
-    isPickingCategory = false;
   });
 
   $effect(() => {
@@ -383,25 +372,15 @@
     >
       <div
         {@attach infoDrag.attach}
-        class="rounded-t-4xl bg-raised [--backdrop:var(--color-raised)]"
-        style:height="{(PICKER_HEIGHT / INFO_HEIGHT) * 100}%"
+        class="h-full rounded-t-4xl bg-raised [--backdrop:var(--color-raised)]"
         style:transition={infoDrag.transition}
-        style:transform="translateY(calc({infoDrag.offset}px - {isPickingCategory
-          ? (1 - INFO_HEIGHT / PICKER_HEIGHT) * 100
-          : 0}%))"
+        style:transform="translateY({infoDrag.offset}px)"
       >
-        <!-- The bottom is outside the screen unless a category is being picked -->
         <InfoPanel
-          height={isPickingCategory ? 100 : (INFO_HEIGHT / PICKER_HEIGHT) * 100}
           {info}
-          bind:isPickingCategory
-          onCategoryCreateClick={(parentId) => {
-            parentCategoryId = parentId;
-            overlays.open("categoryCreate");
-          }}
-          onCategoryRemoveClick={(category) => {
-            removingCategory = category;
-            overlays.open("categoryRemove");
+          onCategoryAddClick={() => {
+            assignedFileIds = [currentId];
+            overlays.open("category");
           }}
         />
       </div>
@@ -462,15 +441,9 @@
   {/if}
 </div>
 
-<CategoryCreateModal
-  bind:isOpen={overlays.getter("categoryCreate"), overlays.setter("categoryCreate")}
-  onCreateClick={(name: string) =>
-    tryAction(() => createCategory(parentCategoryId, name), "카테고리를 만들지 못했어요.")}
-/>
-<CategoryRemoveModal
-  bind:isOpen={overlays.getter("categoryRemove"), overlays.setter("categoryRemove")}
-  category={removingCategory}
-  fileId={currentId}
+<CategoryAssignBottomSheet
+  bind:isOpen={overlays.getter("category"), overlays.setter("category")}
+  fileIds={assignedFileIds}
 />
 {#if info?.exists}
   <ThumbnailBottomSheet

@@ -11,10 +11,10 @@
     type MaybeDirectoryInfo,
   } from "#lib/features/filesystem/index.ts";
   import { search, type SearchFilter, type SearchResult } from "#lib/features/search/index.ts";
-  import { Chip, EmptyState } from "#lib/ui/index.ts";
+  import { Chip, EmptyState, SearchInput } from "#lib/ui/index.ts";
   import { searchString } from "#lib/utils/index.ts";
   import TabTopBar from "../TabTopBar.svelte";
-  import SearchBar from "./SearchBar.svelte";
+
   import SelectCategoryBottomSheet from "./SelectCategoryBottomSheet.svelte";
 
   import IconSearchOff from "~icons/material-symbols/search-off-rounded";
@@ -184,7 +184,12 @@
 </svelte:head>
 
 <TabTopBar title="검색" />
-<SearchBar bind:value={filters.name} />
+<SearchInput
+  bind:value={filters.name}
+  label="검색어"
+  placeholder="이름이나 초성으로 찾기"
+  class="mx-3"
+/>
 <div class="flex grow flex-col">
   <div class="flex grow flex-col space-y-4">
     <div class="px-4 pt-3">

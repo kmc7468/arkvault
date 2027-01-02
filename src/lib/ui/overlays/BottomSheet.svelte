@@ -9,11 +9,19 @@
     children: Snippet;
     class?: ClassValue;
     isOpen: boolean;
+    isTall?: boolean; // Keeps the height regardless of the content
     onclose?: () => void;
     title?: string;
   }
 
-  let { children, class: className, isOpen = $bindable(), onclose, title }: Props = $props();
+  let {
+    children,
+    class: className,
+    isOpen = $bindable(),
+    isTall = false,
+    onclose,
+    title,
+  }: Props = $props();
 
   const close = () => {
     if (onclose) {
@@ -42,7 +50,10 @@
       >
         <div
           {@attach drag.attach}
-          class="flex max-h-[80dvh] flex-col overflow-hidden rounded-4xl bg-raised pt-3 pb-4 [--backdrop:var(--color-raised)]"
+          class={[
+            "flex max-h-[80dvh] flex-col overflow-hidden rounded-4xl bg-raised pt-3 pb-4 [--backdrop:var(--color-raised)]",
+            isTall && "h-165",
+          ]}
           style:transition={drag.transition}
           style:transform="translateY({drag.offset}px)"
         >

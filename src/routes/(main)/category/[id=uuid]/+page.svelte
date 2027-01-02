@@ -2,9 +2,9 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import {
+    Categories,
     CategoryOverlays,
     EntryList,
-    SubCategories,
   } from "#lib/features/filesystem/components/index.ts";
   import {
     invalidateCategory,
@@ -12,22 +12,39 @@
     useCategory,
     type LocalCategoryInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { CheckBox, TopBar } from "#lib/ui/index.ts";
+  import { EmptyState, IconButton, Switch, TextButton, TopBar } from "#lib/ui/index.ts";
+  import { sortEntries } from "#lib/utils/index.ts";
 
+  import IconAdd from "~icons/material-symbols/add-rounded";
+  import IconKeyboardArrowDown from "~icons/material-symbols/keyboard-arrow-down-rounded";
+  import IconLabelOutline from "~icons/material-symbols/label-outline-rounded";
   import IconMoreVert from "~icons/material-symbols/more-vert";
+
+  const MAX_COLLAPSED = 3;
 
   let { data } = $props();
 
   const category = useCategory(() => data.id);
   let info = $derived(category.current);
 
+  let subCategories = $derived(sortEntries([...(info?.subCategories ?? [])]));
   let categoryOverlays: CategoryOverlays | undefined = $state();
 
   let files = $derived(
     info?.files?.filter(({ isRecursive }) => info.isFileRecursive || !isRecursive) ?? [],
   );
 
+  // Not to push the files out of the screen
+  let isCollapsible = $derived(files.length > 0 && subCategories.length > MAX_COLLAPSED);
+  let isExpanded = $state(false);
+  let isCollapsed = $derived(isCollapsible && !isExpanded);
+
   let isViewerOpen = $derived(!!page.shallow);
+
+  $effect.pre(() => {
+    void data.id;
+    isExpanded = false;
+  });
 
   // Files can be changed in the viewer
   $effect(() => {
@@ -42,42 +59,77 @@
   <title>카테고리</title>
 </svelte:head>
 
-<TopBar title={info?.name} />
-{#if info?.exists && info.id !== "root"}
-  <div class="space-y-4">
-    <div>
-      <p class="px-4 pb-1 text-lg font-semibold">하위 카테고리</p>
-      <SubCategories
-        {info}
-        onSubCategoryClick={({ id }) => goto(`/category/${id}`)}
-        onSubCategoryCreateClick={() => categoryOverlays?.openCreateModal()}
-        subCategoryCreatePosition="bottom"
-        onSubCategoryMenuClick={(subCategory) => categoryOverlays?.openMenu(subCategory)}
-        subCategoryMenuIcon={IconMoreVert}
+<div class="flex grow flex-col">
+  <TopBar title={info?.name}>
+    {#if info?.exists && info.id !== "root"}
+      <IconButton
+        icon={IconMoreVert}
+        label="더보기"
+        onclick={() => categoryOverlays?.openMenu(info as LocalCategoryInfo)}
       />
-    </div>
-    <div>
-      <div class="pr-1.5 pl-4">
-        <CheckBox
-          bind:checked={
-            () => info.isFileRecursive,
-            (value) => setCategoryFileRecursive(info as LocalCategoryInfo, value)
-          }
-        >
-          <p class="text-sm font-medium">하위 카테고리의 파일</p>
-        </CheckBox>
+    {/if}
+  </TopBar>
+  {#if info?.exists}
+    {#if subCategories.length > 0}
+      <div class="flex items-center pr-0.5 pl-4">
+        <p class="grow text-sm text-muted">하위 카테고리 {subCategories.length}개</p>
+        {@render createButton()}
       </div>
-      <EntryList
-        entries={files.map((file) => ({ type: "file" as const, ...file }))}
-        from="category"
-        onChange={() => invalidateCategory(data.id)}
-      >
-        {#snippet placeholder()}
-          <p class="text-center text-muted">이 카테고리에 추가된 파일이 없어요.</p>
-        {/snippet}
-      </EntryList>
-    </div>
-  </div>
-{/if}
+      <Categories
+        categories={isCollapsed ? subCategories.slice(0, MAX_COLLAPSED) : subCategories}
+        categoryMenuIcon={IconMoreVert}
+        onCategoryClick={({ id }) => goto(`/category/${id}`)}
+        onCategoryMenuClick={(category) => categoryOverlays?.openMenu(category)}
+      />
+      {#if isCollapsible}
+        <TextButton size="sm" onclick={() => (isExpanded = !isExpanded)} class="self-center">
+          {isCollapsed ? `${subCategories.length}개 모두 보기` : "접기"}
+          <IconKeyboardArrowDown class={["text-xl", !isCollapsed && "rotate-180"]} />
+        </TextButton>
+      {/if}
+      <Switch
+        bind:checked={
+          () => info.isFileRecursive ?? false,
+          (value) => setCategoryFileRecursive(info as LocalCategoryInfo, value)
+        }
+        label="하위 카테고리의 파일도 보기"
+        class="px-4"
+      />
+    {/if}
+    <EntryList
+      entries={files.map((file) => ({ type: "file" as const, ...file }))}
+      from="category"
+      onChange={() => invalidateCategory(data.id)}
+    >
+      {#snippet placeholder()}
+        {#if subCategories.length === 0}
+          <EmptyState
+            icon={IconLabelOutline}
+            title="카테고리가 비어 있어요"
+            description="파일 메뉴의 카테고리에서 파일을 넣거나&#10;하위 카테고리를 만들어 보세요."
+          >
+            {@render createButton()}
+          </EmptyState>
+        {/if}
+      {/snippet}
+    </EntryList>
+  {/if}
+</div>
 
-<CategoryOverlays bind:this={categoryOverlays} parentId={data.id} />
+{#snippet createButton()}
+  <TextButton size="sm" icon={IconAdd} onclick={() => categoryOverlays?.openCreateModal(data.id)}>
+    새 카테고리
+  </TextButton>
+{/snippet}
+
+<CategoryOverlays
+  bind:this={categoryOverlays}
+  onDelete={({ id, parentId }) => {
+    if (id !== data.id) return;
+    if (navigation.canGoBack) {
+      history.back();
+    } else {
+      void goto(parentId === "root" ? "/collections" : `/category/${parentId}`, { replace: true });
+    }
+  }}
+/>

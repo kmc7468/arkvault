@@ -10,6 +10,7 @@
     type SummarizedFileInfo,
   } from "#lib/features/filesystem/index.ts";
   import { OverlayGroup, RenameModal, showToast } from "#lib/ui/index.ts";
+  import CategoryAssignBottomSheet from "./CategoryAssignBottomSheet.svelte";
   import EntryDeleteModal from "./EntryDeleteModal.svelte";
   import EntryMenuBottomSheet from "./EntryMenuBottomSheet.svelte";
 
@@ -21,8 +22,10 @@
 
   let { onChange, onDelete, onUncacheClick }: Props = $props();
 
-  const overlays = new OverlayGroup<"menu" | "rename" | "delete">();
+  const overlays = new OverlayGroup<"menu" | "category" | "rename" | "delete">();
   let selectedEntry: Entry | undefined = $state.raw();
+
+  let fileIds: Uuid[] = $state.raw([]);
 
   export const openMenu = (entry: Entry) => {
     selectedEntry = entry;
@@ -60,6 +63,10 @@
     overlays.close();
     void tryAction(() => cacheEntry(selectedEntry!), "앱에 보관하지 못했어요.");
   }}
+  onCategoryClick={() => {
+    fileIds = [selectedEntry!.id];
+    overlays.open("category");
+  }}
   onDeleteClick={() => overlays.open("delete")}
   onDownloadClick={() => {
     overlays.close();
@@ -75,6 +82,11 @@
       overlays.close();
       onUncacheClick(selectedEntry!);
     })}
+/>
+<CategoryAssignBottomSheet
+  bind:isOpen={overlays.getter("category"), overlays.setter("category")}
+  {fileIds}
+  onAssign={onChange}
 />
 <RenameModal
   bind:isOpen={overlays.getter("rename"), overlays.setter("rename")}

@@ -2,7 +2,7 @@
   import IconCheck from "~icons/material-symbols/check-rounded";
 
   interface Props {
-    checked: boolean;
+    checked: boolean | "mixed";
   }
 
   let { checked }: Props = $props();
@@ -11,10 +11,13 @@
 <div
   class={[
     "flex size-6 shrink-0 items-center justify-center rounded-full border-2",
-    checked ? "border-accent bg-accent text-on-accent" : "border-muted",
+    checked ? "border-accent" : "border-muted",
+    checked === true && "bg-accent text-on-accent",
   ]}
 >
-  {#if checked}
+  {#if checked === "mixed"}
+    <div class="h-0.5 w-2.5 rounded-full bg-accent"></div>
+  {:else if checked}
     <IconCheck />
   {/if}
 </div>

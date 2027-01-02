@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SubCategories } from "#lib/features/filesystem/components/index.ts";
+  import { Categories } from "#lib/features/filesystem/components/index.ts";
   import { useCategory, type LocalCategoryInfo } from "#lib/features/filesystem/index.ts";
   import { BottomDiv, BottomSheet, Button, FullscreenDiv } from "#lib/ui/index.ts";
 
@@ -25,7 +25,10 @@
 {#if categoryInfo?.exists}
   <BottomSheet bind:isOpen class="flex flex-col">
     <FullscreenDiv class="px-0!">
-      <SubCategories info={categoryInfo} onSubCategoryClick={({ id }) => (categoryId = id)} />
+      <Categories
+        categories={categoryInfo.subCategories}
+        onCategoryClick={({ id }) => (categoryId = id)}
+      />
       {#if categoryInfo.id !== "root"}
         <BottomDiv class="px-4 pt-2">
           <Button

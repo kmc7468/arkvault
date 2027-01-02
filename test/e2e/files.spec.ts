@@ -119,47 +119,31 @@ test("toggles a favorite from the viewer", async () => {
 test("creates, fills, empties, renames, and deletes a category", async () => {
   const { page } = app;
   await page.goto("/collections");
-  await app.text("새 카테고리").click();
-  await app.field("카테고리 이름").fill("여행");
-  await app.text("만들기").click();
+  await app.createCategory("여행");
   await expect(app.row("여행")).toBeVisible();
 
   await app.openFile(image.name);
   await app.viewerButton(2).click();
-  const chip = page.locator("div.flex-wrap > div", { hasText: "여행" });
-  for (const isRemoved of [true, false]) {
-    await app.text("+ 추가").click();
-    await app.row("여행").click();
-    await app.text("여행 카테고리에 추가하기").click();
-    await expect(chip).toBeVisible();
-    if (isRemoved) {
-      const title = app.text("여행 카테고리에서 제거할까요?");
-      await chip.locator("button").click();
-      await expect(title).toBeVisible();
-      await app.confirm("취소");
-      await expect(title).toBeHidden();
-      await expect(chip).toBeVisible();
-
-      await chip.locator("button").click();
-      await app.confirm("제거");
-      await expect(chip).toBeHidden();
-    }
-  }
+  const chip = page.locator("[data-viewer-info] div.flex-wrap > div", { hasText: "여행" });
+  await app.text("+ 추가").click();
+  await app.categoryOption("여행").click();
+  await app.text("완료").click();
+  await expect(chip).toBeVisible();
+  await chip.locator("button").click();
+  await expect(chip).toBeHidden();
+  await app.text("되돌리기").click();
+  await expect(chip).toBeVisible();
 
   await page.goto("/collections");
   await app.row("여행").click();
   await page.waitForURL(/\/category\/[\da-f-]{36}/);
   await expect(app.row(image.name)).toBeVisible();
-  const title = app.text("여행 카테고리에서 제거할까요?");
-  await app.row(image.name).locator("[data-action-button]").click();
-  await expect(title).toBeVisible();
-  await app.confirm("취소");
-  await expect(title).toBeHidden();
-  await expect(app.row(image.name)).toBeVisible();
-
-  await app.row(image.name).locator("[data-action-button]").click();
-  await app.confirm("제거");
+  await app.openCategorySheet(image.name);
+  await expect(app.categoryOption("여행")).toBeChecked();
+  await app.categoryOption("여행").click();
+  await app.text("완료").click();
   await expect(app.row(image.name)).toBeHidden();
+  await expect(app.text("카테고리가 비어 있어요")).toBeVisible();
 
   await page.goto("/collections");
   await app.openMenu("여행");
@@ -172,6 +156,48 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
   await app.text("삭제").click();
   await app.confirm("삭제");
   await expect(app.row("여행 기록")).toBeHidden();
+});
+
+test("finds, creates, and chooses nested categories at once", async () => {
+  const { page } = app;
+  await page.goto("/collections");
+  await app.createCategory("제주");
+  await app.createCategory("장소");
+  for (const [parent, name] of [
+    ["장소", "국내"],
+    ["국내", "제주"],
+  ] as const) {
+    await app.openMenu(parent);
+    await app.createCategory(name);
+    await app.row(parent).click();
+    await expect(app.row(name)).toBeVisible();
+  }
+
+  await page.goto("/directory");
+  const sheet = page.getByRole("dialog");
+  await app.openCategorySheet(image.name);
+  await sheet.getByRole("button", { name: "장소 하위 카테고리 1개 보기" }).click();
+  await sheet.getByRole("button", { name: "국내 하위 카테고리 1개 보기" }).click();
+  await expect(sheet.getByRole("heading", { name: "국내" })).toBeVisible();
+  await expect(sheet.getByText("장소", { exact: true })).toBeVisible();
+  await app.categoryOption("제주").click();
+  await expect(sheet.getByText("국내 › 제주", { exact: true })).toBeVisible();
+
+  await sheet.getByLabel("카테고리 이름").fill("ㅂㅅ");
+  await expect(sheet.getByText("찾는 카테고리가 없어요")).toBeVisible();
+  await sheet.getByLabel("카테고리 이름").fill("부산");
+  await app.text("'부산' 만들기").click();
+  await expect(app.categoryOption("부산")).toBeChecked();
+
+  await sheet.getByRole("button", { name: "상위 카테고리로" }).click();
+  await expect(sheet.getByText("하위에서 2개 골랐어요")).toBeVisible();
+  await app.text("완료").click();
+  await expect(sheet).toHaveCount(0);
+
+  await app.openCategorySheet(image.name);
+  await sheet.getByLabel("카테고리 이름").fill("ㅈㅈ");
+  await expect(app.categoryOption("제주")).toHaveCount(2);
+  await expect(app.categoryOption("제주 장소 › 국내")).toBeChecked();
 });
 
 test("searches by name", async () => {
