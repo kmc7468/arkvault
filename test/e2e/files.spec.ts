@@ -208,6 +208,42 @@ test("searches by name", async () => {
   await expect(app.row(image.name)).toBeHidden();
 });
 
+test("filters search results by category and location", async () => {
+  const { page } = app;
+  const sheet = page.getByRole("dialog");
+  const chip = (name: string) => page.locator("[aria-pressed]", { hasText: name });
+  await page.goto("/search");
+  await app.field("검색어").fill(""); // Restored if the page is opened again
+  await chip("카테고리").click();
+  await app.categoryOption("장소").click();
+  await sheet.getByRole("button", { name: "결과 보기" }).click();
+  await expect(app.row(image.name)).toBeVisible(); // In a subcategory
+  await expect(app.row(video.name)).toBeHidden();
+
+  await chip("카테고리 1").click();
+  await sheet.getByRole("button", { name: "제외", exact: true }).click();
+  await expect(sheet.getByText("포함하고 있어요")).toBeVisible();
+  await app.categoryOption("장소").click();
+  await expect(sheet.getByRole("button", { name: "포함", exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "결과 보기" }).click();
+  await expect(app.row(video.name)).toBeVisible();
+  await expect(app.row(image.name)).toBeHidden();
+
+  await chip("카테고리 1").click();
+  await sheet.getByRole("button", { name: "초기화" }).click();
+  await sheet.getByRole("button", { name: "결과 보기" }).click();
+
+  await page.goto("/directory");
+  await app.row("보관함").click();
+  await page.waitForURL(/\/directory\//);
+  await app.openTab("검색");
+  await app.field("검색어").fill(".");
+  await expect(app.text("검색 결과가 없어요")).toBeVisible();
+  await chip("보관함").click();
+  await expect(app.row(image.name)).toBeVisible();
+  await expect(app.text("결과 3개")).toBeVisible();
+});
+
 test("displays images and videos in the gallery", async () => {
   await app.page.goto("/photos");
 

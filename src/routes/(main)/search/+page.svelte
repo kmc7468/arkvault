@@ -2,21 +2,18 @@
   import type { Snapshot } from "@sveltejs/kit";
   import superjson, { type SuperJSONResult } from "superjson";
   import { untrack } from "svelte";
-  import { slide } from "svelte/transition";
   import { showErrorToast } from "#lib/features/errors.ts";
   import { EntryList } from "#lib/features/filesystem/components/index.ts";
-  import {
-    getDirectoryInfo,
-    type LocalCategoryInfo,
-    type MaybeDirectoryInfo,
-  } from "#lib/features/filesystem/index.ts";
-  import { search, type SearchFilter, type SearchResult } from "#lib/features/search/index.ts";
+  import { getDirectoryInfo, type MaybeDirectoryInfo } from "#lib/features/filesystem/index.ts";
+  import { search, type CategoryFilter, type SearchResult } from "#lib/features/search/index.ts";
   import { Chip, EmptyState, SearchInput } from "#lib/ui/index.ts";
   import { searchString } from "#lib/utils/index.ts";
   import TabTopBar from "../TabTopBar.svelte";
+  import CategoryFilterBottomSheet from "./CategoryFilterBottomSheet.svelte";
 
-  import SelectCategoryBottomSheet from "./SelectCategoryBottomSheet.svelte";
-
+  import IconClose from "~icons/material-symbols/close-rounded";
+  import IconFolder from "~icons/material-symbols/folder-rounded";
+  import IconKeyboardArrowDown from "~icons/material-symbols/keyboard-arrow-down-rounded";
   import IconSearchOff from "~icons/material-symbols/search-off-rounded";
 
   let { data } = $props();
@@ -28,7 +25,7 @@
     includeDirectories: boolean;
     searchInFavorites: boolean;
     searchInDirectory: boolean;
-    categories: SearchFilter["categories"];
+    categories: CategoryFilter;
   }
 
   let directoryInfo: MaybeDirectoryInfo | undefined = $state();
@@ -40,18 +37,19 @@
     includeDirectories: false,
     searchInDirectory: false,
     searchInFavorites: false,
-    categories: [],
+    categories: { included: [], excluded: [] },
   });
-  let hasCategoryFilter = $derived(filters.categories.length > 0);
+  let categoryCount = $derived(
+    filters.categories.included.length + filters.categories.excluded.length,
+  );
   let hasAnyFilter = $derived(
-    hasCategoryFilter ||
+    categoryCount > 0 ||
       filters.includeImages ||
       filters.includeVideos ||
       filters.includeDirectories ||
       filters.name.trim().length > 0,
   );
 
-  let isRestoredFromSnapshot = $state(false);
   let serverResult: SearchResult | undefined = $state();
   let result = $derived.by(() => {
     if (!serverResult) return [];
@@ -87,24 +85,7 @@
     );
   });
 
-  let isSelectCategoryBottomSheetOpen = $state(false);
-  let categorySelectMode: "include" | "exclude" = $state("include");
-
-  const openSelectCategoryBottomSheet = (mode: "include" | "exclude") => {
-    categorySelectMode = mode;
-    isSelectCategoryBottomSheetOpen = true;
-  };
-
-  const addCategoryFilter = (category: LocalCategoryInfo) => {
-    if (!filters.categories.some(({ info }) => info.id === category.id)) {
-      filters.categories.push({
-        info: category,
-        type: categorySelectMode,
-      });
-      isSelectCategoryBottomSheetOpen = false;
-    }
-  };
-
+  let isCategoryFilterOpen = $state(false);
   let requestCount = 0;
 
   const runSearch = async () => {
@@ -132,8 +113,8 @@
     },
     restore(value) {
       filters = value.filters;
+      // Displayed until the search is run again, as the keys can't be restored
       serverResult = superjson.deserialize(value.serverResult, { inPlace: true });
-      isRestoredFromSnapshot = true;
     },
   };
 
@@ -162,17 +143,7 @@
   });
 
   $effect(() => {
-    // Svelte sucks
-    hasAnyFilter;
-    filters.searchInDirectory;
-    filters.searchInFavorites;
-    filters.categories.length;
-
-    if (untrack(() => isRestoredFromSnapshot)) {
-      isRestoredFromSnapshot = false;
-      return;
-    }
-
+    void [filters.searchInDirectory, filters.searchInFavorites, filters.categories];
     if (hasAnyFilter) {
       void untrack(runSearch);
     }
@@ -188,68 +159,54 @@
   bind:value={filters.name}
   label="검색어"
   placeholder="이름이나 초성으로 찾기"
-  class="mx-3"
+  class="mx-3 mb-3"
 />
 <div class="flex grow flex-col">
-  <div class="flex grow flex-col space-y-4">
-    <div class="px-4 pt-3">
-      <div class="space-y-3">
-        <div class="flex flex-wrap gap-2">
-          <Chip bind:selected={filters.includeImages}>사진</Chip>
-          <Chip bind:selected={filters.includeVideos}>동영상</Chip>
-          {#if !hasCategoryFilter}
-            <Chip bind:selected={filters.includeDirectories}>폴더</Chip>
-          {/if}
-          <Chip bind:selected={filters.searchInFavorites}>즐겨찾기</Chip>
-          {#if directoryInfo?.exists}
-            <Chip bind:selected={filters.searchInDirectory}>
-              위치: {directoryInfo.name}
-            </Chip>
-          {/if}
-        </div>
-        {#if !filters.includeDirectories}
-          <div class="space-y-2" transition:slide={{ duration: 300 }}>
-            <p class="text-sm font-medium text-muted">카테고리</p>
-            <div class="flex flex-wrap gap-2">
-              {#each filters.categories as { info, type }, i (info.id)}
-                <Chip
-                  selected
-                  removable
-                  onclick={() => {}}
-                  onRemoveClick={() => filters.categories.splice(i, 1)}
-                >
-                  {#if type === "include"}
-                    포함:
-                  {:else}
-                    제외:
-                  {/if}
-                  {info.name}
-                </Chip>
-              {/each}
-              <Chip onclick={() => openSelectCategoryBottomSheet("include")}>+ 포함</Chip>
-              <Chip onclick={() => openSelectCategoryBottomSheet("exclude")}>- 제외</Chip>
-            </div>
-          </div>
-        {/if}
-      </div>
-    </div>
-    {#if hasAnyFilter}
-      <EntryList
-        entries={result}
-        from="search"
-        headerText="결과 {result.length}개"
-        onChange={() => void runSearch()}
+  <div class="flex flex-wrap gap-2 px-4 pb-1">
+    {#if directoryInfo?.exists && filters.searchInDirectory}
+      <Chip
+        selected
+        icon={IconFolder}
+        trailingIcon={IconClose}
+        onclick={() => (filters.searchInDirectory = false)}
       >
-        {#snippet placeholder()}
-          <EmptyState icon={IconSearchOff} title="검색 결과가 없어요" />
-        {/snippet}
-      </EntryList>
+        {directoryInfo.name}
+      </Chip>
     {/if}
+    <Chip bind:selected={filters.includeImages}>사진</Chip>
+    <Chip bind:selected={filters.includeVideos}>동영상</Chip>
+    <Chip bind:selected={filters.includeDirectories}>폴더</Chip>
+    <Chip bind:selected={filters.searchInFavorites}>즐겨찾기</Chip>
+    <Chip
+      selected={categoryCount > 0}
+      trailingIcon={IconKeyboardArrowDown}
+      onclick={() => (isCategoryFilterOpen = true)}
+    >
+      카테고리{categoryCount > 0 ? ` ${categoryCount}` : ""}
+    </Chip>
   </div>
+  {#if hasAnyFilter && serverResult}
+    <EntryList
+      entries={result}
+      from="search"
+      headerText="결과 {result.length}개"
+      onChange={() => void runSearch()}
+    >
+      {#snippet placeholder()}
+        <EmptyState
+          icon={IconSearchOff}
+          title="검색 결과가 없어요"
+          description={filters.includeDirectories && categoryCount > 0
+            ? "폴더는 카테고리에 넣을 수 없어요."
+            : undefined}
+        />
+      {/snippet}
+    </EntryList>
+  {/if}
 </div>
 
-<SelectCategoryBottomSheet
-  bind:isOpen={isSelectCategoryBottomSheetOpen}
-  mode={categorySelectMode}
-  onSelectCategoryClick={addCategoryFilter}
+<CategoryFilterBottomSheet
+  bind:isOpen={isCategoryFilterOpen}
+  filter={filters.categories}
+  onApply={(categories) => (filters.categories = categories)}
 />
