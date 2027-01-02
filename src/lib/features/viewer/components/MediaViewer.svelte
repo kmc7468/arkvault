@@ -12,7 +12,7 @@
   import {
     getDirectoryId,
     getRenditionState,
-    setFileFavorite,
+    setFavorite,
     uploadFileThumbnail,
     useFile,
     type FileInfo,
@@ -185,7 +185,7 @@
 
   const toggleFavorite = () =>
     tryAction(
-      () => setFileFavorite(info as FileInfo, !info?.isFavorite),
+      () => setFavorite([{ type: "file", ...(info as FileInfo) }], !info?.isFavorite),
       "즐겨찾기를 변경하지 못했어요.",
     );
 

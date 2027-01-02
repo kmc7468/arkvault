@@ -1,11 +1,14 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import type { Component, Snippet } from "svelte";
+  import type { SvelteHTMLElements } from "svelte/elements";
   import IconButton from "../buttons/IconButton.svelte";
   import AdaptiveDiv from "./AdaptiveDiv.svelte";
 
   import IconArrowBack from "~icons/material-symbols/arrow-back-rounded";
 
   interface Props {
+    backIcon?: Component<SvelteHTMLElements["svg"]>;
+    backLabel?: string;
     children?: Snippet;
     hasLargeTitle?: boolean;
     onBackClick?: () => void;
@@ -21,6 +24,8 @@
   ];
 
   let {
+    backIcon = IconArrowBack,
+    backLabel = "뒤로",
     children,
     hasLargeTitle = false,
     onBackClick,
@@ -62,8 +67,8 @@
       {#if showBackButton}
         <div class="pointer-events-auto flex h-12 items-center rounded-full px-px glass">
           <IconButton
-            icon={IconArrowBack}
-            label="뒤로"
+            icon={backIcon}
+            label={backLabel}
             onclick={onBackClick ?? (() => history.back())}
           />
         </div>

@@ -15,7 +15,9 @@
       class?: ClassValue;
     };
     info: SummarizedFileInfo;
+    isSelected?: boolean;
     onclick?: () => void;
+    onLongPress?: () => void;
     showFavorite?: boolean;
     showThumbnail?: boolean;
     subtext?: string;
@@ -24,7 +26,9 @@
   let {
     action,
     info,
+    isSelected,
     onclick,
+    onLongPress,
     showFavorite = true,
     showThumbnail = true,
     subtext,
@@ -34,7 +38,9 @@
 </script>
 
 <ActionEntryButton
+  {isSelected}
   {onclick}
+  {onLongPress}
   actionButtonIcon={action?.icon}
   actionButtonClass={action?.class}
   actionButtonLabel={action?.label}

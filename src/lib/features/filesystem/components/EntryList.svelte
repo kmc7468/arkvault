@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onDestroy, type Snippet } from "svelte";
   import type { ClassValue } from "svelte/elements";
-  import { goto } from "$app/navigation";
+  import { beforeNavigate, goto } from "$app/navigation";
   import type { LiveFileUploadState } from "#lib/client/transfer/index.ts";
   import {
     getFileViewMode,
@@ -9,6 +9,7 @@
     sortDirectories,
     sortFiles,
     type Entry,
+    type EntrySelection,
   } from "#lib/features/filesystem/index.ts";
   import { ActionEntryButton, RowVirtualizer } from "#lib/ui/index.ts";
   import DirectoryEntry from "./DirectoryEntry.svelte";
@@ -29,9 +30,10 @@
     from?: string; // Only if it isn't the directory of the entries
     headerText?: string;
     onChange?: () => void; // For lists which aren't updated automatically
-    onDelete?: (entry: Entry) => void;
+    onDelete?: (entries: Entry[]) => void;
     onParentClick?: () => void;
     placeholder?: Snippet;
+    selection: EntrySelection;
     showFavorites?: boolean;
     uploadingFiles?: LiveFileUploadState[];
   }
@@ -45,6 +47,7 @@
     onDelete,
     onParentClick,
     placeholder,
+    selection,
     showFavorites = true,
     uploadingFiles = [],
   }: Props = $props();
@@ -82,8 +85,10 @@
 
   export const openMenu = (entry: Entry) => overlays?.openMenu(entry);
 
-  const openEntry = async (entry: Entry) => {
-    if (entry.type === "directory") {
+  const handleClick = async (entry: Entry) => {
+    if (selection.isActive) {
+      selection.toggle(entry.id);
+    } else if (entry.type === "directory") {
       await goto(`/directory/${entry.id}${from ? `?from=${from}` : ""}`);
     } else {
       await openFile(
@@ -94,11 +99,31 @@
     }
   };
 
+  const getProps = (entry: Entry) => ({
+    isSelected: selection.isActive ? selection.has(entry.id) : undefined,
+    onclick: () => void handleClick(entry),
+    onLongPress: () => {
+      if (!selection.has(entry.id)) {
+        selection.toggle(entry.id);
+      }
+    },
+    showFavorite: showFavorites,
+  });
+
   const getAction = (entry: Entry) => ({
     icon: IconMoreVert,
     label: "더보기",
     onclick: () => openMenu(entry),
   });
+
+  beforeNavigate(({ type, cancel }) => {
+    if (type === "popstate" && selection.isActive) {
+      cancel();
+      selection.clear();
+    }
+  });
+
+  onDestroy(() => selection.clear());
 </script>
 
 {#if directories.length + files.length > 0}
@@ -118,28 +143,14 @@
           <DirectoryEntryLabel type="parent-directory" name=".." />
         </ActionEntryButton>
       {:else if row.type === "directory"}
-        <DirectoryEntry
-          info={row}
-          onclick={() => openEntry(row)}
-          action={getAction(row)}
-          showFavorite={showFavorites}
-        />
+        <DirectoryEntry info={row} action={getAction(row)} {...getProps(row)} />
       {:else if row.type === "file"}
-        <FileEntry
-          info={row}
-          onclick={() => openEntry(row)}
-          action={getAction(row)}
-          showFavorite={showFavorites}
-        />
+        <FileEntry info={row} action={getAction(row)} {...getProps(row)} />
       {:else if row.type === "files"}
         <FileGridRow>
           {#each row.files as file (`${file.type}-${file.id}`)}
             {#if file.type === "file"}
-              <FileGridEntry
-                info={file}
-                onclick={() => openEntry(file)}
-                showFavorite={showFavorites}
-              />
+              <FileGridEntry info={file} {...getProps(file)} />
             {:else}
               <UploadingFileGridEntry state={file.state} />
             {/if}
@@ -155,4 +166,4 @@
   {@render placeholder?.()}
 {/if}
 
-<EntryOverlays bind:this={overlays} {onChange} {onDelete} />
+<EntryOverlays bind:this={overlays} {onChange} {onDelete} {selection} />

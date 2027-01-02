@@ -5,8 +5,10 @@
     Categories,
     CategoryOverlays,
     EntryList,
+    SelectionTopBar,
   } from "#lib/features/filesystem/components/index.ts";
   import {
+    EntrySelection,
     invalidateCategory,
     setCategoryFileRecursive,
     useCategory,
@@ -34,6 +36,9 @@
     info?.files?.filter(({ isRecursive }) => info.isFileRecursive || !isRecursive) ?? [],
   );
 
+  let entries = $derived(files.map((file) => ({ type: "file" as const, ...file })));
+  const selection = new EntrySelection(() => entries);
+
   // Not to push the files out of the screen
   let isCollapsible = $derived(files.length > 0 && subCategories.length > MAX_COLLAPSED);
   let isExpanded = $state(false);
@@ -60,15 +65,19 @@
 </svelte:head>
 
 <div class="flex grow flex-col">
-  <TopBar title={info?.name}>
-    {#if info?.exists && info.id !== "root"}
-      <IconButton
-        icon={IconMoreVert}
-        label="더보기"
-        onclick={() => categoryOverlays?.openMenu(info as LocalCategoryInfo)}
-      />
-    {/if}
-  </TopBar>
+  {#if selection.isActive}
+    <SelectionTopBar {selection} />
+  {:else}
+    <TopBar title={info?.name}>
+      {#if info?.exists && info.id !== "root"}
+        <IconButton
+          icon={IconMoreVert}
+          label="더보기"
+          onclick={() => categoryOverlays?.openMenu(info as LocalCategoryInfo)}
+        />
+      {/if}
+    </TopBar>
+  {/if}
   {#if info?.exists}
     {#if subCategories.length > 0}
       <div class="flex items-center pr-0.5 pl-4">
@@ -96,11 +105,7 @@
         class="px-4"
       />
     {/if}
-    <EntryList
-      entries={files.map((file) => ({ type: "file" as const, ...file }))}
-      from="category"
-      onChange={() => invalidateCategory(data.id)}
-    >
+    <EntryList {entries} {selection} from="category" onChange={() => invalidateCategory(data.id)}>
       {#snippet placeholder()}
         {#if subCategories.length === 0}
           <EmptyState

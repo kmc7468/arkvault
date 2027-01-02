@@ -120,7 +120,7 @@ test("deletes the contents of directories deleted by other devices", async () =>
   await expect.poll(() => app.readLocalRows("directory")).toHaveLength(1);
   expect(await app.readCache(imageId)).toHaveProperty("0");
 
-  await app.mutate("directory.delete", { id: directoryId });
+  await app.mutate("directory.bulkDelete", { ids: [directoryId] });
   await page.goto("/directory");
   await expect.poll(() => app.readLocalRows("directory")).toEqual([]);
   expect(await app.readLocalRows("file")).toEqual([]);

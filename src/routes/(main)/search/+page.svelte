@@ -3,8 +3,12 @@
   import superjson, { type SuperJSONResult } from "superjson";
   import { untrack } from "svelte";
   import { showErrorToast } from "#lib/features/errors.ts";
-  import { EntryList } from "#lib/features/filesystem/components/index.ts";
-  import { getDirectoryInfo, type MaybeDirectoryInfo } from "#lib/features/filesystem/index.ts";
+  import { EntryList, SelectionTopBar } from "#lib/features/filesystem/components/index.ts";
+  import {
+    EntrySelection,
+    getDirectoryInfo,
+    type MaybeDirectoryInfo,
+  } from "#lib/features/filesystem/index.ts";
   import { search, type CategoryFilter, type SearchResult } from "#lib/features/search/index.ts";
   import { Chip, EmptyState, SearchInput } from "#lib/ui/index.ts";
   import { searchString } from "#lib/utils/index.ts";
@@ -85,6 +89,8 @@
     );
   });
 
+  const selection = new EntrySelection(() => result);
+
   let isCategoryFilterOpen = $state(false);
   let requestCount = 0;
 
@@ -154,7 +160,11 @@
   <title>검색</title>
 </svelte:head>
 
-<TabTopBar title="검색" />
+{#if selection.isActive}
+  <SelectionTopBar {selection} />
+{:else}
+  <TabTopBar title="검색" />
+{/if}
 <SearchInput
   bind:value={filters.name}
   label="검색어"
@@ -188,6 +198,7 @@
   {#if hasAnyFilter && serverResult}
     <EntryList
       entries={result}
+      {selection}
       from="search"
       headerText="결과 {result.length}개"
       onChange={() => void runSearch()}

@@ -3,8 +3,8 @@
   import { page } from "$app/state";
   import { showErrorToast } from "#lib/features/errors.ts";
   import { getFavorites, type Favorite } from "#lib/features/favorites/index.ts";
-  import { EntryList } from "#lib/features/filesystem/components/index.ts";
-  import type { Entry } from "#lib/features/filesystem/index.ts";
+  import { EntryList, SelectionTopBar } from "#lib/features/filesystem/components/index.ts";
+  import { EntrySelection, type Entry } from "#lib/features/filesystem/index.ts";
   import { EmptyState, TopBar } from "#lib/ui/index.ts";
 
   import IconFavoriteBorder from "~icons/material-symbols/favorite-outline-rounded";
@@ -13,6 +13,8 @@
   let entries = $derived(
     favorites?.map(({ type, details }) => ({ type, ...details }) as Entry) ?? [],
   );
+
+  const selection = new EntrySelection(() => entries);
 
   let isViewerOpen = $derived(!!page.shallow);
 
@@ -37,9 +39,13 @@
 </svelte:head>
 
 <div class="flex grow flex-col">
-  <TopBar title="즐겨찾기" />
+  {#if selection.isActive}
+    <SelectionTopBar {selection} />
+  {:else}
+    <TopBar title="즐겨찾기" />
+  {/if}
   {#if favorites}
-    <EntryList {entries} from="favorite" showFavorites={false} onChange={loadFavorites}>
+    <EntryList {entries} {selection} from="favorite" showFavorites={false} onChange={loadFavorites}>
       {#snippet placeholder()}
         <EmptyState
           icon={IconFavoriteBorder}

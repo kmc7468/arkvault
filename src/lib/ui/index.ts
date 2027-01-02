@@ -1,4 +1,5 @@
 export * from "./gestures/drag-to-close.svelte.ts";
+export * from "./gestures/long-press.ts";
 export * from "./gestures/pinch.ts";
 export * from "./gestures/slide-gestures.svelte.ts";
 export { default as ActionEntryButton } from "./buttons/ActionEntryButton.svelte";

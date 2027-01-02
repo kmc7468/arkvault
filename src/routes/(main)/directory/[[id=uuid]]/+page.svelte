@@ -3,11 +3,13 @@
   import { page } from "$app/state";
   import { getUploadingFiles } from "#lib/client/transfer/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
-  import { EntryList } from "#lib/features/filesystem/components/index.ts";
+  import { EntryList, SelectionTopBar } from "#lib/features/filesystem/components/index.ts";
   import {
+    EntrySelection,
     createDirectory,
     uploadFile,
     useDirectory,
+    type Entry,
     type LocalDirectoryInfo,
   } from "#lib/features/filesystem/index.ts";
   import { EmptyState, FloatingButton, IconButton, OverlayGroup, TopBar } from "#lib/ui/index.ts";
@@ -24,6 +26,14 @@
 
   const directory = useDirectory(() => data.id);
   let info = $derived(directory.current);
+  let entries: Entry[] = $derived([
+    ...(info?.subDirectories ?? []).map((directory) => ({
+      type: "directory" as const,
+      ...directory,
+    })),
+    ...(info?.files ?? []).map((file) => ({ type: "file" as const, ...file })),
+  ]);
+  const selection = new EntrySelection(() => entries);
   let fileInput: HTMLInputElement | undefined = $state();
   let duplicatedFile: File | undefined = $state();
   let resolveForDuplicateFileModal: ((res: boolean) => void) | undefined = $state();
@@ -86,7 +96,9 @@
 <input bind:this={fileInput} onchange={uploadFiles} type="file" multiple class="hidden" />
 
 <div class="flex grow flex-col">
-  {#if showBackButton}
+  {#if selection.isActive}
+    <SelectionTopBar {selection} />
+  {:else if showBackButton}
     <TopBar title={info ? (info.name ?? "파일") : undefined}>
       {#if info?.exists && info.id !== "root"}
         <IconButton
@@ -104,13 +116,11 @@
     {#key info.id}
       <EntryList
         bind:this={entryList}
-        entries={[
-          ...info.subDirectories.map((directory) => ({ type: "directory" as const, ...directory })),
-          ...info.files.map((file) => ({ type: "file" as const, ...file })),
-        ]}
+        {entries}
+        {selection}
         uploadingFiles={getUploadingFiles(info.id)}
-        onDelete={({ id }) => {
-          if (id === data.id) {
+        onDelete={(entries) => {
+          if (entries.some(({ id }) => id === data.id)) {
             leaveDirectory();
           }
         }}
@@ -129,14 +139,16 @@
   {/if}
 </div>
 
-<FloatingButton
-  icon={IconAdd}
-  label="추가"
-  onclick={() => {
-    overlays.open("entryCreate");
-  }}
-  class="right-3 bottom-23.5"
-/>
+{#if !selection.isActive}
+  <FloatingButton
+    icon={IconAdd}
+    label="추가"
+    onclick={() => {
+      overlays.open("entryCreate");
+    }}
+    class="right-3 bottom-23.5"
+  />
+{/if}
 <EntryCreateBottomSheet
   bind:isOpen={overlays.getter("entryCreate"), overlays.setter("entryCreate")}
   name={info?.name ?? "파일"}

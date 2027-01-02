@@ -1,115 +1,137 @@
 <script lang="ts">
   import { tryAction } from "#lib/features/errors.ts";
   import {
-    cacheEntry,
-    deleteEntry,
-    downloadFile,
+    cacheEntries,
+    deleteEntries,
+    downloadFiles,
     renameEntry,
-    setEntryFavorite,
+    setFavorite,
     type Entry,
-    type SummarizedFileInfo,
+    type EntrySelection,
   } from "#lib/features/filesystem/index.ts";
   import { OverlayGroup, RenameModal, showToast } from "#lib/ui/index.ts";
   import CategoryAssignBottomSheet from "./CategoryAssignBottomSheet.svelte";
   import EntryDeleteModal from "./EntryDeleteModal.svelte";
   import EntryMenuBottomSheet from "./EntryMenuBottomSheet.svelte";
+  import SelectionBar from "./SelectionBar.svelte";
 
   interface Props {
     onChange?: () => void; // For lists which aren't updated automatically
-    onDelete?: (entry: Entry) => void;
+    onDelete?: (entries: Entry[]) => void;
     onUncacheClick?: (entry: Entry) => void; // Only if the files are known to be cached
+    selection?: EntrySelection;
   }
 
-  let { onChange, onDelete, onUncacheClick }: Props = $props();
+  let { onChange, onDelete, onUncacheClick, selection }: Props = $props();
 
   const overlays = new OverlayGroup<"menu" | "category" | "rename" | "delete">();
-  let selectedEntry: Entry | undefined = $state.raw();
-
+  let targets: Entry[] = $state.raw([]); // Of the action being performed
   let fileIds: Uuid[] = $state.raw([]);
 
   export const openMenu = (entry: Entry) => {
-    selectedEntry = entry;
+    targets = [entry];
     overlays.open("menu");
   };
 
-  const changeFavorite = async (entry: Entry, isFavorite: boolean) => {
-    const isChanged = await tryAction(
-      () => setEntryFavorite(entry, isFavorite),
-      "즐겨찾기를 변경하지 못했어요.",
-    );
+  const handleChange = () => {
+    selection?.clear();
+    onChange?.();
+  };
+
+  const change = async (action: () => Promise<unknown>, errorMessage: string) => {
+    const isChanged = await tryAction(action, errorMessage);
     if (isChanged) {
-      onChange?.();
+      handleChange();
     }
     return isChanged;
   };
 
-  const toggleFavorite = async (entry: Entry) => {
-    if (!(await changeFavorite(entry, !entry.isFavorite))) return;
+  // Added unless all of them are favorites
+  const toggleFavorite = async (entries: Entry[]) => {
+    const errorMessage = "즐겨찾기를 변경하지 못했어요.";
+    const isFavorite = entries.every(({ isFavorite }) => isFavorite);
+    if (!(await change(() => setFavorite(entries, !isFavorite), errorMessage))) return;
 
     overlays.close();
-    if (entry.isFavorite) {
+    if (isFavorite) {
       showToast("즐겨찾기에서 뺐어요", {
         label: "되돌리기",
-        onclick: () => void changeFavorite(entry, true),
+        onclick: () => void change(() => setFavorite(entries, true), errorMessage),
       });
     }
   };
+
+  const openCategory = (entries: Entry[]) => {
+    fileIds = entries.map(({ id }) => id);
+    overlays.open("category");
+  };
+
+  const download = (entries: Entry[]) => {
+    overlays.close();
+    selection?.clear();
+    void tryAction(
+      () => downloadFiles(entries.filter((entry) => entry.type === "file")),
+      "파일을 다운로드하지 못했어요.",
+    );
+  };
+
+  const cache = (entries: Entry[]) => {
+    overlays.close();
+    selection?.clear();
+    void tryAction(() => cacheEntries(entries), "앱에 보관하지 못했어요.");
+  };
+
+  const openDelete = (entries: Entry[]) => {
+    targets = entries;
+    overlays.open("delete");
+  };
 </script>
+
+{#if selection?.isActive}
+  <SelectionBar
+    entries={selection.entries}
+    onCacheClick={() => cache(selection.entries)}
+    onCategoryClick={() => openCategory(selection.entries)}
+    onDeleteClick={() => openDelete(selection.entries)}
+    onDownloadClick={() => download(selection.entries)}
+    onFavoriteClick={() => toggleFavorite(selection.entries)}
+  />
+{/if}
 
 <EntryMenuBottomSheet
   bind:isOpen={overlays.getter("menu"), overlays.setter("menu")}
-  entry={selectedEntry}
-  onCacheClick={() => {
-    overlays.close();
-    void tryAction(() => cacheEntry(selectedEntry!), "앱에 보관하지 못했어요.");
-  }}
-  onCategoryClick={() => {
-    fileIds = [selectedEntry!.id];
-    overlays.open("category");
-  }}
-  onDeleteClick={() => overlays.open("delete")}
-  onDownloadClick={() => {
-    overlays.close();
-    void tryAction(
-      () => downloadFile(selectedEntry as SummarizedFileInfo),
-      "파일을 다운로드하지 못했어요.",
-    );
-  }}
-  onFavoriteClick={() => toggleFavorite(selectedEntry!)}
+  entry={targets[0]}
+  onCacheClick={() => cache(targets)}
+  onCategoryClick={() => openCategory(targets)}
+  onDeleteClick={() => openDelete(targets)}
+  onDownloadClick={() => download(targets)}
+  onFavoriteClick={() => toggleFavorite(targets)}
   onRenameClick={() => overlays.open("rename")}
   onUncacheClick={onUncacheClick &&
     (() => {
       overlays.close();
-      onUncacheClick(selectedEntry!);
+      onUncacheClick(targets[0]!);
     })}
 />
 <CategoryAssignBottomSheet
   bind:isOpen={overlays.getter("category"), overlays.setter("category")}
   {fileIds}
-  onAssign={onChange}
+  onAssign={handleChange}
 />
 <RenameModal
   bind:isOpen={overlays.getter("rename"), overlays.setter("rename")}
-  originalName={selectedEntry?.name}
-  onRenameClick={async (newName) => {
-    const isRenamed = await tryAction(
-      () => renameEntry(selectedEntry!, newName),
-      "이름을 바꾸지 못했어요.",
-    );
-    if (isRenamed) {
-      onChange?.();
-    }
-    return isRenamed;
-  }}
+  originalName={targets[0]?.name}
+  onRenameClick={(newName) =>
+    change(() => renameEntry(targets[0]!, newName), "이름을 바꾸지 못했어요.")}
 />
 <EntryDeleteModal
   bind:isOpen={overlays.getter("delete"), overlays.setter("delete")}
-  entry={selectedEntry}
+  entries={targets}
   onDeleteClick={async () => {
-    const isDeleted = await tryAction(() => deleteEntry(selectedEntry!), "삭제하지 못했어요.");
+    const entries = targets;
+    const isDeleted = await change(() => deleteEntries(entries), "삭제하지 못했어요.");
     if (isDeleted) {
-      onChange?.();
-      onDelete?.(selectedEntry!);
+      onDelete?.(entries);
     }
     return isDeleted;
   }}

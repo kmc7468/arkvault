@@ -177,7 +177,7 @@
 
 <EntryOverlays
   bind:this={entryOverlays}
-  onDelete={({ id }) => requestFileCacheDeletion(id)}
+  onDelete={(entries) => entries.forEach(({ id }) => void requestFileCacheDeletion(id))}
   onUncacheClick={({ id }) => requestFileCacheDeletion(id)}
 />
 <LimitChangeModal

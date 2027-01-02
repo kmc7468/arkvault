@@ -73,14 +73,14 @@ const fileRouter = router({
       );
     }),
 
-  delete: roleProcedure["activeClient"]
+  bulkDelete: roleProcedure["activeClient"]
     .input(
       z.object({
-        id: IdSchema,
+        ids: IdSchema.array(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await FileService.deleteFile(ctx.session.userId, input.id);
+      await FileService.deleteFiles(ctx.session.userId, input.ids);
     }),
 
   thumbnail: roleProcedure["activeClient"]

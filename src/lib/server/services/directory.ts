@@ -76,13 +76,10 @@ export const renameDirectory = async (
   });
 };
 
-export const deleteDirectory = async (userId: Uuid, directoryId: Uuid) => {
+// Ignores directories which don't exist, as they may have been deleted on another device
+export const deleteDirectories = async (userId: Uuid, rootIds: Uuid[]) => {
   const deletedFileIds = await transaction(async (trx) => {
-    const directoryIds = await DirectoryRepo.lockDirectoryTree(trx, userId, directoryId);
-    if (directoryIds.length === 0) {
-      throw directoryNotFoundError();
-    }
-
+    const directoryIds = await DirectoryRepo.lockDirectoryTrees(trx, userId, rootIds);
     const files = await FileRepo.lockFilesInDirectoriesForDeletion(trx, directoryIds);
     const fileIds = files.map(({ id }) => id);
     const renditionPaths = await MediaRepo.getVideoRenditionPaths(trx, fileIds);
@@ -106,22 +103,27 @@ export const getFavoriteDirectories = async (userId: Uuid) => {
   return await DirectoryRepo.getAllFavoriteDirectories(db, userId);
 };
 
-export const setDirectoryFavorite = async (
+export const setDirectoriesFavorite = async (
   userId: Uuid,
-  directoryId: Uuid,
+  directoryIds: Uuid[],
   isFavorite: boolean,
 ) => {
   await transaction(async (trx) => {
-    if (!(await DirectoryRepo.setDirectoryFavorite(trx, userId, directoryId, isFavorite))) {
-      if (!(await DirectoryRepo.getDirectory(trx, userId, directoryId))) {
-        throw directoryNotFoundError();
-      }
-      return;
+    const changedDirectoryIds = await DirectoryRepo.setDirectoriesFavorite(
+      trx,
+      userId,
+      directoryIds,
+      isFavorite,
+    );
+    const lockedDirectoryIds = await DirectoryRepo.lockDirectories(trx, userId, directoryIds);
+    if (lockedDirectoryIds.length !== new Set(directoryIds).size) {
+      throw directoryNotFoundError();
     }
 
-    await LogRepo.appendDirectoryLog(trx, {
-      directory_id: directoryId,
-      action: isFavorite ? "add-to-favorites" : "remove-from-favorites",
-    });
+    await LogRepo.appendDirectoryFavoriteLogs(
+      trx,
+      isFavorite ? "add-to-favorites" : "remove-from-favorites",
+      changedDirectoryIds,
+    );
   });
 };

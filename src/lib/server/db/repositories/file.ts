@@ -121,11 +121,12 @@ const selectFilesForDeletion = (trx: Tx) =>
     .select(["file.id", "file.path", "thumbnail.path as thumbnailPath"])
     .forUpdate("file");
 
-export const lockFileForDeletion = async (trx: Tx, userId: Uuid, fileId: Uuid) => {
+export const lockFilesForDeletion = async (trx: Tx, userId: Uuid, fileIds: Uuid[]) => {
   return await selectFilesForDeletion(trx)
-    .where("file.id", "=", fileId)
+    .where("file.id", "=", (eb) => eb.fn.any(eb.val(fileIds)))
     .where("file.user_id", "=", userId)
-    .executeTakeFirst();
+    .orderBy("file.id")
+    .execute();
 };
 
 export const lockFilesInDirectoriesForDeletion = async (trx: Tx, directoryIds: Uuid[]) => {
@@ -289,7 +290,7 @@ export const searchFiles = async (
   },
 ) => {
   const baseQuery = withDirectoryTrees(executor, userId, {
-    rootId: filters.ancestorId,
+    rootIds: filters.ancestorId !== "root" ? [filters.ancestorId] : [],
     inFavorites: filters.inFavorites,
   })
     .withRecursive("include_category_tree", (qc) =>
@@ -386,20 +387,22 @@ export const setFileEncName = async (
   return numUpdatedRows > 0n;
 };
 
-export const setFileFavorite = async (
+// Returns the IDs of those changed
+export const setFilesFavorite = async (
   executor: Executor,
   userId: Uuid,
-  fileId: Uuid,
+  fileIds: Uuid[],
   isFavorite: boolean,
 ) => {
-  const { numUpdatedRows } = await executor
+  const files = await executor
     .updateTable("file")
     .set({ is_favorite: isFavorite })
-    .where("id", "=", fileId)
+    .where("id", "=", (eb) => eb.fn.any(eb.val(fileIds)))
     .where("user_id", "=", userId)
     .where("is_favorite", "!=", isFavorite)
-    .executeTakeFirst();
-  return numUpdatedRows > 0n;
+    .returning("id")
+    .execute();
+  return files.map(({ id }) => id);
 };
 
 export const deleteFiles = async (executor: Executor, fileIds: Uuid[]) => {

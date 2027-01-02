@@ -3,29 +3,42 @@
   import { ActionModal } from "#lib/ui/index.ts";
 
   interface Props {
-    entry: Entry | undefined;
+    entries: Entry[];
     isOpen: boolean;
     onDeleteClick: () => Promise<boolean>;
   }
 
-  let { entry, isOpen = $bindable(), onDeleteClick }: Props = $props();
+  let { entries, isOpen = $bindable(), onDeleteClick }: Props = $props();
+
+  let directoryCount = $derived(entries.filter(({ type }) => type === "directory").length);
+  let fileCount = $derived(entries.length - directoryCount);
+  let topic = $derived(directoryCount === 0 ? "파일은" : fileCount === 0 ? "폴더는" : "항목은");
+  let object = $derived.by(() => {
+    if (entries.length === 1) {
+      return `${entries[0]!.name} ${directoryCount > 0 ? "폴더를" : "파일을"}`;
+    }
+    return [
+      ...(directoryCount > 0 ? [`폴더 ${directoryCount}개`] : []),
+      ...(fileCount > 0 ? [`파일 ${fileCount}개`] : []),
+    ]
+      .join("와 ")
+      .concat("를");
+  });
 </script>
 
-{#if entry}
-  {@const { name, type } = entry}
+{#if entries.length > 0}
   <ActionModal
     bind:isOpen
-    title="{name} {type === 'directory' ? '폴더를' : '파일을'} 삭제할까요?"
+    title="{object} 삭제할까요?"
     confirmColor="danger"
     confirmText="삭제"
     onConfirmClick={onDeleteClick}
   >
     <p>
-      {#if type === "directory"}
-        삭제한 폴더는 되돌릴 수 없어요. <br />
+      삭제한 {topic} 되돌릴 수 없어요.
+      {#if directoryCount > 0}
+        <br />
         폴더 안의 모든 파일과 폴더도 함께 삭제돼요.
-      {:else}
-        삭제한 파일은 되돌릴 수 없어요.
       {/if}
     </p>
   </ActionModal>

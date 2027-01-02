@@ -2,23 +2,32 @@
   import type { Snippet } from "svelte";
   import { getFileIcon } from "./file-icon.ts";
 
+  import IconCheck from "~icons/material-symbols/check-rounded";
+
   interface Props {
     children?: Snippet; // Over the thumbnail
     contentType: string;
+    isSelected?: boolean; // Only while entries are being selected
     name: string;
     subtext?: string;
     thumbnail?: string;
     thumbnailId?: string;
   }
 
-  let { children, contentType, name, subtext, thumbnail, thumbnailId }: Props = $props();
+  let { children, contentType, isSelected, name, subtext, thumbnail, thumbnailId }: Props =
+    $props();
 
   let FileIcon = $derived(getFileIcon(contentType));
 </script>
 
-<div class="relative aspect-square overflow-hidden bg-fill">
+<div class={["relative aspect-square overflow-hidden", thumbnail ? "bg-accent-soft" : "bg-fill"]}>
   {#if thumbnail}
-    <img src={thumbnail} alt={name} class="size-full object-cover" data-thumbnail={thumbnailId} />
+    <img
+      src={thumbnail}
+      alt={name}
+      class={["size-full object-cover transition", isSelected && "scale-86 rounded-lg"]}
+      data-thumbnail={thumbnailId}
+    />
   {:else}
     <!-- Can't be told apart without the name -->
     <div class="flex size-full flex-col items-center justify-center gap-y-1 px-2 text-center">
@@ -33,5 +42,18 @@
       {subtext}
     </p>
   {/if}
-  {@render children?.()}
+  {#if isSelected !== undefined}
+    <div
+      class={[
+        "absolute top-1.5 left-1.5 flex size-6 items-center justify-center rounded-full border-2 border-white text-white",
+        isSelected ? "bg-accent" : "bg-black/25",
+      ]}
+    >
+      {#if isSelected}
+        <IconCheck />
+      {/if}
+    </div>
+  {:else}
+    {@render children?.()}
+  {/if}
 </div>

@@ -147,6 +147,7 @@ export class App {
 
   async openMenu(name: string) {
     await this.row(name).locator("[data-action-button]").click();
+    await expect(this.page.getByRole("dialog")).toBeVisible();
   }
 
   async openCategorySheet(name: string) {

@@ -64,19 +64,17 @@ export const renameFile = async (
   });
 };
 
-export const deleteFile = async (userId: Uuid, fileId: Uuid) => {
+// Ignores files which don't exist, as they may have been deleted on another device
+export const deleteFiles = async (userId: Uuid, fileIds: Uuid[]) => {
   await transaction(async (trx) => {
-    const file = await FileRepo.lockFileForDeletion(trx, userId, fileId);
-    if (!file) {
-      throw fileNotFoundError();
-    }
+    const files = await FileRepo.lockFilesForDeletion(trx, userId, fileIds);
+    const lockedFileIds = files.map(({ id }) => id);
 
-    const renditionPaths = await MediaRepo.getVideoRenditionPaths(trx, [fileId]);
-    const uploadPaths = await UploadRepo.deleteUploadSessionsOf(trx, { fileIds: [fileId] });
-    await FileRepo.deleteFiles(trx, [fileId]);
+    const renditionPaths = await MediaRepo.getVideoRenditionPaths(trx, lockedFileIds);
+    const uploadPaths = await UploadRepo.deleteUploadSessionsOf(trx, { fileIds: lockedFileIds });
+    await FileRepo.deleteFiles(trx, lockedFileIds);
     await FileDeletionRepo.enqueueFileDeletions(trx, [
-      file.path,
-      file.thumbnailPath,
+      ...files.flatMap(({ path, thumbnailPath }) => [path, thumbnailPath]),
       ...renditionPaths,
       ...uploadPaths,
     ]);
@@ -89,19 +87,18 @@ export const getFavoriteFiles = async (userId: Uuid) => {
   return await FileRepo.getAllFavoriteFiles(db, userId);
 };
 
-export const setFileFavorite = async (userId: Uuid, fileId: Uuid, isFavorite: boolean) => {
+export const setFilesFavorite = async (userId: Uuid, fileIds: Uuid[], isFavorite: boolean) => {
   await transaction(async (trx) => {
-    if (!(await FileRepo.setFileFavorite(trx, userId, fileId, isFavorite))) {
-      if (!(await FileRepo.getFile(trx, userId, fileId))) {
-        throw fileNotFoundError();
-      }
-      return;
+    const changedFileIds = await FileRepo.setFilesFavorite(trx, userId, fileIds, isFavorite);
+    if ((await FileRepo.lockFiles(trx, userId, fileIds)).length !== new Set(fileIds).size) {
+      throw fileNotFoundError();
     }
 
-    await LogRepo.appendFileLog(trx, {
-      file_id: fileId,
-      action: isFavorite ? "add-to-favorites" : "remove-from-favorites",
-    });
+    await LogRepo.appendFileFavoriteLogs(
+      trx,
+      isFavorite ? "add-to-favorites" : "remove-from-favorites",
+      changedFileIds,
+    );
   });
 };
 

@@ -6,6 +6,7 @@ export * from "./entry.ts";
 export * from "./file.ts";
 export * from "./file-caching.svelte.ts";
 export * from "./rendition.svelte.ts";
+export * from "./selection.svelte.ts";
 export * from "./sort.svelte.ts";
 export * from "./types.ts";
 export * from "./upload.ts";

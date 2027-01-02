@@ -11,15 +11,19 @@
       onclick: () => void;
     };
     info: { name: string; isFavorite?: boolean };
+    isSelected?: boolean;
     onclick?: () => void;
+    onLongPress?: () => void;
     showFavorite?: boolean;
   }
 
-  let { action, info, onclick, showFavorite = true }: Props = $props();
+  let { action, info, isSelected, onclick, onLongPress, showFavorite = true }: Props = $props();
 </script>
 
 <ActionEntryButton
+  {isSelected}
   {onclick}
+  {onLongPress}
   actionButtonIcon={action?.icon}
   actionButtonLabel={action?.label}
   onActionButtonClick={action?.onclick}

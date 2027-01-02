@@ -10,7 +10,7 @@
   import {
     getFileStreamUrl,
     saveFile,
-    setFileFavorite,
+    setFavorite,
     type FileInfo,
     type MaybeFileInfo,
   } from "#lib/features/filesystem/index.ts";
@@ -42,7 +42,7 @@
 
   const toggleFavorite = () =>
     tryAction(
-      () => setFileFavorite(info as FileInfo, !info.isFavorite),
+      () => setFavorite([{ type: "file", ...(info as FileInfo) }], !info.isFavorite),
       "즐겨찾기를 변경하지 못했어요.",
     );
 

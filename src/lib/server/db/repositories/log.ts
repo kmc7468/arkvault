@@ -17,10 +17,48 @@ export const appendDirectoryLog = async (executor: Executor, log: NewLog<Directo
     .execute();
 };
 
+export const appendDirectoryFavoriteLogs = async (
+  executor: Executor,
+  action: "add-to-favorites" | "remove-from-favorites",
+  directoryIds: Uuid[],
+) => {
+  await executor
+    .insertInto("directory_log")
+    .columns(["directory_id", "timestamp", "action"])
+    .expression((eb) =>
+      eb
+        .selectFrom("directory")
+        .select([
+          "id as directory_id",
+          eb.val(new Date()).as("timestamp"),
+          eb.val(action).as("action"),
+        ])
+        .where("id", "=", eb.fn.any(eb.val(directoryIds))),
+    )
+    .execute();
+};
+
 export const appendFileLog = async (executor: Executor, log: NewLog<FileLogTable>) => {
   await executor
     .insertInto("file_log")
     .values({ ...log, timestamp: new Date() })
+    .execute();
+};
+
+export const appendFileFavoriteLogs = async (
+  executor: Executor,
+  action: "add-to-favorites" | "remove-from-favorites",
+  fileIds: Uuid[],
+) => {
+  await executor
+    .insertInto("file_log")
+    .columns(["file_id", "timestamp", "action"])
+    .expression((eb) =>
+      eb
+        .selectFrom("file")
+        .select(["id as file_id", eb.val(new Date()).as("timestamp"), eb.val(action).as("action")])
+        .where("id", "=", eb.fn.any(eb.val(fileIds))),
+    )
     .execute();
 };
 

@@ -11,9 +11,9 @@ describe("favorites", () => {
     const directoryId = await createDirectory(userId);
     const fileId = await createFile(userId, "root", "/file");
 
-    await DirectoryService.setDirectoryFavorite(userId, directoryId, true);
+    await DirectoryService.setDirectoriesFavorite(userId, [directoryId], true);
     for (const isFavorite of [true, false, true]) {
-      await FileService.setFileFavorite(userId, fileId, isFavorite);
+      await FileService.setFilesFavorite(userId, [fileId], isFavorite);
     }
 
     const logs = await db
@@ -28,5 +28,35 @@ describe("favorites", () => {
     expect(await DirectoryService.getFavoriteDirectories(userId)).toMatchObject([
       { id: directoryId, favoritedAt: expect.any(Date) },
     ]);
+  });
+
+  it("records only those changed", async () => {
+    const { userId } = await createUser();
+    const fileIds = [
+      await createFile(userId, "root", "/file/1"),
+      await createFile(userId, "root", "/file/2"),
+    ];
+    await FileService.setFilesFavorite(userId, [fileIds[0]!], true);
+    await FileService.setFilesFavorite(userId, fileIds, true);
+
+    const logs = await db.selectFrom("file_log").select("file_id").orderBy("id").execute();
+    expect(logs.map(({ file_id }) => file_id)).toEqual(fileIds);
+  });
+
+  it("rejects files and directories of another user", async () => {
+    const { userId: ownerId } = await createUser();
+    const { userId } = await createUser();
+    const fileId = await createFile(ownerId, "root", "/file/1");
+    const ownFileId = await createFile(userId, "root", "/file/2");
+    const directoryId = await createDirectory(ownerId);
+
+    await expect(
+      FileService.setFilesFavorite(userId, [ownFileId, fileId], true),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", message: "File not found" });
+    await expect(
+      DirectoryService.setDirectoriesFavorite(userId, [directoryId], true),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Directory not found" });
+    expect(await FileService.getFavoriteFiles(userId)).toEqual([]);
+    expect(await FileService.getFavoriteFiles(ownerId)).toEqual([]);
   });
 });

@@ -8,6 +8,8 @@ import {
   storeFileThumbnailCache,
 } from "#lib/client/cache/index.ts";
 import { prepareFileDecryption, saveDecryptedFile } from "#lib/client/service-worker.ts";
+import { waitForDownload } from "#lib/client/transfer/download.svelte.ts";
+import { withWakeLock } from "#lib/client/wake-lock.ts";
 import { uploadBlob } from "#lib/client/transfer/chunked-upload.ts";
 import { uploadThumbnail } from "#lib/client/transfer/thumbnail-upload.ts";
 import { getChunkCount } from "#lib/shared/format/index.ts";
@@ -59,9 +61,22 @@ export const saveFile = ({ id, name }: { id: Uuid; name: string }) => {
   saveDecryptedFile(id, name, () => showToast("파일을 다운로드하지 못했어요."));
 };
 
-export const downloadFile = async (file: StreamableFile & { name: string }) => {
-  await getFileStreamUrl(file);
-  saveFile(file);
+// One by one, as each of them is decrypted while it is downloaded
+export const downloadFiles = async (files: (StreamableFile & { name: string })[]) => {
+  if (files.length > 1) {
+    showToast(`파일 ${files.length}개를 차례로 다운로드할게요.`);
+  }
+
+  await withWakeLock(async () => {
+    for (const [i, file] of files.entries()) {
+      await getFileStreamUrl(file);
+      const finished = waitForDownload(file.id);
+      saveFile(file);
+      if (i < files.length - 1) {
+        await finished;
+      }
+    }
+  });
 };
 
 export const uploadFileThumbnail = async (fileId: Uuid, thumbnail: Blob, dataKey: DataKey) => {

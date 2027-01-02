@@ -14,4 +14,5 @@ export * from "./file-icon.ts";
 export { default as FileEntry } from "./FileEntry.svelte";
 export { default as FileMenu } from "./FileMenu.svelte";
 export { default as FileThumbnailButton } from "./FileThumbnailButton.svelte";
+export { default as SelectionTopBar } from "./SelectionTopBar.svelte";
 export { default as ThumbnailBadges } from "./ThumbnailBadges.svelte";

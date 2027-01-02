@@ -68,16 +68,16 @@ const directoryRouter = router({
       );
     }),
 
-  delete: roleProcedure["activeClient"]
+  bulkDelete: roleProcedure["activeClient"]
     .input(
       z.object({
-        id: IdSchema,
+        ids: IdSchema.array(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const { deletedFileIds } = await DirectoryService.deleteDirectory(
+      const { deletedFileIds } = await DirectoryService.deleteDirectories(
         ctx.session.userId,
-        input.id,
+        input.ids,
       );
       return { deletedFiles: deletedFileIds };
     }),

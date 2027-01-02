@@ -11,11 +11,11 @@ export const parentIdOperator = (parentId: DirectoryId | CategoryId) => {
   return parentId === "root" ? ("is" as const) : ("=" as const);
 };
 
-// The trees are empty if `rootId` is "root" and if `inFavorites` is false, respectively
+// The trees are empty if `rootIds` is empty and if `inFavorites` is false, respectively
 export const withDirectoryTrees = (
   executor: Executor,
   userId: Uuid,
-  { rootId, inFavorites }: { rootId: DirectoryId; inFavorites: boolean },
+  { rootIds, inFavorites }: { rootIds: Uuid[]; inFavorites: boolean },
 ) => {
   return executor
     .withRecursive("directory_tree", (qc) =>
@@ -23,8 +23,7 @@ export const withDirectoryTrees = (
         .selectFrom("directory")
         .select("id")
         .where("user_id", "=", userId)
-        .$if(rootId === "root", (qb) => qb.where((eb) => eb.lit(false)))
-        .$if(rootId !== "root", (qb) => qb.where("id", "=", rootId as Uuid))
+        .where("id", "=", (eb) => eb.fn.any(eb.val(rootIds)))
         .unionAll((qc) =>
           qc
             .selectFrom("directory as d")

@@ -59,7 +59,7 @@ test("adds and removes files changed by other devices", async () => {
   const deletedId = await getFileId("2.png");
 
   await page.goto("/home"); // Not to be stored again by the gallery
-  await app.mutate("file.delete", { id: deletedId });
+  await app.mutate("file.bulkDelete", { ids: [deletedId] });
   await page.evaluate(
     async ({ unknownId, userId }) => {
       // As if it was uploaded by another device
