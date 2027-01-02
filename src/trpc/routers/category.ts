@@ -32,6 +32,11 @@ const categoryRouter = router({
       };
     }),
 
+  list: roleProcedure["activeClient"].query(async ({ ctx }) => {
+    const categories = await CategoryService.getAllCategories(ctx.session.userId);
+    return categories.map(toCategoryDto);
+  }),
+
   create: roleProcedure["activeClient"]
     .input(
       z.object({
@@ -43,7 +48,7 @@ const categoryRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await CategoryService.createCategory({
+      return await CategoryService.createCategory({
         userId: ctx.session.userId,
         parentId: input.parent,
         mekVersion: input.mekVersion,
@@ -80,26 +85,19 @@ const categoryRouter = router({
       await CategoryService.deleteCategory(ctx.session.userId, input.id);
     }),
 
-  addFile: roleProcedure["activeClient"]
+  updateFiles: roleProcedure["activeClient"]
     .input(
       z.object({
-        id: IdSchema,
-        file: IdSchema,
+        files: IdSchema.array(),
+        add: IdSchema.array().default([]),
+        remove: IdSchema.array().default([]),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await CategoryService.addFileToCategory(ctx.session.userId, input.id, input.file);
-    }),
-
-  removeFile: roleProcedure["activeClient"]
-    .input(
-      z.object({
-        id: IdSchema,
-        file: IdSchema,
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      await CategoryService.removeFileFromCategory(ctx.session.userId, input.id, input.file);
+      await CategoryService.updateFileCategories(ctx.session.userId, input.files, {
+        addedCategoryIds: input.add,
+        removedCategoryIds: input.remove,
+      });
     }),
 });
 

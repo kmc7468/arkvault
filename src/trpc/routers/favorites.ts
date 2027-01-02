@@ -4,7 +4,19 @@ import { toDirectoryDto, toFileDto } from "#trpc/dto.ts";
 import { router, roleProcedure } from "#trpc/init.server.ts";
 import { IdSchema } from "#trpc/schemas.ts";
 
-const IdInputSchema = z.object({ id: IdSchema });
+const EntriesSchema = z.object({
+  directories: IdSchema.array().default([]),
+  files: IdSchema.array().default([]),
+});
+
+const setFavorite = async (
+  userId: Uuid,
+  { directories, files }: z.infer<typeof EntriesSchema>,
+  isFavorite: boolean,
+) => {
+  await DirectoryService.setDirectoriesFavorite(userId, directories, isFavorite);
+  await FileService.setFilesFavorite(userId, files, isFavorite);
+};
 
 const favoritesRouter = router({
   get: roleProcedure["activeClient"].query(async ({ ctx }) => {
@@ -13,32 +25,21 @@ const favoritesRouter = router({
       FileService.getFavoriteFiles(ctx.session.userId),
     ]);
     return {
-      directories: directories.map(toDirectoryDto),
-      files: files.map(toFileDto),
+      directories: directories.map((directory) => ({
+        ...toDirectoryDto(directory),
+        favoritedAt: directory.favoritedAt,
+      })),
+      files: files.map((file) => ({ ...toFileDto(file), favoritedAt: file.favoritedAt })),
     };
   }),
 
-  addDirectory: roleProcedure["activeClient"]
-    .input(IdInputSchema)
-    .mutation(async ({ ctx, input }) => {
-      await DirectoryService.setDirectoryFavorite(ctx.session.userId, input.id, true);
-    }),
-
-  removeDirectory: roleProcedure["activeClient"]
-    .input(IdInputSchema)
-    .mutation(async ({ ctx, input }) => {
-      await DirectoryService.setDirectoryFavorite(ctx.session.userId, input.id, false);
-    }),
-
-  addFile: roleProcedure["activeClient"].input(IdInputSchema).mutation(async ({ ctx, input }) => {
-    await FileService.setFileFavorite(ctx.session.userId, input.id, true);
+  add: roleProcedure["activeClient"].input(EntriesSchema).mutation(async ({ ctx, input }) => {
+    await setFavorite(ctx.session.userId, input, true);
   }),
 
-  removeFile: roleProcedure["activeClient"]
-    .input(IdInputSchema)
-    .mutation(async ({ ctx, input }) => {
-      await FileService.setFileFavorite(ctx.session.userId, input.id, false);
-    }),
+  remove: roleProcedure["activeClient"].input(EntriesSchema).mutation(async ({ ctx, input }) => {
+    await setFavorite(ctx.session.userId, input, false);
+  }),
 });
 
 export default favoritesRouter;

@@ -15,7 +15,8 @@ const hangulSearch = (original: string, query: string) => {
 
   return (
     disassemble(original).includes(disassemble(query)) ||
-    getChoseong(original).includes(getChoseong(query))
+    // Or "영수" also finds "음식"
+    (/^[ㄱ-ㅎ]+$/.test(query) && getChoseong(original).includes(query))
   );
 };
 

@@ -138,6 +138,10 @@ export const invalidateFile = (id: Uuid) => {
   cache.invalidate(id);
 };
 
+export const bulkInvalidateFiles = (ids: Uuid[]) => {
+  cache.bulkInvalidate(ids);
+};
+
 export const renameFile = async (
   file: { id: Uuid; parentId: DirectoryId; dataKey?: DataKey },
   newName: string,
@@ -155,27 +159,17 @@ export const renameFile = async (
   invalidateFile(file.id);
 };
 
-export const deleteFile = async (file: { id: Uuid; parentId: DirectoryId }) => {
-  await trpc.file.delete.mutate({ id: file.id });
-  cancelRendition(file.id);
-  cancelFileCaching(file.id);
-  cache.evict(file.id);
-  void IndexedDB.bulkDeleteFileInfos([file.id]);
-  invalidateDirectory(file.parentId);
-  void deleteLocalContents([file.id]).catch(console.error);
-};
-
-export const setFileFavorite = async (
-  file: { id: Uuid; parentId: DirectoryId },
-  isFavorite: boolean,
-) => {
-  if (isFavorite) {
-    await trpc.favorites.addFile.mutate({ id: file.id });
-  } else {
-    await trpc.favorites.removeFile.mutate({ id: file.id });
+export const deleteFiles = async (files: { id: Uuid; parentId: DirectoryId }[]) => {
+  const ids = files.map(({ id }) => id);
+  await trpc.file.bulkDelete.mutate({ ids });
+  for (const id of ids) {
+    cancelRendition(id);
+    cancelFileCaching(id);
+    cache.evict(id);
   }
-  invalidateDirectory(file.parentId);
-  invalidateFile(file.id);
+  void IndexedDB.bulkDeleteFileInfos(ids);
+  new Set(files.map(({ parentId }) => parentId)).forEach(invalidateDirectory);
+  void deleteLocalContents(ids).catch(console.error);
 };
 
 export const getRecentMediaFileInfos = async (limit: number) => {

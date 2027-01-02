@@ -1,31 +1,18 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { CategoryChips, CategoryPicker } from "#lib/features/filesystem/components/index.ts";
-  import {
-    useDirectory,
-    type FileInfo,
-    type MaybeFileInfo,
-  } from "#lib/features/filesystem/index.ts";
+  import { CategoryChips } from "#lib/features/filesystem/components/index.ts";
+  import { useDirectory, type MaybeFileInfo } from "#lib/features/filesystem/index.ts";
   import { formatDateTime } from "#lib/utils/index.ts";
 
   import IconCalendar from "~icons/material-symbols/calendar-today";
   import IconFolder from "~icons/material-symbols/folder";
 
   interface Props {
-    height: number; // Percentage
     info: MaybeFileInfo | undefined;
-    isPickingCategory: boolean;
-    onCategoryCreateClick: (parentId: CategoryId) => void;
-    onCategoryRemoveClick: (category: FileInfo["categories"][number]) => void;
+    onCategoryAddClick: () => void;
   }
 
-  let {
-    height,
-    info,
-    isPickingCategory = $bindable(),
-    onCategoryCreateClick,
-    onCategoryRemoveClick,
-  }: Props = $props();
+  let { info, onCategoryAddClick }: Props = $props();
 
   const directory = useDirectory(() => info?.parentId ?? "root");
 
@@ -33,20 +20,11 @@
     goto(id === "root" ? "/directory?from=file" : `/directory/${id}?from=file`);
 </script>
 
-<div class="flex flex-col text-content" style:height="{height}%">
+<div class="flex h-full flex-col text-content">
   <div class="flex shrink-0 justify-center py-3">
     <div class="h-1 w-10 rounded-full bg-outline"></div>
   </div>
-  {#if info?.exists && isPickingCategory}
-    <div class="flex grow flex-col overflow-y-auto overscroll-contain">
-      <CategoryPicker
-        fileId={info.id}
-        onAdded={() => (isPickingCategory = false)}
-        onBackClick={() => (isPickingCategory = false)}
-        onCreateClick={onCategoryCreateClick}
-      />
-    </div>
-  {:else if info?.exists}
+  {#if info?.exists}
     <div class="grow space-y-5 overflow-y-auto overscroll-contain px-4 pb-4">
       <div class="space-y-2">
         <p class="font-semibold break-all">{info.name}</p>
@@ -66,12 +44,7 @@
       </div>
       <div class="space-y-2">
         <p class="font-semibold">카테고리</p>
-        <CategoryChips
-          categories={info.categories}
-          onAddClick={() => (isPickingCategory = true)}
-          onCategoryClick={(id) => goto(`/category/${id}`)}
-          {onCategoryRemoveClick}
-        />
+        <CategoryChips file={info} onAddClick={onCategoryAddClick} />
       </div>
     </div>
   {/if}

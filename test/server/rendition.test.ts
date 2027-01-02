@@ -153,7 +153,7 @@ describe("video rendition", () => {
     const { userId } = await createUser();
     const { fileId, path, renditionPath } = await createFileWithRendition(userId);
 
-    await FileService.deleteFile(userId, fileId);
+    await FileService.deleteFiles(userId, [fileId]);
     await processPendingFileDeletions();
 
     for (const deletedPath of [path, renditionPath]) {
@@ -167,7 +167,7 @@ describe("video rendition", () => {
     const directoryId = await createDirectory(userId);
     const { path, renditionPath } = await createFileWithRendition(userId, directoryId);
 
-    await DirectoryService.deleteDirectory(userId, directoryId);
+    await DirectoryService.deleteDirectories(userId, [directoryId]);
     await processPendingFileDeletions();
 
     for (const deletedPath of [path, renditionPath]) {

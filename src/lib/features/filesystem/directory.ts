@@ -113,25 +113,16 @@ export const renameDirectory = async (
   invalidateDirectory(directory.id);
 };
 
-export const deleteDirectory = async (directory: { id: Uuid; parentId: DirectoryId }) => {
-  const { deletedFiles } = await trpc.directory.delete.mutate({ id: directory.id });
+export const deleteDirectories = async (directories: { id: Uuid; parentId: DirectoryId }[]) => {
+  const { deletedFiles } = await trpc.directory.bulkDelete.mutate({
+    ids: directories.map(({ id }) => id),
+  });
   deletedFiles.forEach(cancelRendition);
   deletedFiles.forEach(cancelFileCaching);
-  cache.evict(directory.id);
-  void IndexedDB.deleteDirectoryInfo(directory.id);
-  invalidateDirectory(directory.parentId);
-  void deleteLocalContents(deletedFiles).catch(console.error);
-};
-
-export const setDirectoryFavorite = async (
-  directory: { id: Uuid; parentId: DirectoryId },
-  isFavorite: boolean,
-) => {
-  if (isFavorite) {
-    await trpc.favorites.addDirectory.mutate({ id: directory.id });
-  } else {
-    await trpc.favorites.removeDirectory.mutate({ id: directory.id });
+  for (const { id } of directories) {
+    cache.evict(id);
+    void IndexedDB.deleteDirectoryInfo(id);
   }
-  invalidateDirectory(directory.parentId);
-  invalidateDirectory(directory.id);
+  new Set(directories.map(({ parentId }) => parentId)).forEach(invalidateDirectory);
+  void deleteLocalContents(deletedFiles).catch(console.error);
 };

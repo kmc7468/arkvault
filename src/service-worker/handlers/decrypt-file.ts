@@ -284,8 +284,12 @@ const streamDecryptedFile = async (request: StreamRequest, metadata?: FileMetada
       abortController,
     );
 
-    // Report only when the whole content is fetched
-    if (contentId.variant === "original" && !rangeRequest && !isFullyCached) {
+    // Report only when the whole content is fetched or saved by the user
+    if (
+      contentId.variant === "original" &&
+      !rangeRequest &&
+      (!isFullyCached || request.downloadFilename)
+    ) {
       stream = trackDownloadProgress(stream, contentId.fileId, totalSize, clientId);
     }
 

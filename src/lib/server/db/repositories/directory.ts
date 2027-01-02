@@ -71,6 +71,19 @@ export const lockDirectory = async (trx: Tx, userId: Uuid, directoryId: Uuid) =>
   return !!directory;
 };
 
+// Returns the IDs of those which exist
+export const lockDirectories = async (trx: Tx, userId: Uuid, directoryIds: Uuid[]) => {
+  const directories = await trx
+    .selectFrom("directory")
+    .select("id")
+    .where("id", "=", (eb) => eb.fn.any(eb.val(directoryIds)))
+    .where("user_id", "=", userId)
+    .orderBy("id")
+    .forShare()
+    .execute();
+  return directories.map(({ id }) => id);
+};
+
 export const getAllDirectoriesByParent = async (
   executor: Executor,
   userId: Uuid,
@@ -88,11 +101,25 @@ export const getAllDirectoriesByParent = async (
 export const getAllFavoriteDirectories = async (executor: Executor, userId: Uuid) => {
   const directories = await executor
     .selectFrom("directory")
-    .selectAll()
+    .leftJoin(
+      (eb) =>
+        eb
+          .selectFrom("directory_log")
+          .select(["directory_id", (eb) => eb.fn.max("timestamp").as("favorited_at")])
+          .where("action", "=", "add-to-favorites")
+          .groupBy("directory_id")
+          .as("log"),
+      (join) => join.onRef("log.directory_id", "=", "directory.id"),
+    )
+    .selectAll("directory")
+    .select("favorited_at")
     .where("user_id", "=", userId)
     .where("is_favorite", "=", true)
     .execute();
-  return directories.map(toDirectory);
+  return directories.map((directory) => ({
+    ...toDirectory(directory),
+    favoritedAt: directory.favorited_at,
+  }));
 };
 
 export const searchDirectories = async (
@@ -101,7 +128,7 @@ export const searchDirectories = async (
   filters: { ancestorId: DirectoryId; inFavorites: boolean },
 ) => {
   const directories = await withDirectoryTrees(executor, userId, {
-    rootId: filters.ancestorId,
+    rootIds: filters.ancestorId !== "root" ? [filters.ancestorId] : [],
     inFavorites: filters.inFavorites,
   })
     .selectFrom("directory")
@@ -140,25 +167,27 @@ export const setDirectoryEncName = async (
   return numUpdatedRows > 0n;
 };
 
-export const setDirectoryFavorite = async (
+// Returns the IDs of those changed
+export const setDirectoriesFavorite = async (
   executor: Executor,
   userId: Uuid,
-  directoryId: Uuid,
+  directoryIds: Uuid[],
   isFavorite: boolean,
 ) => {
-  const { numUpdatedRows } = await executor
+  const directories = await executor
     .updateTable("directory")
     .set({ is_favorite: isFavorite })
-    .where("id", "=", directoryId)
+    .where("id", "=", (eb) => eb.fn.any(eb.val(directoryIds)))
     .where("user_id", "=", userId)
     .where("is_favorite", "!=", isFavorite)
-    .executeTakeFirst();
-  return numUpdatedRows > 0n;
+    .returning("id")
+    .execute();
+  return directories.map(({ id }) => id);
 };
 
-export const lockDirectoryTree = async (trx: Tx, userId: Uuid, directoryId: Uuid) => {
+export const lockDirectoryTrees = async (trx: Tx, userId: Uuid, rootIds: Uuid[]) => {
   const directories = await withDirectoryTrees(trx, userId, {
-    rootId: directoryId,
+    rootIds,
     inFavorites: false,
   })
     .selectFrom("directory")

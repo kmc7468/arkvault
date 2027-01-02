@@ -16,7 +16,10 @@ export class DragToClose {
   private startX = 0;
   private startY = 0;
 
-  constructor(private readonly onClose: (velocity: number) => void) {}
+  constructor(
+    private readonly onClose: (velocity: number) => void,
+    private readonly closeDistance = CLOSE_DISTANCE,
+  ) {}
 
   attach = (element: HTMLElement) => {
     const controller = new AbortController();
@@ -65,7 +68,7 @@ export class DragToClose {
     this.isDragging = false;
 
     const { y: velocity } = this.velocity.get(timeStamp);
-    if (velocity > CLOSE_SPEED || (this.offset > CLOSE_DISTANCE && velocity > -CLOSE_SPEED)) {
+    if (velocity > CLOSE_SPEED || (this.offset > this.closeDistance && velocity > -CLOSE_SPEED)) {
       this.onClose(velocity);
     } else {
       this.motion = releaseMotion(-this.offset, velocity);

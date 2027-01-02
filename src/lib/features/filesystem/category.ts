@@ -1,11 +1,18 @@
 import * as IndexedDB from "#lib/client/storage/indexed-db/index.ts";
 import { isTRPCClientError, trpc } from "#trpc/client.ts";
 import { FilesystemCache } from "./cache.svelte.ts";
-import { invalidateFile } from "./file.ts";
+import { CategoryTree } from "./category-tree.ts";
 import { toCategoryInfo, toFileInfo } from "./dto.ts";
+import { bulkInvalidateFiles } from "./file.ts";
 import { encryptName, generateEntryKeys } from "./metadata.ts";
 import { useResource } from "./resource.svelte.ts";
-import type { CategoryInfo, DataKey, LocalCategoryInfo, MaybeCategoryInfo } from "./types.ts";
+import type {
+  CategoryInfo,
+  DataKey,
+  LocalCategoryInfo,
+  MaybeCategoryInfo,
+  SubCategoryInfo,
+} from "./types.ts";
 
 const cache = new FilesystemCache<CategoryId, MaybeCategoryInfo>({
   async fetchFromIndexedDB(id) {
@@ -74,6 +81,20 @@ const cache = new FilesystemCache<CategoryId, MaybeCategoryInfo>({
   },
 });
 
+// Has a single entry, as all categories are loaded at once
+const listCache = new FilesystemCache<"all", { categories: SubCategoryInfo[] }>({
+  async fetchFromIndexedDB() {
+    const categories = await IndexedDB.getAllCategoryInfos();
+    return categories.length > 0 ? { categories } : undefined;
+  },
+
+  async fetchFromServer() {
+    const categories = await Promise.all((await trpc.category.list.query()).map(toCategoryInfo));
+    void IndexedDB.storeAllCategoryInfos(categories);
+    return { categories };
+  },
+});
+
 const storeToIndexedDB = (info: CategoryInfo) => {
   void IndexedDB.storeCategoryListing(info, info.subCategories, info.files ?? []);
   return { ...info, exists: true as const };
@@ -87,13 +108,25 @@ export const useCategory = (getId: () => CategoryId) => {
   return useResource(getId, (id) => getCategoryInfo(id));
 };
 
+export const useAllCategories = () => {
+  return useResource(
+    () => "all" as const,
+    (key) => listCache.get(key),
+  );
+};
+
 export const invalidateCategory = (id: CategoryId) => {
   cache.invalidate(id);
 };
 
 export const createCategory = async (parentId: CategoryId, name: string) => {
-  await trpc.category.create.mutate({ parent: parentId, ...(await generateEntryKeys(name)) });
+  const { id } = await trpc.category.create.mutate({
+    parent: parentId,
+    ...(await generateEntryKeys(name)),
+  });
   invalidateCategory(parentId);
+  listCache.invalidate("all");
+  return id;
 };
 
 export const renameCategory = async (
@@ -111,6 +144,7 @@ export const renameCategory = async (
   });
   invalidateCategory(category.parentId);
   invalidateCategory(category.id);
+  listCache.invalidate("all");
 };
 
 export const deleteCategory = async (category: { id: Uuid; parentId: CategoryId }) => {
@@ -118,18 +152,24 @@ export const deleteCategory = async (category: { id: Uuid; parentId: CategoryId 
   cache.evict(category.id);
   void IndexedDB.deleteCategoryInfo(category.id);
   invalidateCategory(category.parentId);
+  listCache.invalidate("all");
 };
 
-export const addFileToCategory = async (fileId: Uuid, categoryId: Uuid) => {
-  await trpc.category.addFile.mutate({ id: categoryId, file: fileId });
-  invalidateFile(fileId);
-  invalidateCategory(categoryId);
-};
+export const updateFileCategories = async (
+  fileIds: Uuid[],
+  changes: { added?: Uuid[]; removed?: Uuid[] },
+) => {
+  const { added = [], removed = [] } = changes;
+  await trpc.category.updateFiles.mutate({ files: fileIds, add: added, remove: removed });
+  bulkInvalidateFiles(fileIds);
 
-export const removeFileFromCategory = async (fileId: Uuid, categoryId: Uuid) => {
-  await trpc.category.removeFile.mutate({ id: categoryId, file: fileId });
-  invalidateFile(fileId);
-  invalidateCategory(categoryId);
+  // Files of subcategories are also listed in their ancestors
+  const tree = new CategoryTree(listCache.peek("all")?.categories ?? []);
+  const categoryIds = [...added, ...removed];
+  new Set([
+    ...categoryIds,
+    ...categoryIds.flatMap((id) => tree.getAncestors(id).map(({ id }) => id)),
+  ]).forEach(invalidateCategory);
 };
 
 // Local preference

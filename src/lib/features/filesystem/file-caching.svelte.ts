@@ -12,9 +12,7 @@ import { withWakeLock } from "#lib/client/wake-lock.ts";
 import type { FileContentId } from "#lib/shared/service-worker.ts";
 import { showToast } from "#lib/ui/index.ts";
 import { createSpeedMeter } from "#lib/utils/speed-meter.ts";
-import { trpc } from "#trpc/client.ts";
 import { getFileStreamUrl, getVideoRenditionStreamUrl, type StreamableFile } from "./content.ts";
-import { toFileInfo } from "./dto.ts";
 
 // Files are cached by the service worker while they are read
 
@@ -235,16 +233,14 @@ export const cacheFile = async (file: CacheableFile) => {
   }
 };
 
-export const cacheDirectory = async (directoryId: Uuid) => {
-  const { files } = await trpc.search.search.query({ ancestor: directoryId });
+export const cacheFiles = async (files: CacheableFile[], successMessage: string) => {
   if (files.length === 0) {
     showToast("앱에 보관할 파일이 없어요.");
     return;
   }
 
-  const infos = await Promise.all(files.map(toFileInfo));
   const batch = new Batch();
-  const results = await Promise.allSettled(infos.map((info) => requestFileCaching(info, batch)));
+  const results = await Promise.allSettled(files.map((file) => requestFileCaching(file, batch)));
   batch.finish();
 
   const errors = results
@@ -262,6 +258,6 @@ export const cacheDirectory = async (directoryId: Uuid) => {
         : `${uncachedCount}개 파일을 앱에 보관하지 못했어요.`,
     );
   } else if (cachedCount === files.length) {
-    showToast("폴더를 앱에 보관했어요.");
+    showToast(successMessage);
   }
 };

@@ -6,7 +6,7 @@
   interface Props {
     children: Snippet;
     class?: ClassValue;
-    color?: "primary" | "danger" | "white";
+    color?: "primary" | "neutral" | "danger" | "white";
     icon?: Component<SvelteHTMLElements["svg"]>;
     onclick?: () => void;
     size?: "sm" | "md";
@@ -24,6 +24,7 @@
   let colorClass = $derived(
     {
       primary: "text-accent active:bg-fill",
+      neutral: "text-content active:bg-content/8",
       danger: "text-danger active:bg-fill",
       white: "text-white active:bg-white/20",
     }[color],
@@ -46,7 +47,7 @@
   ]}
 >
   {#if Icon}
-    <Icon class="text-xl" />
+    <Icon class="shrink-0 text-xl" />
   {/if}
   {@render children()}
 </button>

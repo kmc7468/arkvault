@@ -70,7 +70,17 @@ export class App {
   // Locators
 
   row(name: string) {
-    return this.page.locator("[data-entry-container]", { hasText: name }).first();
+    const rows = this.page.locator("[data-entry-container]");
+    // The names aren't displayed over thumbnails
+    return rows
+      .filter({ hasText: name })
+      .or(rows.and(this.page.getByLabel(name)))
+      .first();
+  }
+
+  // In the sheet for choosing categories
+  categoryOption(name: string) {
+    return this.page.getByRole("dialog").getByRole("checkbox", { name: new RegExp(`^${name}`) });
   }
 
   field(label: string) {
@@ -99,7 +109,11 @@ export class App {
 
   // Clicks a button of the opened modal
   async confirm(label: string) {
-    await this.page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
+    await this.page
+      .getByRole("dialog")
+      .filter({ hasText: "취소" }) // The menu which opened the modal may still be closing
+      .getByRole("button", { name: label, exact: true })
+      .click();
   }
 
   async login() {
@@ -133,6 +147,21 @@ export class App {
 
   async openMenu(name: string) {
     await this.row(name).locator("[data-action-button]").click();
+    await expect(this.page.getByRole("dialog")).toBeVisible();
+  }
+
+  async openCategorySheet(name: string) {
+    await this.openMenu(name);
+    await this.page.getByRole("dialog").getByRole("button", { name: "카테고리" }).click();
+  }
+
+  // On the page of the parent, or in the sheet for choosing categories
+  async createCategory(name: string) {
+    await this.page.getByRole("button", { name: "새 카테고리" }).last().click();
+    const modal = this.page.getByRole("dialog").filter({ hasText: "취소" });
+    await modal.getByLabel("카테고리 이름").fill(name);
+    await this.confirm("만들기");
+    await expect(modal).toHaveCount(0);
   }
 
   async requestCaching(name: string) {

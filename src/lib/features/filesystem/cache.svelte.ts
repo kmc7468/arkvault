@@ -158,6 +158,15 @@ export class FilesystemCache<K, V extends object> {
     }
   }
 
+  // Requires the options for bulk requests
+  bulkInvalidate(keys: K[]) {
+    const loadedKeys = new Set(keys.filter((key) => this.map.has(key)));
+    if (loadedKeys.size === 0) return;
+
+    loadedKeys.forEach((key) => (this.map.get(key)!.isInvalidated = true));
+    void Promise.resolve(this.bulkGet(loadedKeys)).catch(() => {});
+  }
+
   evict(key: K) {
     this.map.delete(key);
   }

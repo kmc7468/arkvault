@@ -1,21 +1,20 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
+  import { untrack } from "svelte";
   import { getFileDownloadState } from "#lib/client/transfer/index.ts";
   import { showErrorToast, tryAction } from "#lib/features/errors.ts";
   import {
+    CategoryAssignBottomSheet,
     CategoryChips,
-    CategoryRemoveModal,
     FileMenu,
   } from "#lib/features/filesystem/components/index.ts";
   import {
     getFileStreamUrl,
     saveFile,
-    setFileFavorite,
+    setFavorite,
     type FileInfo,
     type MaybeFileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { FullscreenDiv, IconButton, OverlayGroup, TopBar } from "#lib/ui/index.ts";
-  import AddToCategoryBottomSheet from "./AddToCategoryBottomSheet.svelte";
+  import { FullscreenDiv, IconButton, TopBar } from "#lib/ui/index.ts";
   import DownloadStatus from "./DownloadStatus.svelte";
 
   import IconMoreVert from "~icons/material-symbols/more-vert";
@@ -30,8 +29,8 @@
   let downloadState = $derived(getFileDownloadState(info.id));
 
   let isMenuOpen = $state(false);
-  const overlays = new OverlayGroup<"addToCategory" | "categoryRemove">();
-  let removingCategory: FileInfo["categories"][number] | undefined = $state.raw();
+  const fileIds = untrack(() => [info.id]);
+  let isCategoryOpen = $state(false);
   let isLoadRequested = false;
   let isLoaded = $state(false);
 
@@ -43,7 +42,7 @@
 
   const toggleFavorite = () =>
     tryAction(
-      () => setFileFavorite(info as FileInfo, !info.isFavorite),
+      () => setFavorite([{ type: "file", ...(info as FileInfo) }], !info.isFavorite),
       "즐겨찾기를 변경하지 못했어요.",
     );
 
@@ -84,25 +83,11 @@
     {/if}
     <div class="space-y-2">
       <p class="text-lg font-bold">카테고리</p>
-      <CategoryChips
-        categories={info.categories ?? []}
-        onAddClick={() => overlays.open("addToCategory")}
-        onCategoryClick={(id) => goto(`/category/${id}`)}
-        onCategoryRemoveClick={(category) => {
-          removingCategory = category;
-          overlays.open("categoryRemove");
-        }}
-      />
+      {#if info.exists}
+        <CategoryChips file={info} onAddClick={() => (isCategoryOpen = true)} />
+      {/if}
     </div>
   </div>
 </FullscreenDiv>
 
-<AddToCategoryBottomSheet
-  bind:isOpen={overlays.getter("addToCategory"), overlays.setter("addToCategory")}
-  fileId={info.id}
-/>
-<CategoryRemoveModal
-  bind:isOpen={overlays.getter("categoryRemove"), overlays.setter("categoryRemove")}
-  category={removingCategory}
-  fileId={info.id}
-/>
+<CategoryAssignBottomSheet bind:isOpen={isCategoryOpen} {fileIds} />

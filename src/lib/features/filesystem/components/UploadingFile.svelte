@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { LiveFileUploadState } from "#lib/client/transfer/index.ts";
-  import { DirectoryEntryLabel } from "#lib/features/filesystem/components/index.ts";
   import { getUploadStatusText } from "#lib/features/transfer/index.ts";
+  import DirectoryEntryLabel from "./DirectoryEntryLabel.svelte";
 
   interface Props {
     state: LiveFileUploadState;

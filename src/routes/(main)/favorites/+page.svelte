@@ -1,88 +1,37 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { showErrorToast, tryAction } from "#lib/features/errors.ts";
-  import {
-    getFavoriteEntries,
-    removeFavorite,
-    type FavoriteEntry,
-  } from "#lib/features/favorites/index.ts";
-  import {
-    DirectoryEntry,
-    estimateGridRowHeight,
-    FileEntry,
-    FileGridEntry,
-    FileGridRow,
-    FileListHeader,
-    splitIntoGridRows,
-  } from "#lib/features/filesystem/components/index.ts";
-  import { getFileViewMode, openFile } from "#lib/features/filesystem/index.ts";
-  import { RowVirtualizer, TopBar } from "#lib/ui/index.ts";
-  import FavoriteRemoveModal from "./FavoriteRemoveModal.svelte";
+  import { showErrorToast } from "#lib/features/errors.ts";
+  import { getFavorites, type Favorite } from "#lib/features/favorites/index.ts";
+  import { EntryList, SelectionTopBar } from "#lib/features/filesystem/components/index.ts";
+  import { EntrySelection, type Entry } from "#lib/features/filesystem/index.ts";
+  import { EmptyState, TopBar } from "#lib/ui/index.ts";
 
-  import IconClose from "~icons/material-symbols/close";
+  import IconFavoriteBorder from "~icons/material-symbols/favorite-outline-rounded";
 
-  let entries: FavoriteEntry[] = $state([]);
-  let isLoading = $state(true);
-  let removingEntry: FavoriteEntry | undefined = $state.raw();
-  let isRemoveModalOpen = $state(false);
+  let favorites: Favorite[] | undefined = $state.raw();
+  let entries = $derived(
+    favorites?.map(({ type, details }) => ({ type, ...details }) as Entry) ?? [],
+  );
 
-  let directories = $derived(entries.filter((entry) => entry.type === "directory"));
-  let files = $derived(entries.filter((entry) => entry.type === "file"));
-  let rows = $derived([
-    ...directories,
-    ...(getFileViewMode() === "grid"
-      ? splitIntoGridRows(files).map((files) => ({ type: "files" as const, files }))
-      : files),
-  ]);
+  const selection = new EntrySelection(() => entries);
 
   let isViewerOpen = $derived(!!page.shallow);
 
-  const loadEntries = async () => {
+  const loadFavorites = async () => {
     try {
-      entries = await getFavoriteEntries();
+      favorites = await getFavorites();
     } catch (e) {
       showErrorToast(e, "즐겨찾기를 불러오지 못했어요.");
-    } finally {
-      isLoading = false;
     }
   };
 
   // Favorites can be changed in the viewer
   $effect(() => {
-    if (!isViewerOpen || untrack(() => isLoading)) {
-      void loadEntries();
+    if (!isViewerOpen || untrack(() => !favorites)) {
+      void loadFavorites();
     }
   });
-
-  const confirmRemove = (entry: FavoriteEntry) => {
-    removingEntry = entry;
-    isRemoveModalOpen = true;
-  };
-
-  const handleRemove = async () => {
-    const entry = removingEntry!;
-    const isRemoved = await tryAction(() => removeFavorite(entry), "즐겨찾기를 해제하지 못했어요.");
-    if (isRemoved) {
-      entries = entries.filter(
-        (e) => !(e.type === entry.type && e.details.id === entry.details.id),
-      );
-    }
-    return isRemoved;
-  };
-
-  const handleClick = (entry: FavoriteEntry) => {
-    if (entry.type === "file") {
-      openFile(
-        entry.details.id,
-        files.map(({ details }) => details),
-        "favorite",
-      );
-    } else {
-      goto(`/directory/${entry.details.id}?from=favorite`);
-    }
-  };
 </script>
 
 <svelte:head>
@@ -90,76 +39,20 @@
 </svelte:head>
 
 <div class="flex grow flex-col">
-  <TopBar title="즐겨찾기" />
-  <div class="flex grow flex-col">
-    {#if entries.length > 0}
-      {#if files.length > 0}
-        <FileListHeader directoryCount={directories.length} fileCount={files.length} />
-      {/if}
-      <RowVirtualizer
-        count={rows.length}
-        getItemKey={(index) => {
-          const row = rows[index]!;
-          return `${row.type}-${row.type === "files" ? index : row.details.id}`;
-        }}
-        estimateItemHeight={(index) =>
-          rows[index]!.type === "files" ? estimateGridRowHeight() : 64}
-      >
-        {#snippet item(index)}
-          {@const row = rows[index]!}
-          {#if row.type === "directory"}
-            <DirectoryEntry
-              info={row.details}
-              onclick={() => handleClick(row)}
-              action={{
-                icon: IconClose,
-                label: "즐겨찾기 해제",
-                onclick: () => confirmRemove(row),
-              }}
-            />
-          {:else if row.type === "file"}
-            <FileEntry
-              info={row.details}
-              onclick={() => handleClick(row)}
-              action={{
-                icon: IconClose,
-                label: "즐겨찾기 해제",
-                onclick: () => confirmRemove(row),
-              }}
-            />
-          {:else}
-            <FileGridRow>
-              {#each row.files as file (file.details.id)}
-                <FileGridEntry
-                  info={file.details}
-                  onclick={() => handleClick(file)}
-                  action={{
-                    icon: IconClose,
-                    label: "즐겨찾기 해제",
-                    onclick: () => confirmRemove(file),
-                  }}
-                />
-              {/each}
-            </FileGridRow>
-          {/if}
-        {/snippet}
-      </RowVirtualizer>
-    {:else}
-      <div class="flex grow items-center justify-center">
-        <p class="text-muted">
-          {#if isLoading}
-            즐겨찾기 목록을 불러오고 있어요.
-          {:else}
-            즐겨찾기한 항목이 없어요.
-          {/if}
-        </p>
-      </div>
-    {/if}
-  </div>
+  {#if selection.isActive}
+    <SelectionTopBar {selection} />
+  {:else}
+    <TopBar title="즐겨찾기" />
+  {/if}
+  {#if favorites}
+    <EntryList {entries} {selection} from="favorite" showFavorites={false} onChange={loadFavorites}>
+      {#snippet placeholder()}
+        <EmptyState
+          icon={IconFavoriteBorder}
+          title="즐겨찾기한 항목이 없어요"
+          description="파일이나 폴더의 메뉴에서 추가해 보세요."
+        />
+      {/snippet}
+    </EntryList>
+  {/if}
 </div>
-
-<FavoriteRemoveModal
-  bind:isOpen={isRemoveModalOpen}
-  entry={removingEntry}
-  onRemoveClick={handleRemove}
-/>

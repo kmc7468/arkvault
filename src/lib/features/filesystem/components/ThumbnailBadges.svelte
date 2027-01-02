@@ -2,7 +2,7 @@
   import type { SummarizedFileInfo } from "../types.ts";
 
   import IconFavorite from "~icons/material-symbols/favorite-rounded";
-  import IconPlayArrow from "~icons/material-symbols/play-arrow";
+  import IconPlayArrow from "~icons/material-symbols/play-arrow-rounded";
 
   interface Props {
     info: Pick<SummarizedFileInfo, "contentType" | "isFavorite">;
@@ -11,22 +11,26 @@
 
   let { info, size = "md" }: Props = $props();
 
-  // The icons look equally tall, although their shapes fill different parts of the 24x24 boxes
-  let { inset, playSize, favoriteSize } = $derived(
-    {
-      sm: { inset: 3, playSize: 16, favoriteSize: 12 },
-      md: { inset: 4, playSize: 22, favoriteSize: 17 },
-    }[size],
-  );
+  // The shapes don't fill their 24x24 boxes
+  const LAYOUTS = {
+    sm: {
+      play: { size: 16, left: -2.33, bottom: -0.33 },
+      favorite: { size: 12, right: 2, bottom: 1.5 },
+    },
+    md: {
+      play: { size: 22, left: 3, bottom: 3 },
+      favorite: { size: 16, right: 4, bottom: 4 },
+    },
+  };
+  let { play, favorite } = $derived(LAYOUTS[size]);
 </script>
 
-<!-- The paddings inside the icons are subtracted from the insets -->
 {#if info.contentType.startsWith("video/")}
   <div
     class="absolute text-white"
-    style:width="{playSize}px"
-    style:left="{inset - (playSize * 8) / 24}px"
-    style:bottom="{inset - (playSize * 5) / 24}px"
+    style:width="{play.size}px"
+    style:left="{play.left}px"
+    style:bottom="{play.bottom}px"
     data-video-icon
   >
     <IconPlayArrow
@@ -38,9 +42,9 @@
 {#if info.isFavorite}
   <div
     class="absolute text-favorite"
-    style:width="{favoriteSize}px"
-    style:right="{inset - (favoriteSize * 2) / 24}px"
-    style:bottom="{inset - (favoriteSize * 3) / 24}px"
+    style:width="{favorite.size}px"
+    style:right="{favorite.right}px"
+    style:bottom="{favorite.bottom}px"
     data-favorite-icon
   >
     <IconFavorite

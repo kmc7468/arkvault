@@ -4,15 +4,19 @@ import {
   isExistingFileInfo,
   isLocalDirectoryInfo,
   type FileInfo,
-  type LocalCategoryInfo,
   type LocalDirectoryInfo,
 } from "#lib/features/filesystem/index.ts";
 import { trpc } from "#trpc/client.ts";
 
+export interface CategoryFilter {
+  included: Uuid[];
+  excluded: Uuid[];
+}
+
 export interface SearchFilter {
   ancestorId: DirectoryId;
   inFavorites: boolean;
-  categories: { info: LocalCategoryInfo; type: "include" | "exclude" }[];
+  categories: CategoryFilter;
 }
 
 export interface SearchResult {
@@ -20,16 +24,12 @@ export interface SearchResult {
   files: FileInfo[];
 }
 
-const getCategoryIds = (filter: SearchFilter, type: "include" | "exclude") => {
-  return filter.categories.filter((category) => category.type === type).map(({ info }) => info.id);
-};
-
 export const search = async (filter: SearchFilter) => {
   const { directories: directoriesRaw, files: filesRaw } = await trpc.search.search.query({
     ancestor: filter.ancestorId,
     inFavorites: filter.inFavorites,
-    includeCategories: getCategoryIds(filter, "include"),
-    excludeCategories: getCategoryIds(filter, "exclude"),
+    includeCategories: filter.categories.included,
+    excludeCategories: filter.categories.excluded,
   });
   const [directories, files] = await Promise.all([
     Promise.all(

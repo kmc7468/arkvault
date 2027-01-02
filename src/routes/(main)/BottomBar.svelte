@@ -40,7 +40,11 @@
   };
 </script>
 
-<nav class="pointer-events-none fixed inset-x-0 bottom-4 z-10">
+<!-- Replaced while entries are being selected -->
+<nav
+  data-bottom="bar"
+  class="pointer-events-none fixed inset-x-0 bottom-4 z-10 [:root:has([data-selection-bar])_&]:hidden"
+>
   <AdaptiveDiv class="px-3">
     <div class="pointer-events-auto flex h-16.5 items-center rounded-full px-1.25 glass">
       {#each tabs as { path, label, icon: Icon, childPaths = [] } (path)}

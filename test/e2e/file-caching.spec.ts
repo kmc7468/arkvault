@@ -13,7 +13,7 @@ let largeId: Uuid;
 
 const createDirectory = async (name: string) => {
   await app.page.locator("button.pointer-events-auto").click(); // Floating button
-  await app.text("폴더 만들기").click();
+  await app.text("새 폴더").click();
   await app.field("폴더 이름").fill(name);
   await app.text("만들기").click();
   await expect(app.row(name)).toBeVisible();
@@ -108,7 +108,7 @@ test("queues files to cache, and skips those deleted in the meantime", async () 
 
     await page.goBack();
     await app.openMenu(texts[2]!.name);
-    await app.text("삭제하기").click();
+    await app.text("삭제").click();
     await app.confirm("삭제");
     await expect(app.row(texts[2]!.name)).toBeHidden();
   } finally {
@@ -138,7 +138,8 @@ test("deletes the cache of a file being cached", async () => {
     await app.openTab("홈");
     await page.getByRole("button", { name: "내 정보" }).click();
     await app.text("기기 저장공간").click();
-    await app.row(large.name).locator("[data-action-button]").click();
+    await app.openMenu(large.name);
+    await app.text("앱에서 지우기").click();
     await expect(app.text(large.name)).toBeHidden();
     expect(await app.readCache(largeId)).toEqual({});
   } finally {
@@ -170,7 +171,7 @@ test("deletes a file even if its cache is being written", async () => {
   }, id);
 
   await app.openMenu(writing.name);
-  await app.text("삭제하기").click();
+  await app.text("삭제").click();
   await app.confirm("삭제");
   await expect(app.page.getByRole("dialog")).toHaveCount(0);
   await expect(app.row(writing.name)).toBeHidden();

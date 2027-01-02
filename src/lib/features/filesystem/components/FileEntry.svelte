@@ -15,18 +15,32 @@
       class?: ClassValue;
     };
     info: SummarizedFileInfo;
+    isSelected?: boolean;
     onclick?: () => void;
+    onLongPress?: () => void;
+    showFavorite?: boolean;
     showThumbnail?: boolean;
     subtext?: string;
   }
 
-  let { action, info, onclick, showThumbnail = true, subtext }: Props = $props();
+  let {
+    action,
+    info,
+    isSelected,
+    onclick,
+    onLongPress,
+    showFavorite = true,
+    showThumbnail = true,
+    subtext,
+  }: Props = $props();
 
   let thumbnail = $derived(showThumbnail ? getFileThumbnail(info) : undefined);
 </script>
 
 <ActionEntryButton
+  {isSelected}
   {onclick}
+  {onLongPress}
   actionButtonIcon={action?.icon}
   actionButtonClass={action?.class}
   actionButtonLabel={action?.label}
@@ -39,6 +53,6 @@
     thumbnailId={info.id}
     name={info.name}
     subtext={subtext ?? formatDateTime(info.createdAt ?? info.lastModifiedAt)}
-    isFavorite={info.isFavorite}
+    isFavorite={showFavorite && info.isFavorite}
   />
 </ActionEntryButton>

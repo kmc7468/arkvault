@@ -85,16 +85,17 @@ export const getFile = async (executor: Executor, userId: Uuid, fileId: Uuid) =>
   return file ? toFile(file) : null;
 };
 
-export const lockFile = async (trx: Tx, userId: Uuid, fileId: Uuid) => {
-  const file = await trx
+// Returns the IDs of those which exist
+export const lockFiles = async (trx: Tx, userId: Uuid, fileIds: Uuid[]) => {
+  const files = await trx
     .selectFrom("file")
     .select("id")
-    .where("id", "=", fileId)
+    .where("id", "=", (eb) => eb.fn.any(eb.val(fileIds)))
     .where("user_id", "=", userId)
-    .limit(1)
+    .orderBy("id")
     .forShare()
-    .executeTakeFirst();
-  return !!file;
+    .execute();
+  return files.map(({ id }) => id);
 };
 
 export const lockFileDekVersion = async (
@@ -120,11 +121,12 @@ const selectFilesForDeletion = (trx: Tx) =>
     .select(["file.id", "file.path", "thumbnail.path as thumbnailPath"])
     .forUpdate("file");
 
-export const lockFileForDeletion = async (trx: Tx, userId: Uuid, fileId: Uuid) => {
+export const lockFilesForDeletion = async (trx: Tx, userId: Uuid, fileIds: Uuid[]) => {
   return await selectFilesForDeletion(trx)
-    .where("file.id", "=", fileId)
+    .where("file.id", "=", (eb) => eb.fn.any(eb.val(fileIds)))
     .where("file.user_id", "=", userId)
-    .executeTakeFirst();
+    .orderBy("file.id")
+    .execute();
 };
 
 export const lockFilesInDirectoriesForDeletion = async (trx: Tx, directoryIds: Uuid[]) => {
@@ -259,11 +261,22 @@ export const getFilesWithCategories = async (executor: Executor, userId: Uuid, f
 export const getAllFavoriteFiles = async (executor: Executor, userId: Uuid) => {
   const files = await executor
     .selectFrom("file")
-    .selectAll()
+    .leftJoin(
+      (eb) =>
+        eb
+          .selectFrom("file_log")
+          .select(["file_id", (eb) => eb.fn.max("timestamp").as("favorited_at")])
+          .where("action", "=", "add-to-favorites")
+          .groupBy("file_id")
+          .as("log"),
+      (join) => join.onRef("log.file_id", "=", "file.id"),
+    )
+    .selectAll("file")
+    .select("favorited_at")
     .where("user_id", "=", userId)
     .where("is_favorite", "=", true)
     .execute();
-  return files.map(toFile);
+  return files.map((file) => ({ ...toFile(file), favoritedAt: file.favorited_at }));
 };
 
 export const searchFiles = async (
@@ -277,7 +290,7 @@ export const searchFiles = async (
   },
 ) => {
   const baseQuery = withDirectoryTrees(executor, userId, {
-    rootId: filters.ancestorId,
+    rootIds: filters.ancestorId !== "root" ? [filters.ancestorId] : [],
     inFavorites: filters.inFavorites,
   })
     .withRecursive("include_category_tree", (qc) =>
@@ -374,20 +387,22 @@ export const setFileEncName = async (
   return numUpdatedRows > 0n;
 };
 
-export const setFileFavorite = async (
+// Returns the IDs of those changed
+export const setFilesFavorite = async (
   executor: Executor,
   userId: Uuid,
-  fileId: Uuid,
+  fileIds: Uuid[],
   isFavorite: boolean,
 ) => {
-  const { numUpdatedRows } = await executor
+  const files = await executor
     .updateTable("file")
     .set({ is_favorite: isFavorite })
-    .where("id", "=", fileId)
+    .where("id", "=", (eb) => eb.fn.any(eb.val(fileIds)))
     .where("user_id", "=", userId)
     .where("is_favorite", "!=", isFavorite)
-    .executeTakeFirst();
-  return numUpdatedRows > 0n;
+    .returning("id")
+    .execute();
+  return files.map(({ id }) => id);
 };
 
 export const deleteFiles = async (executor: Executor, fileIds: Uuid[]) => {
@@ -399,24 +414,39 @@ export const deleteFiles = async (executor: Executor, fileIds: Uuid[]) => {
   }
 };
 
-export const addFileToCategory = async (executor: Executor, fileId: Uuid, categoryId: Uuid) => {
-  await executor
+// Returns only those which haven't been added yet
+export const addFilesToCategories = async (
+  executor: Executor,
+  fileIds: Uuid[],
+  categoryIds: Uuid[],
+) => {
+  return await executor
     .insertInto("file_category")
-    .values({ file_id: fileId, category_id: categoryId })
+    .columns(["file_id", "category_id"])
+    .expression((eb) =>
+      eb
+        .selectFrom(["file", "category"])
+        .select(["file.id as file_id", "category.id as category_id"])
+        .where("file.id", "=", eb.fn.any(eb.val(fileIds)))
+        .where("category.id", "=", eb.fn.any(eb.val(categoryIds))),
+    )
+    .onConflict((oc) => oc.doNothing())
+    .returning(["file_id as fileId", "category_id as categoryId"])
     .execute();
 };
 
-export const removeFileFromCategory = async (
+// Returns only those which have been removed
+export const removeFilesFromCategories = async (
   executor: Executor,
-  fileId: Uuid,
-  categoryId: Uuid,
+  fileIds: Uuid[],
+  categoryIds: Uuid[],
 ) => {
-  const { numDeletedRows } = await executor
+  return await executor
     .deleteFrom("file_category")
-    .where("file_id", "=", fileId)
-    .where("category_id", "=", categoryId)
-    .executeTakeFirst();
-  return numDeletedRows > 0n;
+    .where("file_id", "=", (eb) => eb.fn.any(eb.val(fileIds)))
+    .where("category_id", "=", (eb) => eb.fn.any(eb.val(categoryIds)))
+    .returning(["file_id as fileId", "category_id as categoryId"])
+    .execute();
 };
 
 export const getAllFileCategories = async (executor: Executor, fileId: Uuid) => {

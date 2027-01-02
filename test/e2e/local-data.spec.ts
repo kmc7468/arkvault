@@ -11,7 +11,7 @@ const thumbnail = () => app.page.locator(`img[data-thumbnail][alt="${image.name}
 const createDirectory = async (name: string) => {
   await app.page.goto("/directory");
   await app.page.locator("button.pointer-events-auto").click(); // Floating button
-  await app.text("폴더 만들기").click();
+  await app.text("새 폴더").click();
   await app.field("폴더 이름").fill(name);
   await app.text("만들기").click();
   await expect(app.row(name)).toBeVisible();
@@ -55,16 +55,18 @@ test("opens the database of the user even if logged in before its ID was stored"
 test("keeps the categories of a file and the preference after listing", async () => {
   const { page } = app;
   await page.goto("/collections");
-  await app.text("새 카테고리").click();
-  await app.field("카테고리 이름").fill("여행");
-  await app.text("만들기").click();
-  await app.row("여행").click();
-  const checkBox = page.locator("label", { hasText: "하위 카테고리의 파일" });
-  await checkBox.click();
-  await expect(checkBox.locator("input")).toBeChecked();
-
+  await app.createCategory("여행");
+  await expect(app.row("여행")).toBeVisible();
   const categoryId = await getOnlyId("category");
-  await app.mutate("category.addFile", { id: categoryId, file: imageId });
+
+  await app.row("여행").click();
+  await page.waitForURL(/\/category\//);
+  await app.createCategory("제주");
+  const toggle = page.getByRole("switch", { name: "하위 카테고리의 파일도 보기" });
+  await page.locator("label", { has: toggle }).click();
+  await expect(toggle).toBeChecked();
+
+  await app.mutate("category.updateFiles", { files: [imageId], add: [categoryId] });
   const getCategoryIds = async () => (await app.readLocalRows("file"))[0]?.categoryIds;
   await page.goto(`/file/${imageId}`);
   await expect.poll(getCategoryIds).toEqual([categoryId]);
@@ -78,7 +80,7 @@ test("keeps the categories of a file and the preference after listing", async ()
 
   await app.row("여행").click();
   await expect(app.row(image.name)).toBeVisible();
-  await expect(checkBox.locator("input")).toBeChecked();
+  await expect(toggle).toBeChecked();
 });
 
 test("keeps files of directories which have never been opened", async () => {
@@ -118,7 +120,7 @@ test("deletes the contents of directories deleted by other devices", async () =>
   await expect.poll(() => app.readLocalRows("directory")).toHaveLength(1);
   expect(await app.readCache(imageId)).toHaveProperty("0");
 
-  await app.mutate("directory.delete", { id: directoryId });
+  await app.mutate("directory.bulkDelete", { ids: [directoryId] });
   await page.goto("/directory");
   await expect.poll(() => app.readLocalRows("directory")).toEqual([]);
   expect(await app.readLocalRows("file")).toEqual([]);

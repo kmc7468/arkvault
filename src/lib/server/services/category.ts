@@ -1,12 +1,4 @@
-import {
-  CategoryRepo,
-  FileRepo,
-  LogRepo,
-  db,
-  isUniqueViolation,
-  transaction,
-  type Tx,
-} from "#lib/server/db/index.ts";
+import { CategoryRepo, FileRepo, LogRepo, db, transaction } from "#lib/server/db/index.ts";
 import type { Ciphertext } from "#lib/server/db/schema/index.ts";
 import { AppError } from "#lib/server/errors.ts";
 import {
@@ -33,10 +25,14 @@ export const getCategory = async (userId: Uuid, categoryId: CategoryId, recurse:
   return { category, subCategories, files };
 };
 
+export const getAllCategories = async (userId: Uuid) => {
+  return await CategoryRepo.getAllCategories(db, userId);
+};
+
 export const createCategory = async (params: CategoryRepo.NewCategory) => {
   ensureFreshDekVersion(params.dekVersion);
 
-  await transaction(async (trx) => {
+  return await transaction(async (trx) => {
     await ensureActiveMekVersion(trx, params.userId, params.mekVersion);
     if (
       params.parentId !== "root" &&
@@ -51,6 +47,7 @@ export const createCategory = async (params: CategoryRepo.NewCategory) => {
       action: "create",
       new_name: params.encName,
     });
+    return { id };
   });
 };
 
@@ -82,44 +79,27 @@ export const deleteCategory = async (userId: Uuid, categoryId: Uuid) => {
   }
 };
 
-const lockCategoryAndFile = async (trx: Tx, userId: Uuid, categoryId: Uuid, fileId: Uuid) => {
-  if (!(await CategoryRepo.lockCategory(trx, userId, categoryId))) {
-    throw categoryNotFoundError();
-  } else if (!(await FileRepo.lockFile(trx, userId, fileId))) {
-    throw new AppError("NOT_FOUND", "File not found");
-  }
-};
+export const updateFileCategories = async (
+  userId: Uuid,
+  fileIds: Uuid[],
+  changes: { addedCategoryIds: Uuid[]; removedCategoryIds: Uuid[] },
+) => {
+  const { addedCategoryIds, removedCategoryIds } = changes;
+  const categoryIds = [...new Set([...addedCategoryIds, ...removedCategoryIds])];
 
-export const addFileToCategory = async (userId: Uuid, categoryId: Uuid, fileId: Uuid) => {
-  try {
-    await transaction(async (trx) => {
-      await lockCategoryAndFile(trx, userId, categoryId, fileId);
-      await FileRepo.addFileToCategory(trx, fileId, categoryId);
-      await LogRepo.appendFileLog(trx, {
-        file_id: fileId,
-        action: "add-to-category",
-        category_id: categoryId,
-      });
-    });
-  } catch (e) {
-    if (isUniqueViolation(e)) {
-      throw new AppError("BAD_REQUEST", "File already added to category");
-    }
-    throw e;
-  }
-};
-
-export const removeFileFromCategory = async (userId: Uuid, categoryId: Uuid, fileId: Uuid) => {
   await transaction(async (trx) => {
-    await lockCategoryAndFile(trx, userId, categoryId, fileId);
-    if (!(await FileRepo.removeFileFromCategory(trx, fileId, categoryId))) {
-      throw new AppError("BAD_REQUEST", "File not found in category");
+    const lockedCategoryIds = await CategoryRepo.lockCategories(trx, userId, categoryIds);
+    if (lockedCategoryIds.length !== categoryIds.length) {
+      throw categoryNotFoundError();
+    }
+    const lockedFileIds = await FileRepo.lockFiles(trx, userId, fileIds);
+    if (lockedFileIds.length !== new Set(fileIds).size) {
+      throw new AppError("NOT_FOUND", "File not found");
     }
 
-    await LogRepo.appendFileLog(trx, {
-      file_id: fileId,
-      action: "remove-from-category",
-      category_id: categoryId,
-    });
+    const removed = await FileRepo.removeFilesFromCategories(trx, fileIds, removedCategoryIds);
+    await LogRepo.appendFileCategoryLogs(trx, "remove-from-category", removed);
+    const added = await FileRepo.addFilesToCategories(trx, fileIds, addedCategoryIds);
+    await LogRepo.appendFileCategoryLogs(trx, "add-to-category", added);
   });
 };

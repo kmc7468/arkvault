@@ -23,7 +23,7 @@ test.afterAll(async () => {
 test("creates a directory", async () => {
   await app.page.goto("/directory");
   await app.page.locator("button.pointer-events-auto").click(); // Floating button
-  await app.text("폴더 만들기").click();
+  await app.text("새 폴더").click();
   await app.field("폴더 이름").fill("문서");
   await app.text("만들기").click();
 
@@ -39,6 +39,28 @@ test("lists uploaded files with their thumbnails", async () => {
   }
   await expect(app.row(image.name).locator("img")).toBeVisible();
   await expect(app.row(video.name).locator("img")).toBeVisible();
+});
+
+test("sorts files in the same order on every screen", async () => {
+  const { page } = app;
+  const getNames = () =>
+    page
+      .locator("[data-entry-container]")
+      .evaluateAll((rows) => rows.map((row) => row.querySelector("p")!.textContent.trim()));
+  const names = [image.name, large.name, video.name].sort();
+  await expect.poll(getNames).toEqual(["문서", ...names]);
+
+  await app.text("이름순").click();
+  await page.getByRole("radio", { name: "이름 역순" }).click();
+  await expect.poll(getNames).toEqual(["문서", ...names.toReversed()]);
+
+  await page.goto("/search");
+  await page.locator("input").first().fill(".");
+  await expect.poll(getNames).toEqual(names.toReversed());
+
+  await app.text("이름 역순").click();
+  await page.getByRole("radio", { name: "이름순" }).click();
+  await expect.poll(getNames).toEqual(names);
 });
 
 test("displays an image decrypted by the service worker", async () => {
@@ -64,25 +86,23 @@ test("renames a directory", async () => {
 test("adds a favorite and removes it from the favorites page", async () => {
   await app.page.goto("/directory");
   await app.openMenu(image.name);
-  await app.text("즐겨찾기에 추가하기").click();
-  await expect(app.text("즐겨찾기에 추가하기")).toBeHidden(); // The menu closes on success
+  await app.text("즐겨찾기").click();
+  await expect(app.text("즐겨찾기")).toBeHidden(); // The menu closes on success
 
   await app.page.goto("/favorites");
+  const remove = async () => {
+    await app.openMenu(image.name);
+    await app.text("즐겨찾기에서 빼기").click();
+    await expect(app.row(image.name)).toBeHidden();
+  };
+  await remove();
+  await app.text("되돌리기").click();
   await expect(app.row(image.name)).toBeVisible();
-  const favoriteTitle = app.text(`${image.name} 파일을 즐겨찾기에서 해제할까요?`);
-  await app.row(image.name).locator("[data-action-button]").click();
-  await expect(favoriteTitle).toBeVisible();
-  await app.confirm("취소");
-  await expect(favoriteTitle).toBeHidden();
-  await expect(app.row(image.name)).toBeVisible();
-
-  await app.row(image.name).locator("[data-action-button]").click();
-  await app.confirm("해제");
-  await expect(app.row(image.name)).toBeHidden();
+  await remove();
 
   await app.page.goto("/directory");
   await app.openMenu(image.name);
-  await expect(app.text("즐겨찾기에 추가하기")).toBeVisible();
+  await expect(app.text("즐겨찾기")).toBeVisible();
 });
 
 test("toggles a favorite from the viewer", async () => {
@@ -99,47 +119,36 @@ test("toggles a favorite from the viewer", async () => {
 test("creates, fills, empties, renames, and deletes a category", async () => {
   const { page } = app;
   await page.goto("/collections");
-  await app.text("새 카테고리").click();
-  await app.field("카테고리 이름").fill("여행");
-  await app.text("만들기").click();
+  await app.createCategory("여행");
   await expect(app.row("여행")).toBeVisible();
 
   await app.openFile(image.name);
   await app.viewerButton(2).click();
-  const chip = page.locator("div.flex-wrap > div", { hasText: "여행" });
-  for (const isRemoved of [true, false]) {
-    await app.text("+ 추가").click();
-    await app.row("여행").click();
-    await app.text("여행 카테고리에 추가하기").click();
-    await expect(chip).toBeVisible();
-    if (isRemoved) {
-      const title = app.text("여행 카테고리에서 제거할까요?");
-      await chip.locator("button").click();
-      await expect(title).toBeVisible();
-      await app.confirm("취소");
-      await expect(title).toBeHidden();
-      await expect(chip).toBeVisible();
-
-      await chip.locator("button").click();
-      await app.confirm("제거");
-      await expect(chip).toBeHidden();
-    }
-  }
+  const chip = page.locator("[data-viewer-info] div.flex-wrap > div", { hasText: "여행" });
+  await app.text("+ 추가").click();
+  await app.categoryOption("여행").click();
+  await app.text("완료").click();
+  await expect(chip).toBeVisible();
+  await chip.locator("button").click();
+  await expect(chip).toBeHidden();
+  const getToastBottom = async () => {
+    const { y, height } = (await page.getByRole("alert").last().boundingBox())!;
+    return page.viewportSize()!.height - y - height;
+  };
+  await expect.poll(getToastBottom).toBe(16); // There is no bottom bar
+  await app.text("되돌리기").click();
+  await expect(chip).toBeVisible();
 
   await page.goto("/collections");
   await app.row("여행").click();
   await page.waitForURL(/\/category\/[\da-f-]{36}/);
   await expect(app.row(image.name)).toBeVisible();
-  const title = app.text("여행 카테고리에서 제거할까요?");
-  await app.row(image.name).locator("[data-action-button]").click();
-  await expect(title).toBeVisible();
-  await app.confirm("취소");
-  await expect(title).toBeHidden();
-  await expect(app.row(image.name)).toBeVisible();
-
-  await app.row(image.name).locator("[data-action-button]").click();
-  await app.confirm("제거");
+  await app.openCategorySheet(image.name);
+  await expect(app.categoryOption("여행")).toBeChecked();
+  await app.categoryOption("여행").click();
+  await app.text("완료").click();
   await expect(app.row(image.name)).toBeHidden();
+  await expect(app.text("카테고리가 비어 있어요")).toBeVisible();
 
   await page.goto("/collections");
   await app.openMenu("여행");
@@ -149,9 +158,92 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
   await expect(app.row("여행 기록")).toBeVisible();
 
   await app.openMenu("여행 기록");
-  await app.text("삭제하기").click();
+  await app.text("삭제").click();
   await app.confirm("삭제");
   await expect(app.row("여행 기록")).toBeHidden();
+});
+
+test("dismisses a toast by dragging it down", async () => {
+  const { page } = app;
+  const cdp = await page.context().newCDPSession(page);
+  const toast = page.getByRole("alert");
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: y === undefined ? [] : [{ x: 100, y }],
+    });
+  const drag = async (from: number, distance: number) => {
+    await touch("touchStart", from);
+    for (let step = 1; step <= 10; step++) {
+      await touch("touchMove", from + (distance * step) / 10);
+      await page.waitForTimeout(16);
+    }
+    await page.waitForTimeout(150); // Released without any speed
+    await touch("touchEnd");
+  };
+
+  await page.goto("/favorites");
+  await app.openMenu(video.name);
+  await app.text("즐겨찾기에서 빼기").click();
+  await expect(toast).toBeVisible();
+  await page.waitForTimeout(300);
+  const { y } = (await toast.boundingBox())!;
+
+  // Not closed by itself while it is touched
+  await touch("touchStart", y + 26);
+  await page.waitForTimeout(5500);
+  await expect(toast).toBeVisible();
+  await touch("touchEnd");
+
+  await drag(y + 26, 15);
+  await page.waitForTimeout(400);
+  await expect(toast.locator("> div")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+
+  await drag(y + 26, 40);
+  await expect(toast).toHaveCount(0, { timeout: 1000 });
+  await expect(app.text("즐겨찾기한 항목이 없어요")).toBeVisible();
+});
+
+test("finds, creates, and chooses nested categories at once", async () => {
+  const { page } = app;
+  await page.goto("/collections");
+  await app.createCategory("제주");
+  await app.createCategory("장소");
+  for (const [parent, name] of [
+    ["장소", "국내"],
+    ["국내", "제주"],
+  ] as const) {
+    await app.openMenu(parent);
+    await app.createCategory(name);
+    await app.row(parent).click();
+    await expect(app.row(name)).toBeVisible();
+  }
+
+  await page.goto("/directory");
+  const sheet = page.getByRole("dialog");
+  await app.openCategorySheet(image.name);
+  await sheet.getByRole("button", { name: "장소 하위 카테고리 1개 보기" }).click();
+  await sheet.getByRole("button", { name: "국내 하위 카테고리 1개 보기" }).click();
+  await expect(sheet.getByRole("heading", { name: "국내" })).toBeVisible();
+  await expect(sheet.getByText("장소", { exact: true })).toBeVisible();
+  await app.categoryOption("제주").click();
+  await expect(sheet.getByText("국내 › 제주", { exact: true })).toBeVisible();
+
+  await sheet.getByLabel("카테고리 이름").fill("ㅂㅅ");
+  await expect(sheet.getByText("찾는 카테고리가 없어요")).toBeVisible();
+  await sheet.getByLabel("카테고리 이름").fill("부산");
+  await app.text("'부산' 만들기").click();
+  await expect(app.categoryOption("부산")).toBeChecked();
+
+  await sheet.getByRole("button", { name: "상위 카테고리로" }).click();
+  await expect(sheet.getByText("하위에서 2개 골랐어요")).toBeVisible();
+  await app.text("완료").click();
+  await expect(sheet).toHaveCount(0);
+
+  await app.openCategorySheet(image.name);
+  await sheet.getByLabel("카테고리 이름").fill("ㅈㅈ");
+  await expect(app.categoryOption("제주")).toHaveCount(2);
+  await expect(app.categoryOption("제주 장소 › 국내")).toBeChecked();
 });
 
 test("searches by name", async () => {
@@ -160,6 +252,42 @@ test("searches by name", async () => {
 
   await expect(app.row(video.name)).toBeVisible();
   await expect(app.row(image.name)).toBeHidden();
+});
+
+test("filters search results by category and location", async () => {
+  const { page } = app;
+  const sheet = page.getByRole("dialog");
+  const chip = (name: string) => page.locator("[aria-pressed]", { hasText: name });
+  await page.goto("/search");
+  await app.field("검색어").fill(""); // Restored if the page is opened again
+  await chip("카테고리").click();
+  await app.categoryOption("장소").click();
+  await sheet.getByRole("button", { name: "결과 보기" }).click();
+  await expect(app.row(image.name)).toBeVisible(); // In a subcategory
+  await expect(app.row(video.name)).toBeHidden();
+
+  await chip("카테고리 1").click();
+  await sheet.getByRole("button", { name: "제외", exact: true }).click();
+  await expect(sheet.getByText("포함하고 있어요")).toBeVisible();
+  await app.categoryOption("장소").click();
+  await expect(sheet.getByRole("button", { name: "포함", exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "결과 보기" }).click();
+  await expect(app.row(video.name)).toBeVisible();
+  await expect(app.row(image.name)).toBeHidden();
+
+  await chip("카테고리 1").click();
+  await sheet.getByRole("button", { name: "초기화" }).click();
+  await sheet.getByRole("button", { name: "결과 보기" }).click();
+
+  await page.goto("/directory");
+  await app.row("보관함").click();
+  await page.waitForURL(/\/directory\//);
+  await app.openTab("검색");
+  await app.field("검색어").fill(".");
+  await expect(app.text("검색 결과가 없어요")).toBeVisible();
+  await chip("보관함").click();
+  await expect(app.row(image.name)).toBeVisible();
+  await expect(app.text("결과 3개")).toBeVisible();
 });
 
 test("displays images and videos in the gallery", async () => {
@@ -274,7 +402,7 @@ test("lists failed uploads until they are seen", async () => {
 test("deletes a file", async () => {
   await app.page.goto("/directory");
   await app.openMenu(large.name);
-  await app.text("삭제하기").click();
+  await app.text("삭제").click();
   await app.confirm("삭제");
   await expect(app.row(large.name)).toBeHidden();
 
@@ -286,7 +414,7 @@ test("deletes a file", async () => {
 test("deletes a directory", async () => {
   await app.page.goto("/directory");
   await app.openMenu("보관함");
-  await app.text("삭제하기").click();
+  await app.text("삭제").click();
   await app.confirm("삭제");
 
   await expect(app.row("보관함")).toBeHidden();

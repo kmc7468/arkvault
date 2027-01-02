@@ -119,7 +119,8 @@ test("caches files again after their caches are deleted without a reload", async
     await app.openTab("홈");
     await page.getByRole("button", { name: "내 정보" }).click();
     await app.text("기기 저장공간").click();
-    await app.row(name).locator("[data-action-button]").click();
+    await app.openMenu(name);
+    await app.text("앱에서 지우기").click();
     await expect(app.text(name)).toBeHidden();
     expect(await app.readCache(id, variant)).toEqual({});
 

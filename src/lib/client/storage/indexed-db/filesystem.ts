@@ -200,6 +200,28 @@ export const bulkDeleteFileInfos = async (ids: Uuid[]) => {
   await getFilesystem().file.bulkDelete(ids);
 };
 
+export const getAllCategoryInfos = async () => {
+  return await getFilesystem().category.toArray();
+};
+
+// Categories missing from the list have been deleted
+export const storeAllCategoryInfos = async (categories: CategoryInfo[]) => {
+  const filesystem = getFilesystem();
+  await filesystem.transaction(
+    "rw",
+    filesystem.category,
+    filesystem.categoryPreference,
+    async () => {
+      const ids = new Set(categories.map(({ id }) => id));
+      const oldIds = await filesystem.category.toCollection().primaryKeys();
+      const deletedIds = oldIds.filter((id) => !ids.has(id));
+      await filesystem.category.bulkDelete(deletedIds);
+      await filesystem.categoryPreference.bulkDelete(deletedIds);
+      await mergeRows(filesystem.category, categories.map(toCategoryRow));
+    },
+  );
+};
+
 export const getCategoryInfos = async (parentId: CategoryId) => {
   return await getFilesystem().category.where({ parentId }).toArray();
 };

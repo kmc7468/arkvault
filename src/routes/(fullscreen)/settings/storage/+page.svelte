@@ -11,6 +11,7 @@
   } from "#lib/client/cache/index.ts";
   import type { FileCacheIndex } from "#lib/client/storage/indexed-db/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
+  import { EntryOverlays } from "#lib/features/filesystem/components/index.ts";
   import {
     bulkGetFileInfo,
     cancelFileCaching,
@@ -42,6 +43,7 @@
   let size = $state(0); // Includes the caches of all users, as the limit does
   let fileCache: FileCache[] | undefined = $state.raw();
 
+  let entryOverlays: EntryOverlays | undefined = $state();
   const overlays = new OverlayGroup<"limitChange" | "deleteAll">();
 
   const loadFileCache = async () => {
@@ -59,6 +61,9 @@
     fileCache = fileCache?.filter(({ index }) => index.fileId !== fileId);
     size = await getFileCacheSize();
   };
+
+  const requestFileCacheDeletion = (fileId: Uuid) =>
+    tryAction(() => deleteFileCache(fileId), "파일을 앱에서 지우지 못했어요.");
 
   const deleteAllFileCaches = async () => {
     await tryAction(async () => {
@@ -157,8 +162,8 @@
           <CachedFile
             {index}
             {info}
-            onDeleteClick={() =>
-              tryAction(() => deleteFileCache(index.fileId), "파일을 앱에서 지우지 못했어요.")}
+            onDeleteClick={() => requestFileCacheDeletion(index.fileId)}
+            onMenuClick={(file) => entryOverlays?.openMenu({ type: "file", ...file })}
           />
         {/snippet}
       </RowVirtualizer>
@@ -170,6 +175,11 @@
   </Card>
 </div>
 
+<EntryOverlays
+  bind:this={entryOverlays}
+  onDelete={(entries) => entries.forEach(({ id }) => void requestFileCacheDeletion(id))}
+  onUncacheClick={({ id }) => requestFileCacheDeletion(id)}
+/>
 <LimitChangeModal
   bind:isOpen={overlays.getter("limitChange"), overlays.setter("limitChange")}
   limit={newLimit}

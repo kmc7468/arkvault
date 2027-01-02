@@ -23,14 +23,16 @@ const sortByNameAsc: SortFunc = ({ name: a }, { name: b }) => {
 
 const sortByNameDesc: SortFunc = (a, b) => -sortByNameAsc(a, b);
 
-const sortByDateAsc: SortFunc = ({ date: a }, { date: b }) => {
+const compareDates: SortFunc = ({ date: a }, { date: b }) => {
   if (a && b) return a.getTime() - b.getTime();
   if (a) return -1;
   if (b) return 1;
   return 0;
 };
 
-const sortByDateDesc: SortFunc = (a, b) => -sortByDateAsc(a, b);
+const sortByDateAsc: SortFunc = (a, b) => compareDates(a, b) || sortByNameAsc(a, b);
+
+const sortByDateDesc: SortFunc = (a, b) => -compareDates(a, b) || sortByNameAsc(a, b);
 
 export const sortEntries = <T extends SortEntry>(entries: T[], sortBy = SortBy.NAME_ASC) => {
   let sortFunc: SortFunc;

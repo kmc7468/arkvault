@@ -29,7 +29,7 @@ describe("file deletion", () => {
     const path = await createStoredFile();
     const fileId = await createFile(userId, "root", path);
 
-    await FileService.deleteFile(userId, fileId);
+    await FileService.deleteFiles(userId, [fileId]);
     await processPendingFileDeletions();
 
     expect(await exists(path)).toBe(false);
@@ -40,7 +40,7 @@ describe("file deletion", () => {
     const { userId } = await createUser();
     const fileId = await createFile(userId, "root", "/proc/version"); // Can't be deleted
 
-    await FileService.deleteFile(userId, fileId);
+    await FileService.deleteFiles(userId, [fileId]);
     await processPendingFileDeletions();
 
     expect(await getQueuedDeletions()).toEqual(["/proc/version"]);
@@ -71,7 +71,7 @@ describe("file deletion", () => {
       encLastModifiedAt: ciphertext(),
     });
 
-    const { deletedFileIds } = await DirectoryService.deleteDirectory(userId, rootId);
+    const { deletedFileIds } = await DirectoryService.deleteDirectories(userId, [rootId]);
 
     expect(deletedFileIds.sort()).toEqual(fileIds.sort());
     expect(await getQueuedDeletions()).toEqual([paths[0], paths[1], paths[3]].sort());
@@ -99,19 +99,47 @@ describe("file deletion", () => {
       FROM file, generate_series(2, ${fileCount}::integer) i
     `.execute(db);
 
-    const { deletedFileIds } = await DirectoryService.deleteDirectory(userId, directoryId);
+    const { deletedFileIds } = await DirectoryService.deleteDirectories(userId, [directoryId]);
 
     expect(deletedFileIds).toHaveLength(fileCount);
     expect(await FileService.getAllFileIds(userId)).toEqual([]);
   });
 
-  it("rejects deleting another user's directory", async () => {
+  it("deletes several files and directories, and ignores those already deleted", async () => {
+    const { userId } = await createUser();
+    const rootIds = [await createDirectory(userId), await createDirectory(userId)];
+    const childId = await createDirectory(userId, rootIds[0]);
+    const nestedFileId = await createFile(userId, childId, "/nonexistent/1");
+    const fileIds = [
+      await createFile(userId, "root", "/nonexistent/2"),
+      await createFile(userId, "root", "/nonexistent/3"),
+    ];
+    const otherFileId = await createFile(userId, "root", "/nonexistent/4");
+
+    // The child is also in one of the others
+    const { deletedFileIds } = await DirectoryService.deleteDirectories(userId, [
+      ...rootIds,
+      childId,
+    ]);
+    expect(deletedFileIds).toEqual([nestedFileId]);
+    await DirectoryService.deleteDirectories(userId, rootIds);
+    await FileService.deleteFiles(userId, [nestedFileId, ...fileIds]);
+
+    expect(await FileService.getAllFileIds(userId)).toEqual([otherFileId]);
+    expect((await DirectoryService.getDirectory(userId, "root")).subDirectories).toEqual([]);
+  });
+
+  it("doesn't delete files and directories of another user", async () => {
     const { userId: ownerId } = await createUser();
     const { userId: otherId } = await createUser();
     const directoryId = await createDirectory(ownerId);
+    const fileId = await createFile(ownerId, directoryId, "/nonexistent/1");
 
-    await expect(DirectoryService.deleteDirectory(otherId, directoryId)).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
+    await DirectoryService.deleteDirectories(otherId, [directoryId]);
+    await FileService.deleteFiles(otherId, [fileId]);
+
+    const { files } = await DirectoryService.getDirectory(ownerId, directoryId);
+    expect(files.map(({ id }) => id)).toEqual([fileId]);
+    expect(await getQueuedDeletions()).toEqual([]);
   });
 });
