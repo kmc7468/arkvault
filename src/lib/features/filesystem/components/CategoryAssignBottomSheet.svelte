@@ -79,7 +79,7 @@
         "카테고리를 바꾸지 못했어요.",
       );
       if (!isUpdated) return;
-      showToast("카테고리를 바꿨어요");
+      showToast("카테고리를 바꿨어요.");
     }
     isOpen = false;
     onAssign?.();

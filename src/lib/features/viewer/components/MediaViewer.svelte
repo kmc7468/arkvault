@@ -367,6 +367,7 @@
       style:height="{INFO_HEIGHT}%"
       transition:slideUp
       onintrostart={() => infoDrag.reset()}
+      data-bottom="empty"
       data-viewer-info
       data-viewer-fading
     >
@@ -390,6 +391,7 @@
       bind:clientHeight={footerHeight}
       class="absolute inset-x-0 bottom-0 space-y-2 bg-black/60 py-3"
       transition:fade={{ duration: FADE_DURATION }}
+      data-bottom="bar"
       data-viewer-footer
       data-viewer-fading
     >

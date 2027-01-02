@@ -47,7 +47,7 @@
   ]}
 >
   {#if Icon}
-    <Icon class="text-xl" />
+    <Icon class="shrink-0 text-xl" />
   {/if}
   {@render children()}
 </button>

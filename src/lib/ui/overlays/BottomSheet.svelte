@@ -12,6 +12,7 @@
     isTall?: boolean; // Keeps the height regardless of the content
     onclose?: () => void;
     title?: string;
+    titleSuffix?: string; // Never truncated
   }
 
   let {
@@ -21,6 +22,7 @@
     isTall = false,
     onclose,
     title,
+    titleSuffix,
   }: Props = $props();
 
   const close = () => {
@@ -60,7 +62,12 @@
           <div class="mx-auto mb-2 h-1 w-9 shrink-0 rounded-full bg-outline"></div>
           {#if title}
             <div class="flex h-12 shrink-0 items-center px-4">
-              <h2 class="truncate text-lg font-semibold">{title}</h2>
+              <h2 class="flex min-w-0 text-lg font-semibold">
+                <span class="truncate">{title}</span>
+                {#if titleSuffix}
+                  <span class="shrink-0">{titleSuffix}</span>
+                {/if}
+              </h2>
             </div>
           {/if}
           <div class={["grow overflow-y-auto overscroll-contain", className]}>

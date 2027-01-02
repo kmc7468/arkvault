@@ -54,7 +54,7 @@
 
     overlays.close();
     if (isFavorite) {
-      showToast("즐겨찾기에서 뺐어요", {
+      showToast("즐겨찾기에서 뺐어요.", {
         label: "되돌리기",
         onclick: () => void change(() => setFavorite(entries, true), errorMessage),
       });

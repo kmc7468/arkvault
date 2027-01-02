@@ -20,7 +20,7 @@
   let FileIcon = $derived(getFileIcon(contentType));
 </script>
 
-<div class={["relative aspect-square overflow-hidden", thumbnail ? "bg-accent-soft" : "bg-fill"]}>
+<div class="relative aspect-square overflow-hidden bg-accent-soft">
   {#if thumbnail}
     <img
       src={thumbnail}
@@ -30,7 +30,12 @@
     />
   {:else}
     <!-- Can't be told apart without the name -->
-    <div class="flex size-full flex-col items-center justify-center gap-y-1 px-2 text-center">
+    <div
+      class={[
+        "flex size-full flex-col items-center justify-center gap-y-1 bg-fill px-2 text-center transition",
+        isSelected && "scale-86 rounded-lg",
+      ]}
+    >
       <FileIcon class="shrink-0 text-4xl text-muted" />
       <p class="line-clamp-2 text-xs font-medium break-all">{name}</p>
     </div>

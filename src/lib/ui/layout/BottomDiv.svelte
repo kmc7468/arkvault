@@ -10,6 +10,6 @@
   let { children, class: className }: Props = $props();
 </script>
 
-<div class={["sticky bottom-0 bg-(--backdrop) pb-4", className]}>
+<div data-bottom="bar" class={["sticky bottom-0 bg-(--backdrop) pb-4", className]}>
   {@render children()}
 </div>

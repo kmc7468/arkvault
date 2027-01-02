@@ -9,6 +9,7 @@
     children: Snippet;
     class?: ClassValue;
     icon?: Component<SvelteHTMLElements["svg"]>;
+    label?: string; // Of what it does, if it isn't a toggle
     onclick?: () => void;
     onRemoveClick?: () => void;
     outlined?: boolean;
@@ -22,6 +23,7 @@
     children,
     class: className,
     icon: Icon,
+    label,
     onclick = () => (selected = !selected),
     onRemoveClick,
     outlined = false,
@@ -30,14 +32,8 @@
     selected = $bindable(false),
     trailingIcon: TrailingIcon,
   }: Props = $props();
-</script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<!-- svelte-ignore a11y_click_events_have_key_events -->
-<div
-  onclick={afterPress(onclick)}
-  aria-pressed={selected}
-  class={[
+  let classes: ClassValue = $derived([
     "inline-flex h-10 max-w-full cursor-pointer items-center gap-x-1.5 rounded-full border text-sm font-medium transition active:scale-95",
     Icon ? "pl-3" : "pl-4",
     TrailingIcon || removable ? "pr-3" : "pr-4",
@@ -45,15 +41,24 @@
       ? "border-accent bg-accent text-on-accent"
       : ["border-outline bg-surface active:bg-fill", outlined && "border-dashed"],
     className,
-  ]}
->
+  ]);
+</script>
+
+{#snippet content()}
   {#if Icon}
     <Icon class="shrink-0 text-lg" />
   {/if}
   <span class="truncate">
     {@render children()}
   </span>
-  {#if removable}
+{/snippet}
+
+{#if removable}
+  <!-- Buttons can't be nested -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <div onclick={afterPress(onclick)} aria-pressed={selected} class={classes}>
+    {@render content()}
     <button
       onclick={(e) => {
         e.stopPropagation();
@@ -64,7 +69,17 @@
     >
       <IconClose />
     </button>
-  {:else if TrailingIcon}
-    <TrailingIcon class="shrink-0 text-lg" />
-  {/if}
-</div>
+  </div>
+{:else}
+  <button
+    onclick={afterPress(onclick)}
+    aria-label={label}
+    aria-pressed={label ? undefined : selected}
+    class={classes}
+  >
+    {@render content()}
+    {#if TrailingIcon}
+      <TrailingIcon class="shrink-0 text-lg" />
+    {/if}
+  </button>
+{/if}

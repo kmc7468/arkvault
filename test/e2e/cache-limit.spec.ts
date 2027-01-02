@@ -16,7 +16,7 @@ let ids: [Uuid, Uuid, Uuid];
 
 const isCached = async (id: Uuid) => Object.keys(await app.readCache(id)).length > 0;
 
-const limitChip = (label: string) => app.page.locator("div.inline-flex", { hasText: label });
+const limitChip = (label: string) => app.page.getByRole("button", { name: label, exact: true });
 
 // Too large to be actually cached
 const putFakeCaches = async (count: number, size: number) => {

@@ -42,6 +42,7 @@
 
 <!-- Replaced while entries are being selected -->
 <nav
+  data-bottom="bar"
   class="pointer-events-none fixed inset-x-0 bottom-4 z-10 [:root:has([data-selection-bar])_&]:hidden"
 >
   <AdaptiveDiv class="px-3">

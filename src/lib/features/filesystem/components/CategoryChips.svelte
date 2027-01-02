@@ -24,7 +24,7 @@
         "카테고리에서 빼지 못했어요.",
       )
     ) {
-      showToast(`${name} 카테고리에서 뺐어요`, {
+      showToast(`${name} 카테고리에서 뺐어요.`, {
         label: "되돌리기",
         onclick: () =>
           void tryAction(

@@ -50,7 +50,7 @@
 {/snippet}
 
 <!-- Replaces the bottom bar -->
-<div class="pointer-events-none fixed inset-x-0 bottom-4 z-10" data-selection-bar>
+<div class="pointer-events-none fixed inset-x-0 bottom-4 z-10" data-bottom="bar" data-selection-bar>
   <AdaptiveDiv class="px-3">
     <div
       role="toolbar"

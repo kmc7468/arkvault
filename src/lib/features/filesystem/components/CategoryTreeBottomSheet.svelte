@@ -21,6 +21,7 @@
   import IconAdd from "~icons/material-symbols/add-rounded";
   import IconArrowBack from "~icons/material-symbols/arrow-back-rounded";
   import IconChevronForward from "~icons/material-symbols/chevron-forward-rounded";
+  import IconClose from "~icons/material-symbols/close-rounded";
 
   interface Props {
     action?: Snippet; // Replaces the button for creating a category
@@ -150,10 +151,9 @@
       {#each chips as id (id)}
         <Chip
           selected
-          removable
+          trailingIcon={IconClose}
           onclick={() => onToggle(id)}
-          onRemoveClick={() => onToggle(id)}
-          removeLabel="{tree.get(id)!.name} 빼기"
+          label="{tree.get(id)!.name} 빼기"
           class="shrink-0"
         >
           {tree.getUniqueName(id)}
@@ -198,8 +198,17 @@
               {trimmedQuery ? "찾는 카테고리가 없어요" : "아직 카테고리가 없어요"}
             </p>
             {#if trimmedQuery && !action}
-              <TextButton size="sm" icon={IconAdd} onclick={() => create(trimmedQuery)}>
-                '{trimmedQuery}' 만들기
+              <TextButton
+                size="sm"
+                icon={IconAdd}
+                onclick={() => create(trimmedQuery)}
+                class="max-w-full"
+              >
+                <span class="flex min-w-0">
+                  <span class="truncate">'{trimmedQuery}</span><span class="shrink-0">
+                    ' 만들기
+                  </span>
+                </span>
               </TextButton>
             {/if}
           </div>

@@ -131,6 +131,11 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
   await expect(chip).toBeVisible();
   await chip.locator("button").click();
   await expect(chip).toBeHidden();
+  const getToastBottom = async () => {
+    const { y, height } = (await page.getByRole("alert").last().boundingBox())!;
+    return page.viewportSize()!.height - y - height;
+  };
+  await expect.poll(getToastBottom).toBe(16); // There is no bottom bar
   await app.text("되돌리기").click();
   await expect(chip).toBeVisible();
 
