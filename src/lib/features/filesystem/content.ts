@@ -59,6 +59,11 @@ export const saveFile = ({ id, name }: { id: Uuid; name: string }) => {
   saveDecryptedFile(id, name, () => showToast("파일을 다운로드하지 못했어요."));
 };
 
+export const downloadFile = async (file: StreamableFile & { name: string }) => {
+  await getFileStreamUrl(file);
+  saveFile(file);
+};
+
 export const uploadFileThumbnail = async (fileId: Uuid, thumbnail: Blob, dataKey: DataKey) => {
   const { updatedAt } = await uploadThumbnail(fileId, thumbnail, dataKey.key, dataKey.version);
   await storeFileThumbnailCache(fileId, await thumbnail.arrayBuffer(), updatedAt);

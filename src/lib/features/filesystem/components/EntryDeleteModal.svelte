@@ -1,18 +1,18 @@
 <script lang="ts">
+  import type { Entry } from "#lib/features/filesystem/index.ts";
   import { ActionModal } from "#lib/ui/index.ts";
-  import { useContext } from "./service.svelte.ts";
 
   interface Props {
+    entry: Entry | undefined;
     isOpen: boolean;
     onDeleteClick: () => Promise<boolean>;
   }
 
-  let { isOpen = $bindable(), onDeleteClick }: Props = $props();
-  let context = useContext();
+  let { entry, isOpen = $bindable(), onDeleteClick }: Props = $props();
 </script>
 
-{#if context.selectedEntry}
-  {@const { name, type } = context.selectedEntry}
+{#if entry}
+  {@const { name, type } = entry}
   <ActionModal
     bind:isOpen
     title="{name} {type === 'directory' ? '폴더를' : '파일을'} 삭제할까요?"

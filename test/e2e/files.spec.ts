@@ -23,7 +23,7 @@ test.afterAll(async () => {
 test("creates a directory", async () => {
   await app.page.goto("/directory");
   await app.page.locator("button.pointer-events-auto").click(); // Floating button
-  await app.text("폴더 만들기").click();
+  await app.text("새 폴더").click();
   await app.field("폴더 이름").fill("문서");
   await app.text("만들기").click();
 
@@ -39,6 +39,28 @@ test("lists uploaded files with their thumbnails", async () => {
   }
   await expect(app.row(image.name).locator("img")).toBeVisible();
   await expect(app.row(video.name).locator("img")).toBeVisible();
+});
+
+test("sorts files in the same order on every screen", async () => {
+  const { page } = app;
+  const getNames = () =>
+    page
+      .locator("[data-entry-container]")
+      .evaluateAll((rows) => rows.map((row) => row.querySelector("p")!.textContent.trim()));
+  const names = [image.name, large.name, video.name].sort();
+  await expect.poll(getNames).toEqual(["문서", ...names]);
+
+  await app.text("이름순").click();
+  await page.getByRole("radio", { name: "이름 역순" }).click();
+  await expect.poll(getNames).toEqual(["문서", ...names.toReversed()]);
+
+  await page.goto("/search");
+  await page.locator("input").first().fill(".");
+  await expect.poll(getNames).toEqual(names.toReversed());
+
+  await app.text("이름 역순").click();
+  await page.getByRole("radio", { name: "이름순" }).click();
+  await expect.poll(getNames).toEqual(names);
 });
 
 test("displays an image decrypted by the service worker", async () => {
@@ -64,25 +86,23 @@ test("renames a directory", async () => {
 test("adds a favorite and removes it from the favorites page", async () => {
   await app.page.goto("/directory");
   await app.openMenu(image.name);
-  await app.text("즐겨찾기에 추가하기").click();
-  await expect(app.text("즐겨찾기에 추가하기")).toBeHidden(); // The menu closes on success
+  await app.text("즐겨찾기").click();
+  await expect(app.text("즐겨찾기")).toBeHidden(); // The menu closes on success
 
   await app.page.goto("/favorites");
+  const remove = async () => {
+    await app.openMenu(image.name);
+    await app.text("즐겨찾기에서 빼기").click();
+    await expect(app.row(image.name)).toBeHidden();
+  };
+  await remove();
+  await app.text("되돌리기").click();
   await expect(app.row(image.name)).toBeVisible();
-  const favoriteTitle = app.text(`${image.name} 파일을 즐겨찾기에서 해제할까요?`);
-  await app.row(image.name).locator("[data-action-button]").click();
-  await expect(favoriteTitle).toBeVisible();
-  await app.confirm("취소");
-  await expect(favoriteTitle).toBeHidden();
-  await expect(app.row(image.name)).toBeVisible();
-
-  await app.row(image.name).locator("[data-action-button]").click();
-  await app.confirm("해제");
-  await expect(app.row(image.name)).toBeHidden();
+  await remove();
 
   await app.page.goto("/directory");
   await app.openMenu(image.name);
-  await expect(app.text("즐겨찾기에 추가하기")).toBeVisible();
+  await expect(app.text("즐겨찾기")).toBeVisible();
 });
 
 test("toggles a favorite from the viewer", async () => {
@@ -149,7 +169,7 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
   await expect(app.row("여행 기록")).toBeVisible();
 
   await app.openMenu("여행 기록");
-  await app.text("삭제하기").click();
+  await app.text("삭제").click();
   await app.confirm("삭제");
   await expect(app.row("여행 기록")).toBeHidden();
 });
@@ -274,7 +294,7 @@ test("lists failed uploads until they are seen", async () => {
 test("deletes a file", async () => {
   await app.page.goto("/directory");
   await app.openMenu(large.name);
-  await app.text("삭제하기").click();
+  await app.text("삭제").click();
   await app.confirm("삭제");
   await expect(app.row(large.name)).toBeHidden();
 
@@ -286,7 +306,7 @@ test("deletes a file", async () => {
 test("deletes a directory", async () => {
   await app.page.goto("/directory");
   await app.openMenu("보관함");
-  await app.text("삭제하기").click();
+  await app.text("삭제").click();
   await app.confirm("삭제");
 
   await expect(app.row("보관함")).toBeHidden();

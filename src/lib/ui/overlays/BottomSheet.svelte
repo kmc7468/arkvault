@@ -10,9 +10,10 @@
     class?: ClassValue;
     isOpen: boolean;
     onclose?: () => void;
+    title?: string;
   }
 
-  let { children, class: className, isOpen = $bindable(), onclose }: Props = $props();
+  let { children, class: className, isOpen = $bindable(), onclose, title }: Props = $props();
 
   const close = () => {
     if (onclose) {
@@ -46,6 +47,11 @@
           style:transform="translateY({drag.offset}px)"
         >
           <div class="mx-auto mb-2 h-1 w-9 shrink-0 rounded-full bg-outline"></div>
+          {#if title}
+            <div class="flex h-12 shrink-0 items-center px-4">
+              <h2 class="truncate text-lg font-semibold">{title}</h2>
+            </div>
+          {/if}
           <div class={["grow overflow-y-auto overscroll-contain", className]}>
             {@render children()}
           </div>

@@ -11,7 +11,7 @@ const thumbnail = () => app.page.locator(`img[data-thumbnail][alt="${image.name}
 const createDirectory = async (name: string) => {
   await app.page.goto("/directory");
   await app.page.locator("button.pointer-events-auto").click(); // Floating button
-  await app.text("폴더 만들기").click();
+  await app.text("새 폴더").click();
   await app.field("폴더 이름").fill(name);
   await app.text("만들기").click();
   await expect(app.row(name)).toBeVisible();

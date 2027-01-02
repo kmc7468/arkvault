@@ -81,7 +81,7 @@ for (const { name, mimeType, width, height, hasAudio } of [
     await app.upload([asset]);
     const fileId = await app.openFile(name);
 
-    await expect(app.text("이 디바이스에서 재생할 수 없는 동영상이에요.")).toBeVisible();
+    await expect(app.text("이 기기에서 재생할 수 없는 동영상이에요.")).toBeVisible();
     expect(await getRenditionCount(fileId)).toBe(0);
     await app.text("변환하기").click();
 
@@ -105,7 +105,7 @@ test("offers to convert videos of which only the sound is played", async () => {
   await app.upload([asset]);
   const fileId = await app.openFile(asset.name);
 
-  await expect(app.text("이 디바이스에서 재생할 수 없는 동영상이에요.")).toBeVisible();
+  await expect(app.text("이 기기에서 재생할 수 없는 동영상이에요.")).toBeVisible();
   await app.text("변환하기").click();
 
   expect(await expectRenditionPlayed(fileId)).toMatchObject({ width: 320, height: 240 });
@@ -122,7 +122,7 @@ test("doesn't offer to convert playable files which only have audio", async () =
     .poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState))
     .toBeGreaterThanOrEqual(HAVE_CURRENT_DATA);
   await app.page.waitForTimeout(1000); // Until the codecs are checked
-  await expect(app.text("이 디바이스에서 재생할 수 없는 동영상이에요.")).toBeHidden();
+  await expect(app.text("이 기기에서 재생할 수 없는 동영상이에요.")).toBeHidden();
   await expect(video).toBeVisible();
   await expectNotConvertible();
 });
@@ -154,7 +154,7 @@ test("automatically converts videos with unsupported audio", async () => {
 
 test("offers to convert videos which are played without sound", async () => {
   const asset = { ...(await createSilentVideoAsset(app.page)), name: "silent-old.mkv" };
-  const notice = app.text("이 디바이스에서 소리를 재생할 수 없어요.");
+  const notice = app.text("이 기기에서 소리를 재생할 수 없어요.");
   await app.upload([asset]);
   const fileId = await app.openListedFile(asset.name);
   await expectConvertedInBackground(fileId);
@@ -201,7 +201,7 @@ test("doesn't offer to convert videos which can't be decoded", async () => {
   ]);
   await app.openFile("unknown.avi");
 
-  await expect(app.text("이 디바이스에서 재생할 수 없는 동영상이에요.")).toBeVisible();
+  await expect(app.text("이 기기에서 재생할 수 없는 동영상이에요.")).toBeVisible();
   await expect(app.page.getByText("변환할 수 없는 형식이에요.")).toBeVisible();
   await expect(app.text("변환하기")).toBeHidden();
   await expect(app.page.locator("[data-viewer-header] button")).toHaveCount(1); // Without a menu
@@ -215,7 +215,7 @@ test("doesn't offer to convert videos whose audio can't be decoded", async () =>
   await app.upload([{ ...asset, name: "unknown-audio.mkv", buffer: unknown }]);
   await app.openFile("unknown-audio.mkv");
 
-  await expect(app.text("이 디바이스에서 소리를 재생할 수 없어요.")).toBeVisible();
+  await expect(app.text("이 기기에서 소리를 재생할 수 없어요.")).toBeVisible();
   await expect(app.page.getByText("변환할 수 없는 형식이에요.")).toBeVisible();
   await expect(app.text("변환하기")).toBeHidden();
   await expect(app.page.locator("video")).toBeVisible();
@@ -273,7 +273,7 @@ test("cancels the conversion when the file is deleted", async () => {
 
   await app.page.goBack(); // Conversions stop if the page is reloaded
   await app.openMenu(name);
-  await app.text("삭제하기").click();
+  await app.text("삭제").click();
   await app.confirm("삭제");
 
   await expect(app.row(name)).toBeHidden();
@@ -292,7 +292,7 @@ test("deletes the rendition with the file", async () => {
 
   await app.page.goto("/directory");
   await app.openMenu(asset.name);
-  await app.text("삭제하기").click();
+  await app.text("삭제").click();
   await app.confirm("삭제");
   await expect(app.row(asset.name)).toBeHidden();
   expect(await getRenditionCount(fileId)).toBe(0);

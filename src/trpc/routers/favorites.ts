@@ -13,8 +13,11 @@ const favoritesRouter = router({
       FileService.getFavoriteFiles(ctx.session.userId),
     ]);
     return {
-      directories: directories.map(toDirectoryDto),
-      files: files.map(toFileDto),
+      directories: directories.map((directory) => ({
+        ...toDirectoryDto(directory),
+        favoritedAt: directory.favoritedAt,
+      })),
+      files: files.map((file) => ({ ...toFileDto(file), favoritedAt: file.favoritedAt })),
     };
   }),
 

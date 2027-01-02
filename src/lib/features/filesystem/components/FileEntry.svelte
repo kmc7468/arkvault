@@ -16,11 +16,19 @@
     };
     info: SummarizedFileInfo;
     onclick?: () => void;
+    showFavorite?: boolean;
     showThumbnail?: boolean;
     subtext?: string;
   }
 
-  let { action, info, onclick, showThumbnail = true, subtext }: Props = $props();
+  let {
+    action,
+    info,
+    onclick,
+    showFavorite = true,
+    showThumbnail = true,
+    subtext,
+  }: Props = $props();
 
   let thumbnail = $derived(showThumbnail ? getFileThumbnail(info) : undefined);
 </script>
@@ -39,6 +47,6 @@
     thumbnailId={info.id}
     name={info.name}
     subtext={subtext ?? formatDateTime(info.createdAt ?? info.lastModifiedAt)}
-    isFavorite={info.isFavorite}
+    isFavorite={showFavorite && info.isFavorite}
   />
 </ActionEntryButton>

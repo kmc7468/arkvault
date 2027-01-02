@@ -728,7 +728,7 @@ test("updates the lists behind the viewer", async () => {
   await toggleFavorite();
   await page.goto("/favorites");
   await toggleFavorite();
-  await expect(page.getByText("즐겨찾기한 항목이 없어요.")).toBeVisible();
+  await expect(page.getByText("즐겨찾기한 항목이 없어요")).toBeVisible();
 });
 
 test("opens another file while the viewer is being closed", async () => {

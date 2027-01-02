@@ -39,13 +39,13 @@
 
 {#if track === "video"}
   <CenteredNotice
-    title="이 디바이스에서 재생할 수 없는 동영상이에요."
+    title="이 기기에서 재생할 수 없는 동영상이에요."
     {description}
     action={isConvertible ? button : undefined}
   />
 {:else}
   <StatusCard
-    title="이 디바이스에서 소리를 재생할 수 없어요."
+    title="이 기기에서 소리를 재생할 수 없어요."
     {description}
     action={isConvertible ? textButton : undefined}
   />

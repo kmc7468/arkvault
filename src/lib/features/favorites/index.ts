@@ -3,52 +3,39 @@ import {
   getFileInfo,
   isExistingFileInfo,
   isLocalDirectoryInfo,
-  setDirectoryFavorite,
-  setFileFavorite,
   type LocalDirectoryInfo,
   type SummarizedFileInfo,
 } from "#lib/features/filesystem/index.ts";
-import { sortEntries } from "#lib/utils/index.ts";
 import { trpc } from "#trpc/client.ts";
 
-export type FavoriteEntry =
-  | { type: "directory"; name: string; details: LocalDirectoryInfo }
-  | { type: "file"; name: string; details: SummarizedFileInfo };
+// `details` are updated in place
+export type Favorite = { favoritedAt: Date | null } & (
+  { type: "directory"; details: LocalDirectoryInfo } | { type: "file"; details: SummarizedFileInfo }
+);
 
-export const getFavoriteEntries = async () => {
+// Returns those added last first
+export const getFavorites = async (): Promise<Favorite[]> => {
   const favorites = await trpc.favorites.get.query();
   const [directories, files] = await Promise.all([
     Promise.all(
-      favorites.directories.map((directory) =>
-        getDirectoryInfo(directory.id, { serverResponse: { ...directory, isFavorite: true } }),
-      ),
+      favorites.directories.map(async ({ favoritedAt, ...directory }) => ({
+        favoritedAt,
+        details: await getDirectoryInfo(directory.id, { serverResponse: directory }),
+      })),
     ),
     Promise.all(
-      favorites.files.map((file) =>
-        getFileInfo(file.id, { serverResponse: { ...file, isFavorite: true } }),
-      ),
+      favorites.files.map(async ({ favoritedAt, ...file }) => ({
+        favoritedAt,
+        details: await getFileInfo(file.id, { serverResponse: file }),
+      })),
     ),
   ]);
   return [
-    ...sortEntries(
-      directories.filter(isLocalDirectoryInfo).map((directory): FavoriteEntry => ({
-        type: "directory",
-        name: directory.name,
-        details: directory,
-      })),
+    ...directories.flatMap(({ favoritedAt, details }) =>
+      isLocalDirectoryInfo(details) ? [{ type: "directory" as const, favoritedAt, details }] : [],
     ),
-    ...sortEntries(
-      files
-        .filter(isExistingFileInfo)
-        .map((file): FavoriteEntry => ({ type: "file", name: file.name, details: file })),
+    ...files.flatMap(({ favoritedAt, details }) =>
+      isExistingFileInfo(details) ? [{ type: "file" as const, favoritedAt, details }] : [],
     ),
-  ];
-};
-
-export const removeFavorite = async ({ type, details }: FavoriteEntry) => {
-  if (type === "directory") {
-    await setDirectoryFavorite(details, false);
-  } else {
-    await setFileFavorite(details, false);
-  }
+  ].sort((a, b) => (b.favoritedAt?.getTime() ?? 0) - (a.favoritedAt?.getTime() ?? 0));
 };

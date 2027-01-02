@@ -99,7 +99,11 @@ export class App {
 
   // Clicks a button of the opened modal
   async confirm(label: string) {
-    await this.page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
+    await this.page
+      .getByRole("dialog")
+      .getByRole("button", { name: label, exact: true })
+      .last() // The menu which opened the modal may still be closing
+      .click();
   }
 
   async login() {

@@ -12,9 +12,10 @@
     };
     info: { name: string; isFavorite?: boolean };
     onclick?: () => void;
+    showFavorite?: boolean;
   }
 
-  let { action, info, onclick }: Props = $props();
+  let { action, info, onclick, showFavorite = true }: Props = $props();
 </script>
 
 <ActionEntryButton
@@ -23,5 +24,9 @@
   actionButtonLabel={action?.label}
   onActionButtonClick={action?.onclick}
 >
-  <DirectoryEntryLabel type="directory" name={info.name} isFavorite={info.isFavorite} />
+  <DirectoryEntryLabel
+    type="directory"
+    name={info.name}
+    isFavorite={showFavorite && info.isFavorite}
+  />
 </ActionEntryButton>

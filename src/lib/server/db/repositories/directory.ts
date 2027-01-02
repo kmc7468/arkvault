@@ -88,11 +88,25 @@ export const getAllDirectoriesByParent = async (
 export const getAllFavoriteDirectories = async (executor: Executor, userId: Uuid) => {
   const directories = await executor
     .selectFrom("directory")
-    .selectAll()
+    .leftJoin(
+      (eb) =>
+        eb
+          .selectFrom("directory_log")
+          .select(["directory_id", (eb) => eb.fn.max("timestamp").as("favorited_at")])
+          .where("action", "=", "add-to-favorites")
+          .groupBy("directory_id")
+          .as("log"),
+      (join) => join.onRef("log.directory_id", "=", "directory.id"),
+    )
+    .selectAll("directory")
+    .select("favorited_at")
     .where("user_id", "=", userId)
     .where("is_favorite", "=", true)
     .execute();
-  return directories.map(toDirectory);
+  return directories.map((directory) => ({
+    ...toDirectory(directory),
+    favoritedAt: directory.favorited_at,
+  }));
 };
 
 export const searchDirectories = async (

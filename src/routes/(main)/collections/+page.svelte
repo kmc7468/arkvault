@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { showErrorToast } from "#lib/features/errors.ts";
-  import { getFavoriteEntries, type FavoriteEntry } from "#lib/features/favorites/index.ts";
+  import { getFavorites, type Favorite } from "#lib/features/favorites/index.ts";
   import {
     Categories,
     CategoryOverlays,
@@ -18,7 +18,7 @@
 
   const MAX_FAVORITES = 10;
 
-  let favorites: FavoriteEntry[] | undefined = $state.raw();
+  let favorites: Favorite[] | undefined = $state.raw();
   let displayedFavorites = $derived(favorites?.slice(0, MAX_FAVORITES) ?? []);
 
   const category = useCategory(() => "root");
@@ -30,17 +30,17 @@
   // Favorites can be changed in the viewer
   $effect(() => {
     if (!isViewerOpen || untrack(() => !favorites)) {
-      getFavoriteEntries()
-        .then((entries) => (favorites = entries))
+      getFavorites()
+        .then((res) => (favorites = res))
         .catch((e) => showErrorToast(e, "즐겨찾기를 불러오지 못했어요."));
     }
   });
 
-  const openFavorite = ({ type, details }: FavoriteEntry) =>
+  const openFavorite = ({ type, details }: Favorite) =>
     type === "file"
       ? openFile(
           details.id,
-          favorites!.flatMap((entry) => (entry.type === "file" ? [entry.details] : [])),
+          favorites!.flatMap((favorite) => (favorite.type === "file" ? [favorite.details] : [])),
           "favorite",
         )
       : goto(`/directory/${details.id}?from=favorite`);
@@ -61,11 +61,11 @@
 
     {#if displayedFavorites.length > 0}
       <div class="flex scrollbar-none gap-x-2 overflow-x-auto px-4 pt-1 pb-1.5">
-        {#each displayedFavorites as entry (entry.details.id)}
+        {#each displayedFavorites as favorite (favorite.details.id)}
           <EntryTile
-            file={entry.type === "file" ? entry.details : undefined}
-            name={entry.name}
-            onclick={() => openFavorite(entry)}
+            file={favorite.type === "file" ? favorite.details : undefined}
+            name={favorite.details.name}
+            onclick={() => openFavorite(favorite)}
           />
         {/each}
       </div>

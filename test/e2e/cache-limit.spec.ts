@@ -155,7 +155,7 @@ test("stops caching a directory once the limit is reached", async () => {
   const { page } = app;
   await app.setCacheLimit(20 * MIB);
   await page.locator("button.pointer-events-auto").click(); // Floating button
-  await app.text("폴더 만들기").click();
+  await app.text("새 폴더").click();
   await app.field("폴더 이름").fill("묶음");
   await app.text("만들기").click();
   await app.row("묶음").click();

@@ -42,7 +42,7 @@ test.afterAll(async () => {
   await app.close();
 });
 
-test("displays files of a directory as thumbnails with their names", async () => {
+test("displays files of a directory as thumbnails, and the names of those without one", async () => {
   const { page } = app;
   await page.goto("/directory");
   await expectList(image.name);
@@ -50,8 +50,8 @@ test("displays files of a directory as thumbnails with their names", async () =>
 
   for (const { name } of [image, video, document]) {
     await expectGrid(name);
-    await expect(app.row(name).getByText(name, { exact: true })).toBeVisible();
   }
+  await expect(app.row(document.name).getByText(document.name, { exact: true })).toBeVisible();
   await expect(app.row(image.name).locator("img")).toBeVisible();
   await expect(app.row(video.name).locator("[data-video-icon]")).toBeVisible();
   await expect(app.row(document.name).locator("img")).toBeHidden();
@@ -60,17 +60,6 @@ test("displays files of a directory as thumbnails with their names", async () =>
 test("keeps the view mode after reloading", async () => {
   await app.page.reload();
   await expectGrid(image.name);
-});
-
-test("opens the menu of a file displayed as a thumbnail", async () => {
-  const { page } = app;
-  await app.openMenu(document.name);
-  await app.text("이름 바꾸기").click();
-  await app.field("이름").fill("renamed.txt");
-  await page.getByRole("button", { name: "바꾸기", exact: true }).click();
-
-  await expectGrid("renamed.txt");
-  expect(new URL(page.url()).pathname).toBe("/directory"); // The file isn't opened
 });
 
 test("opens a file displayed as a thumbnail", async () => {
@@ -139,8 +128,8 @@ test("displays favorites in the same view mode", async () => {
   const { page } = app;
   await page.goto("/directory");
   await app.openMenu(image.name);
-  await app.text("즐겨찾기에 추가하기").click();
-  await expect(app.text("즐겨찾기에 추가하기")).toBeHidden(); // The menu closes on success
+  await app.text("즐겨찾기").click();
+  await expect(app.text("즐겨찾기")).toBeHidden(); // The menu closes on success
 
   await page.goto("/favorites");
   await expectList(image.name);

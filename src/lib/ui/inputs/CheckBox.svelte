@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-
-  import IconCheck from "~icons/material-symbols/check-rounded";
+  import CheckCircle from "../labels/CheckCircle.svelte";
 
   interface Props {
     checked?: boolean;
@@ -13,15 +12,6 @@
 
 <label class="flex min-h-11 items-center gap-x-2">
   <input bind:checked type="checkbox" class="hidden" />
-  <div
-    class={[
-      "flex size-6 shrink-0 items-center justify-center rounded-full border-2",
-      checked ? "border-accent bg-accent text-on-accent" : "border-muted",
-    ]}
-  >
-    {#if checked}
-      <IconCheck />
-    {/if}
-  </div>
+  <CheckCircle {checked} />
   {@render children()}
 </label>

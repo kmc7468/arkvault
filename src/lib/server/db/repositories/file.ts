@@ -259,11 +259,22 @@ export const getFilesWithCategories = async (executor: Executor, userId: Uuid, f
 export const getAllFavoriteFiles = async (executor: Executor, userId: Uuid) => {
   const files = await executor
     .selectFrom("file")
-    .selectAll()
+    .leftJoin(
+      (eb) =>
+        eb
+          .selectFrom("file_log")
+          .select(["file_id", (eb) => eb.fn.max("timestamp").as("favorited_at")])
+          .where("action", "=", "add-to-favorites")
+          .groupBy("file_id")
+          .as("log"),
+      (join) => join.onRef("log.file_id", "=", "file.id"),
+    )
+    .selectAll("file")
+    .select("favorited_at")
     .where("user_id", "=", userId)
     .where("is_favorite", "=", true)
     .execute();
-  return files.map(toFile);
+  return files.map((file) => ({ ...toFile(file), favoritedAt: file.favorited_at }));
 };
 
 export const searchFiles = async (

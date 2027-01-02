@@ -1,35 +1,26 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { getUploadingFiles } from "#lib/client/transfer/index.ts";
   import { tryAction } from "#lib/features/errors.ts";
+  import { EntryList } from "#lib/features/filesystem/components/index.ts";
   import {
     createDirectory,
-    openFile,
     uploadFile,
     useDirectory,
+    type LocalDirectoryInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { FloatingButton, OverlayGroup, TopBar } from "#lib/ui/index.ts";
-  import { sortEntries } from "#lib/utils/index.ts";
+  import { EmptyState, FloatingButton, IconButton, OverlayGroup, TopBar } from "#lib/ui/index.ts";
   import TabTopBar from "../../TabTopBar.svelte";
   import DirectoryCreateModal from "./DirectoryCreateModal.svelte";
-  import DirectoryEntries from "./directory-entries/index.ts";
   import DuplicateFileModal from "./DuplicateFileModal.svelte";
   import EntryCreateBottomSheet from "./EntryCreateBottomSheet.svelte";
-  import EntryDeleteModal from "./EntryDeleteModal.svelte";
-  import EntryMenuBottomSheet from "./EntryMenuBottomSheet.svelte";
-  import EntryRenameModal from "./EntryRenameModal.svelte";
-  import {
-    cacheEntry,
-    createContext,
-    deleteEntry,
-    renameEntry,
-    toggleEntryFavorite,
-  } from "./service.svelte.ts";
 
   import IconAdd from "~icons/material-symbols/add-rounded";
+  import IconFolderOpen from "~icons/material-symbols/folder-open-outline-rounded";
+  import IconMoreVert from "~icons/material-symbols/more-vert";
 
   let { data } = $props();
-  let context = createContext();
 
   const directory = useDirectory(() => data.id);
   let info = $derived(directory.current);
@@ -37,9 +28,9 @@
   let duplicatedFile: File | undefined = $state();
   let resolveForDuplicateFileModal: ((res: boolean) => void) | undefined = $state();
 
-  const overlays = new OverlayGroup<
-    "entryCreate" | "directoryCreate" | "entryMenu" | "entryRename" | "entryDelete"
-  >();
+  let entryList: EntryList | undefined = $state();
+
+  const overlays = new OverlayGroup<"entryCreate" | "directoryCreate">();
   // May be requested in the background while uploading
   let isDuplicateFileModalOpen = $state(false);
 
@@ -47,6 +38,24 @@
     ["file", "search", "favorite"].includes(page.url.searchParams.get("from") ?? ""),
   );
   let showBackButton = $derived(data.id !== "root" || showParentEntry);
+
+  const openParent = () => {
+    const from = page.url.searchParams.get("from");
+    return goto(
+      info!.parentId === "root"
+        ? `/directory?from=${from}`
+        : `/directory/${info!.parentId}?from=${from}`,
+    );
+  };
+
+  const leaveDirectory = () => {
+    if (navigation.canGoBack) {
+      history.back();
+    } else {
+      const { parentId } = info!;
+      void goto(parentId === "root" ? "/directory" : `/directory/${parentId}`, { replace: true });
+    }
+  };
 
   const uploadFiles = () => {
     const files = fileInput?.files;
@@ -78,33 +87,45 @@
 
 <div class="flex grow flex-col">
   {#if showBackButton}
-    <TopBar title={info ? (info.name ?? "파일") : undefined} />
+    <TopBar title={info ? (info.name ?? "파일") : undefined}>
+      {#if info?.exists && info.id !== "root"}
+        <IconButton
+          icon={IconMoreVert}
+          label="더보기"
+          onclick={() =>
+            entryList?.openMenu({ type: "directory", ...(info as LocalDirectoryInfo) })}
+        />
+      {/if}
+    </TopBar>
   {:else}
     <TabTopBar title="파일" />
   {/if}
   {#if info?.exists}
-    <div class="flex grow flex-col">
-      {#key info.id}
-        <DirectoryEntries
-          {info}
-          onEntryClick={({ type, id }) =>
-            type === "file"
-              ? openFile(id, sortEntries([...info!.files!]))
-              : goto(`/directory/${id}`)}
-          onEntryMenuClick={(entry) => {
-            context.selectedEntry = entry;
-            overlays.open("entryMenu");
-          }}
-          showParentEntry={showParentEntry && data.id !== "root"}
-          onParentClick={() =>
-            goto(
-              info!.parentId === "root"
-                ? `/directory?from=${page.url.searchParams.get("from")}`
-                : `/directory/${info!.parentId}?from=${page.url.searchParams.get("from")}`,
-            )}
-        />
-      {/key}
-    </div>
+    {#key info.id}
+      <EntryList
+        bind:this={entryList}
+        entries={[
+          ...info.subDirectories.map((directory) => ({ type: "directory" as const, ...directory })),
+          ...info.files.map((file) => ({ type: "file" as const, ...file })),
+        ]}
+        uploadingFiles={getUploadingFiles(info.id)}
+        onDelete={({ id }) => {
+          if (id === data.id) {
+            leaveDirectory();
+          }
+        }}
+        onParentClick={showParentEntry && data.id !== "root" ? openParent : undefined}
+        class="pb-16"
+      >
+        {#snippet placeholder()}
+          <EmptyState
+            icon={IconFolderOpen}
+            title="폴더가 비어 있어요"
+            description="추가 버튼으로 파일을 올려 보세요."
+          />
+        {/snippet}
+      </EntryList>
+    {/key}
   {/if}
 </div>
 
@@ -118,6 +139,7 @@
 />
 <EntryCreateBottomSheet
   bind:isOpen={overlays.getter("entryCreate"), overlays.setter("entryCreate")}
+  name={info?.name ?? "파일"}
   onDirectoryCreateClick={() => overlays.open("directoryCreate")}
   onFileUploadClick={() => {
     overlays.close();
@@ -140,33 +162,4 @@
     resolveForDuplicateFileModal?.(true);
     isDuplicateFileModalOpen = false;
   }}
-/>
-
-<EntryMenuBottomSheet
-  bind:isOpen={overlays.getter("entryMenu"), overlays.setter("entryMenu")}
-  onCacheClick={() => {
-    overlays.close();
-    void tryAction(() => cacheEntry(context.selectedEntry!), "앱에 보관하지 못했어요.");
-  }}
-  onRenameClick={() => overlays.open("entryRename")}
-  onDeleteClick={() => overlays.open("entryDelete")}
-  onFavoriteClick={async () => {
-    if (
-      await tryAction(
-        () => toggleEntryFavorite(context.selectedEntry!),
-        "즐겨찾기를 변경하지 못했어요.",
-      )
-    ) {
-      overlays.close();
-    }
-  }}
-/>
-<EntryRenameModal
-  bind:isOpen={overlays.getter("entryRename"), overlays.setter("entryRename")}
-  onRenameClick={(newName: string) =>
-    tryAction(() => renameEntry(context.selectedEntry!, newName), "이름을 바꾸지 못했어요.")}
-/>
-<EntryDeleteModal
-  bind:isOpen={overlays.getter("entryDelete"), overlays.setter("entryDelete")}
-  onDeleteClick={() => tryAction(() => deleteEntry(context.selectedEntry!), "삭제하지 못했어요.")}
 />

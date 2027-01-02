@@ -3,30 +3,21 @@
   import superjson, { type SuperJSONResult } from "superjson";
   import { untrack } from "svelte";
   import { slide } from "svelte/transition";
-  import { goto } from "$app/navigation";
   import { showErrorToast } from "#lib/features/errors.ts";
-  import {
-    DirectoryEntry,
-    estimateGridRowHeight,
-    FileEntry,
-    FileGridEntry,
-    FileGridRow,
-    FileViewModeButton,
-    splitIntoGridRows,
-  } from "#lib/features/filesystem/components/index.ts";
+  import { EntryList } from "#lib/features/filesystem/components/index.ts";
   import {
     getDirectoryInfo,
-    getFileViewMode,
-    openFile,
     type LocalCategoryInfo,
     type MaybeDirectoryInfo,
   } from "#lib/features/filesystem/index.ts";
   import { search, type SearchFilter, type SearchResult } from "#lib/features/search/index.ts";
-  import { Chip, RowVirtualizer } from "#lib/ui/index.ts";
-  import { searchString, sortEntries } from "#lib/utils/index.ts";
+  import { Chip, EmptyState } from "#lib/ui/index.ts";
+  import { searchString } from "#lib/utils/index.ts";
   import TabTopBar from "../TabTopBar.svelte";
   import SearchBar from "./SearchBar.svelte";
   import SelectCategoryBottomSheet from "./SelectCategoryBottomSheet.svelte";
+
+  import IconSearchOff from "~icons/material-symbols/search-off-rounded";
 
   let { data } = $props();
 
@@ -91,22 +82,10 @@
             }))
         : [];
 
-    return sortEntries(
-      [...directories, ...files].filter(
-        (entry) => !nameFilter || searchString(entry.name, nameFilter),
-      ),
+    return [...directories, ...files].filter(
+      (entry) => !nameFilter || searchString(entry.name, nameFilter),
     );
   });
-
-  let resultFiles = $derived(result.filter((entry) => entry.type === "file"));
-  let rows = $derived(
-    getFileViewMode() === "grid"
-      ? [
-          ...result.filter((entry) => entry.type === "directory"),
-          ...splitIntoGridRows(resultFiles).map((files) => ({ type: "files" as const, files })),
-        ]
-      : result,
-  );
 
   let isSelectCategoryBottomSheetOpen = $state(false);
   let categorySelectMode: "include" | "exclude" = $state("include");
@@ -123,6 +102,24 @@
         type: categorySelectMode,
       });
       isSelectCategoryBottomSheetOpen = false;
+    }
+  };
+
+  let requestCount = 0;
+
+  const runSearch = async () => {
+    const requestId = ++requestCount;
+    try {
+      const res = await search({
+        ancestorId: filters.searchInDirectory ? data.directoryId! : "root",
+        inFavorites: filters.searchInFavorites,
+        categories: filters.categories,
+      });
+      if (requestId === requestCount) {
+        serverResult = res;
+      }
+    } catch (e) {
+      showErrorToast(e, "검색하지 못했어요.");
     }
   };
 
@@ -177,15 +174,7 @@
     }
 
     if (hasAnyFilter) {
-      search({
-        ancestorId: filters.searchInDirectory ? data.directoryId! : "root",
-        inFavorites: filters.searchInFavorites,
-        categories: filters.categories,
-      })
-        .then((res) => {
-          serverResult = res;
-        })
-        .catch((e) => showErrorToast(e, "검색하지 못했어요."));
+      void untrack(runSearch);
     }
   });
 </script>
@@ -240,55 +229,16 @@
       </div>
     </div>
     {#if hasAnyFilter}
-      <div class="flex grow flex-col">
-        <div class="flex min-h-11 items-center justify-between pr-1.5 pl-4">
-          <p class="text-lg font-bold text-content">
-            검색 결과
-            {#if result.length > 0}
-              {" "}({result.length}개)
-            {/if}
-          </p>
-          {#if resultFiles.length > 0}
-            <FileViewModeButton />
-          {/if}
-        </div>
-        {#if result.length > 0}
-          <RowVirtualizer
-            count={rows.length}
-            getItemKey={(index) => {
-              const row = rows[index]!;
-              return `${row.type}-${row.type === "files" ? index : row.id}`;
-            }}
-            estimateItemHeight={(index) =>
-              rows[index]!.type === "files" ? estimateGridRowHeight() : 64}
-          >
-            {#snippet item(index)}
-              {@const row = rows[index]!}
-              {#if row.type === "directory"}
-                <DirectoryEntry
-                  info={row}
-                  onclick={() => goto(`/directory/${row.id}?from=search`)}
-                />
-              {:else if row.type === "file"}
-                <FileEntry info={row} onclick={() => openFile(row.id, resultFiles, "search")} />
-              {:else}
-                <FileGridRow>
-                  {#each row.files as file (file.id)}
-                    <FileGridEntry
-                      info={file}
-                      onclick={() => openFile(file.id, resultFiles, "search")}
-                    />
-                  {/each}
-                </FileGridRow>
-              {/if}
-            {/snippet}
-          </RowVirtualizer>
-        {:else}
-          <div class="flex grow items-center justify-center py-8">
-            <p class="text-muted">검색 결과가 없어요.</p>
-          </div>
-        {/if}
-      </div>
+      <EntryList
+        entries={result}
+        from="search"
+        headerText="결과 {result.length}개"
+        onChange={() => void runSearch()}
+      >
+        {#snippet placeholder()}
+          <EmptyState icon={IconSearchOff} title="검색 결과가 없어요" />
+        {/snippet}
+      </EntryList>
     {/if}
   </div>
 </div>

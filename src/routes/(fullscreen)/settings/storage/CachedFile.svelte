@@ -1,20 +1,22 @@
 <script lang="ts">
   import type { FileCacheIndex } from "#lib/client/storage/indexed-db/index.ts";
   import { FileEntry } from "#lib/features/filesystem/components/index.ts";
-  import type { MaybeFileInfo } from "#lib/features/filesystem/index.ts";
+  import type { FileInfo, MaybeFileInfo } from "#lib/features/filesystem/index.ts";
   import { ActionEntryButton, IconLabel } from "#lib/ui/index.ts";
   import { formatFileSize, formatMonthDay } from "#lib/utils/index.ts";
 
   import IconScanDelete from "~icons/material-symbols/scan-delete-outline-rounded";
   import IconDelete from "~icons/material-symbols/delete-outline-rounded";
+  import IconMoreVert from "~icons/material-symbols/more-vert";
 
   interface Props {
     index: FileCacheIndex;
     info: MaybeFileInfo;
     onDeleteClick: () => void;
+    onMenuClick: (file: FileInfo) => void;
   }
 
-  let { index, info, onDeleteClick }: Props = $props();
+  let { index, info, onDeleteClick, onMenuClick }: Props = $props();
 
   let description = $derived(
     [
@@ -29,7 +31,8 @@
   <FileEntry
     {info}
     subtext={description}
-    action={{ icon: IconDelete, label: "앱에서 지우기", onclick: onDeleteClick }}
+    action={{ icon: IconMoreVert, label: "더보기", onclick: () => onMenuClick(info) }}
+    showFavorite={false}
   />
 {:else}
   <ActionEntryButton
