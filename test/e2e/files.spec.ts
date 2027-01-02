@@ -163,6 +163,47 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
   await expect(app.row("여행 기록")).toBeHidden();
 });
 
+test("dismisses a toast by dragging it down", async () => {
+  const { page } = app;
+  const cdp = await page.context().newCDPSession(page);
+  const toast = page.getByRole("alert");
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: y === undefined ? [] : [{ x: 100, y }],
+    });
+  const drag = async (from: number, distance: number) => {
+    await touch("touchStart", from);
+    for (let step = 1; step <= 10; step++) {
+      await touch("touchMove", from + (distance * step) / 10);
+      await page.waitForTimeout(16);
+    }
+    await page.waitForTimeout(150); // Released without any speed
+    await touch("touchEnd");
+  };
+
+  await page.goto("/favorites");
+  await app.openMenu(video.name);
+  await app.text("즐겨찾기에서 빼기").click();
+  await expect(toast).toBeVisible();
+  await page.waitForTimeout(300);
+  const { y } = (await toast.boundingBox())!;
+
+  // Not closed by itself while it is touched
+  await touch("touchStart", y + 26);
+  await page.waitForTimeout(5500);
+  await expect(toast).toBeVisible();
+  await touch("touchEnd");
+
+  await drag(y + 26, 15);
+  await page.waitForTimeout(400);
+  await expect(toast.locator("> div")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+
+  await drag(y + 26, 40);
+  await expect(toast).toHaveCount(0, { timeout: 1000 });
+  await expect(app.text("즐겨찾기한 항목이 없어요")).toBeVisible();
+});
+
 test("finds, creates, and chooses nested categories at once", async () => {
   const { page } = app;
   await page.goto("/collections");
