@@ -106,8 +106,8 @@ test("displays a file being uploaded among thumbnails", async () => {
 
 test("displays files of a category in the same view mode", async () => {
   const { page } = app;
-  await page.goto("/category");
-  await app.text("카테고리 추가하기").click();
+  await page.goto("/collections");
+  await app.text("새 카테고리").click();
   await app.field("카테고리 이름").fill("여행");
   await app.text("만들기").click();
   await expect(app.row("여행")).toBeVisible();
@@ -126,7 +126,7 @@ test("displays files of a category in the same view mode", async () => {
   await expectGrid(video.name);
 
   await app.row(image.name).locator("[data-action-button]").click();
-  await app.text("제거할게요").click();
+  await app.confirm("제거");
   await expect(app.row(image.name)).toBeHidden();
 
   await listButton().click();
@@ -148,7 +148,7 @@ test("displays favorites in the same view mode", async () => {
   await expectGrid(image.name);
 
   await app.row(image.name).locator("[data-action-button]").click();
-  await app.text("해제할게요").click();
+  await app.confirm("해제");
   await expect(app.row(image.name)).toBeHidden();
 });
 

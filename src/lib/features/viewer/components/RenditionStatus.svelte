@@ -33,7 +33,7 @@
 {/snippet}
 
 {#snippet cancelTextButton()}
-  <TextButton color="white" onclick={onCancelClick}>취소</TextButton>
+  <TextButton color="white" size="sm" onclick={onCancelClick}>취소</TextButton>
 {/snippet}
 
 {#if isVideoPlayable}

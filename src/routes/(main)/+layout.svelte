@@ -6,11 +6,10 @@
   let { children } = $props();
 </script>
 
-<div class="flex h-screen flex-col justify-between">
-  <AdaptiveDiv class="w-full grow">
-    {@render children()}
-  </AdaptiveDiv>
-  <BottomBar />
-</div>
+<!-- Not `svh`, as browsers hide their toolbars only if the page can be scrolled -->
+<AdaptiveDiv class="flex min-h-screen flex-col pb-24.5">
+  {@render children()}
+</AdaptiveDiv>
+<BottomBar />
 
 <ViewerOverlay />

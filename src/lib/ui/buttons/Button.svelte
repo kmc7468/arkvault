@@ -6,24 +6,18 @@
   interface Props {
     children: Snippet;
     class?: ClassValue;
-    color?: "primary" | "gray" | "dark";
+    color?: "primary" | "gray" | "danger" | "dark";
     onclick?: () => void;
   }
 
   let { children, class: className, color = "primary", onclick }: Props = $props();
 
-  let bgColor = $derived(
+  let colorClass = $derived(
     {
-      primary: "bg-primary-600 active:bg-primary-500",
-      gray: "bg-gray-300 active:bg-gray-400",
-      dark: "bg-gray-800 active:bg-gray-700",
-    }[color],
-  );
-  let textColor = $derived(
-    {
-      primary: "text-white",
-      gray: "text-gray-800",
-      dark: "text-white",
+      primary: "bg-accent text-on-accent",
+      gray: "bg-fill text-content",
+      danger: "bg-danger text-on-danger",
+      dark: "bg-gray-800 text-white",
     }[color],
   );
 </script>
@@ -31,9 +25,8 @@
 <button
   onclick={afterPress(onclick)}
   class={[
-    "h-12 min-w-fit rounded-xl p-3 font-medium transition active:scale-95",
-    bgColor,
-    textColor,
+    "h-13 min-w-fit rounded-full px-5 font-semibold transition active:scale-95 active:brightness-90",
+    colorClass,
     className,
   ]}
 >

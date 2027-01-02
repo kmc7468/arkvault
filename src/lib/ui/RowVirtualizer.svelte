@@ -47,6 +47,7 @@
       scrollMargin = Math.round(element!.getBoundingClientRect().top + window.scrollY);
     });
     observer.observe(element.parentElement!);
+    observer.observe(document.body); // May be moved by the elements above
     return () => observer.disconnect();
   });
 </script>

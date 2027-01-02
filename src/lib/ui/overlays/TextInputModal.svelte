@@ -5,9 +5,9 @@
   interface Props {
     defaultValue?: string;
     isOpen: boolean;
+    label: string;
     onbeforeclose?: () => void;
     onSubmitClick: (value: string) => ReturnType<ConfirmHandler>;
-    placeholder: string;
     submitText: string;
     title: string;
   }
@@ -15,9 +15,9 @@
   let {
     defaultValue = "",
     isOpen = $bindable(),
+    label,
     onbeforeclose,
     onSubmitClick,
-    placeholder,
     submitText,
     title,
   }: Props = $props();
@@ -38,5 +38,5 @@
   confirmText={submitText}
   onConfirmClick={() => onSubmitClick(value)}
 >
-  <TextInput bind:value {placeholder} class="mb-3" />
+  <TextInput bind:value {label} class="pt-2" />
 </ActionModal>

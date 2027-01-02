@@ -2,6 +2,7 @@
   import type { Snippet } from "svelte";
   import type { ClassValue } from "svelte/elements";
   import { fade, fly } from "svelte/transition";
+  import { DragToClose } from "../gestures/drag-to-close.svelte.ts";
   import AdaptiveDiv from "../layout/AdaptiveDiv.svelte";
 
   interface Props {
@@ -12,24 +13,42 @@
   }
 
   let { children, class: className, isOpen = $bindable(), onclose }: Props = $props();
+
+  const close = () => {
+    if (onclose) {
+      onclose();
+    } else {
+      isOpen = false;
+    }
+  };
+
+  const drag = new DragToClose(close);
 </script>
 
 {#if isOpen}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    onclick={onclose || (() => (isOpen = false))}
-    class="fixed inset-0 z-10 flex items-end justify-center"
-  >
-    <div class="absolute inset-0 bg-black/50" transition:fade|global={{ duration: 100 }}></div>
-    <AdaptiveDiv class="z-10 w-full">
+  <div onclick={close} class="fixed inset-0 z-20 flex items-end justify-center">
+    <div class="absolute inset-0 bg-scrim" transition:fade|global={{ duration: 100 }}></div>
+    <AdaptiveDiv class="z-10 w-full p-2">
       <div
         onclick={(e) => e.stopPropagation()}
-        class="flex max-h-[70vh] min-h-[30vh] flex-col rounded-t-2xl bg-white"
+        role="dialog"
+        aria-modal="true"
+        tabindex="-1"
         transition:fly|global={{ y: 100, duration: 200 }}
+        onintrostart={() => drag.reset()}
       >
-        <div class={["grow overflow-y-auto", className]}>
-          {@render children()}
+        <div
+          {@attach drag.attach}
+          class="flex max-h-[80dvh] flex-col overflow-hidden rounded-4xl bg-raised pt-3 pb-4 [--backdrop:var(--color-raised)]"
+          style:transition={drag.transition}
+          style:transform="translateY({drag.offset}px)"
+        >
+          <div class="mx-auto mb-2 h-1 w-9 shrink-0 rounded-full bg-outline"></div>
+          <div class={["grow overflow-y-auto overscroll-contain", className]}>
+            {@render children()}
+          </div>
         </div>
       </div>
     </AdaptiveDiv>

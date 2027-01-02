@@ -154,7 +154,7 @@ test("downloads files without leaving the page while uploading", async () => {
     await page
       .locator("input[type=file]")
       .setInputFiles([{ name: "slow.txt", mimeType: "text/plain", buffer: Buffer.from("slow") }]);
-    await expect(app.text("진행 중인 업로드")).toBeVisible();
+    await expect(app.transferCount).toBeVisible();
 
     const download = page.waitForEvent("download", { timeout: 30_000 });
     await app.row(large.name).click();
@@ -165,7 +165,7 @@ test("downloads files without leaving the page while uploading", async () => {
     continueUpload();
     await page.goBack();
     await expect(app.row("slow.txt")).toBeVisible();
-    await expect(app.text("진행 중인 업로드")).toBeHidden();
+    await expect(app.transferCount).toBeHidden();
   } finally {
     continueUpload();
     await page.unroute("**/api/upload/*/chunks/*");

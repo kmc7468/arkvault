@@ -1,13 +1,13 @@
 <script lang="ts">
   import { DirectoryEntryLabel } from "#lib/features/filesystem/components/index.ts";
-  import { BottomSheet, IconEntryButton } from "#lib/ui/index.ts";
+  import { BottomSheet, MenuButton } from "#lib/ui/index.ts";
   import { useContext } from "./service.svelte.ts";
 
-  import IconFavorite from "~icons/material-symbols/favorite";
-  import IconFavoriteBorder from "~icons/material-symbols/favorite-outline";
-  import IconOfflinePin from "~icons/material-symbols/offline-pin";
-  import IconEdit from "~icons/material-symbols/edit";
-  import IconDelete from "~icons/material-symbols/delete";
+  import IconFavorite from "~icons/material-symbols/favorite-rounded";
+  import IconFavoriteBorder from "~icons/material-symbols/favorite-outline-rounded";
+  import IconOfflinePin from "~icons/material-symbols/offline-pin-outline-rounded";
+  import IconEdit from "~icons/material-symbols/edit-outline-rounded";
+  import IconDelete from "~icons/material-symbols/delete-outline-rounded";
 
   interface Props {
     isOpen: boolean;
@@ -29,25 +29,18 @@
 
 {#if context.selectedEntry}
   {@const { name, type, isFavorite } = context.selectedEntry}
-  <BottomSheet bind:isOpen class="p-4">
-    <DirectoryEntryLabel {type} {name} class="h-12 p-2" textClass="font-semibold!" />
-    <div class="my-2 h-px w-full bg-gray-200"></div>
-    <IconEntryButton
+  <BottomSheet bind:isOpen>
+    <DirectoryEntryLabel {type} {name} class="min-h-16 px-4" />
+    <div class="mx-4 my-1 h-px bg-outline"></div>
+    <MenuButton
       icon={isFavorite ? IconFavorite : IconFavoriteBorder}
       onclick={onFavoriteClick}
-      class="h-12 w-full"
-      iconClass={isFavorite ? "text-red-500" : ""}
+      iconClass={isFavorite ? "text-favorite" : undefined}
     >
       {isFavorite ? "즐겨찾기에서 해제하기" : "즐겨찾기에 추가하기"}
-    </IconEntryButton>
-    <IconEntryButton icon={IconOfflinePin} onclick={onCacheClick} class="h-12 w-full">
-      캐시하기
-    </IconEntryButton>
-    <IconEntryButton icon={IconEdit} onclick={onRenameClick} class="h-12 w-full">
-      이름 바꾸기
-    </IconEntryButton>
-    <IconEntryButton icon={IconDelete} onclick={onDeleteClick} class="h-12 w-full text-red-500">
-      삭제하기
-    </IconEntryButton>
+    </MenuButton>
+    <MenuButton icon={IconOfflinePin} onclick={onCacheClick}>앱에 보관</MenuButton>
+    <MenuButton icon={IconEdit} onclick={onRenameClick}>이름 바꾸기</MenuButton>
+    <MenuButton icon={IconDelete} onclick={onDeleteClick} color="danger">삭제하기</MenuButton>
   </BottomSheet>
 {/if}

@@ -1,17 +1,35 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary-100: #ffe3e3;
-  --color-primary-200: #ffc9c9;
-  --color-primary-300: #ffa8a8;
-  --color-primary-400: #ff8787;
-  --color-primary-500: #ff6b6b;
-  --color-primary-600: #fa5252;
-  --color-primary-700: #f03e3e;
-  --color-primary-800: #e03131;
-  --color-primary-900: #c92a2a;
-  --color-primary-000: #fff5f5;
+  --color-surface: light-dark(#fbfcfc, #0f1514);
+  --color-sunken: light-dark(#eff3f2, #0a0f0e); /* Behind cards */
+  --color-card: light-dark(#ffffff, #1a2221);
+  --color-raised: light-dark(#ffffff, #1f2827); /* Sheets and modals */
+  --color-fill: light-dark(#edf2f1, #27322f);
+  --color-outline: light-dark(#dde4e3, #2f3a38);
+  --color-scrim: light-dark(rgb(8 20 19 / 0.4), rgb(8 20 19 / 0.52));
+  --color-glass: light-dark(rgb(255 255 255 / 0.76), rgb(30 42 40 / 0.72));
+  --color-glass-strong: light-dark(rgb(255 255 255 / 0.84), rgb(31 40 39 / 0.84));
+  --color-glass-fill: light-dark(rgb(20 32 31 / 0.08), rgb(255 255 255 / 0.1));
 
+  --color-content: light-dark(#14201f, #e7edec);
+  --color-muted: light-dark(#53615f, #a0aeac);
+
+  --color-accent: light-dark(#0b6b66, #74d1c8);
+  --color-accent-soft: light-dark(#d8ecea, #17413e);
+  --color-on-accent: light-dark(#ffffff, #05302d);
+
+  --color-danger: light-dark(#bf2b22, #ff9086);
+  --color-danger-soft: light-dark(#fbe4e1, #46211e);
+  --color-on-danger: light-dark(#ffffff, #46211e);
+
+  --color-favorite: light-dark(#f2555a, #ff7479);
+
+  --color-inverse: light-dark(#14201f, #e7edec);
+  --color-on-inverse: light-dark(#ffffff, #14201f);
+  --color-inverse-accent: light-dark(#74d1c8, #0b6b66);
+
+  /* Only for the viewer, which is always dark */
   --color-gray-100: #f1f3f5;
   --color-gray-200: #e9ecef;
   --color-gray-300: #dee2e6;
@@ -22,6 +40,12 @@
   --color-gray-800: #343a40;
   --color-gray-900: #212529;
   --color-gray-000: #f8f9fa;
+
+  --text-xs--line-height: 1.4;
+  --text-sm--line-height: 1.4;
+  --text-base--line-height: 1.4;
+  --text-lg--line-height: 1.4;
+  --text-2xl--line-height: 1.4;
 
   --font-sans:
     "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto,
@@ -38,13 +62,42 @@
   color utility to any element that depends on these defaults.
 */
 @layer base {
+  :root {
+    /* Not every screen supports the dark theme yet */
+    color-scheme: only light;
+    --backdrop: var(--color-surface);
+    background: var(--backdrop);
+    color: var(--color-content);
+    line-height: 1.4;
+  }
+
+  /* The background of the document is also visible while it is overscrolled */
+  :root:has([data-screen="sunken"]) {
+    --backdrop: var(--color-sunken);
+  }
+
   *,
   ::after,
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    border-color: var(--color-outline, currentcolor);
   }
+}
+
+@utility glass {
+  border: 1px solid light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14));
+  background: var(--glass, var(--color-glass));
+  box-shadow:
+    0 8px 28px light-dark(rgb(8 30 28 / 0.16), rgb(0 0 0 / 0.4)),
+    0 0 0 1px light-dark(rgb(20 32 31 / 0.06), transparent);
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+
+/* Dimmed texts are still readable over dark photos. Don't make it more transparent */
+@utility glass-strong {
+  --glass: var(--color-glass-strong);
+  --color-fill: var(--color-glass-fill);
 }
 
 @utility scrollbar-none {

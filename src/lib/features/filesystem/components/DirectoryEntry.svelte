@@ -7,6 +7,7 @@
   interface Props {
     action?: {
       icon: Component<SvelteHTMLElements["svg"]>;
+      label: string;
       onclick: () => void;
     };
     info: { name: string; isFavorite?: boolean };
@@ -17,9 +18,9 @@
 </script>
 
 <ActionEntryButton
-  class="h-14"
   {onclick}
   actionButtonIcon={action?.icon}
+  actionButtonLabel={action?.label}
   onActionButtonClick={action?.onclick}
 >
   <DirectoryEntryLabel type="directory" name={info.name} isFavorite={info.isFavorite} />

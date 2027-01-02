@@ -4,7 +4,7 @@
   import { addFileToCategory, useCategory } from "#lib/features/filesystem/index.ts";
   import { BottomDiv, Button, FullscreenDiv } from "#lib/ui/index.ts";
 
-  import IconArrowBack from "~icons/material-symbols/arrow-back";
+  import IconArrowBack from "~icons/material-symbols/arrow-back-rounded";
 
   interface Props {
     fileId: Uuid;
@@ -40,18 +40,20 @@
 </script>
 
 {#if categoryInfo?.exists}
-  <FullscreenDiv>
+  <FullscreenDiv class="px-0!">
     <div>
       {#if onBackClick}
-        <div class="flex items-center gap-x-1">
-          <button onclick={goBack} class="-ml-1 rounded-full p-1 text-xl active:bg-black/4">
+        <div class="flex items-center gap-x-1 px-2">
+          <button
+            onclick={goBack}
+            class="flex size-11 shrink-0 items-center justify-center rounded-full text-2xl active:bg-fill"
+          >
             <IconArrowBack />
           </button>
-          <p class="truncate font-semibold">{categoryInfo.name ?? "카테고리 선택"}</p>
+          <p class="truncate text-lg font-semibold">{categoryInfo.name ?? "카테고리 선택"}</p>
         </div>
       {/if}
       <SubCategories
-        class={onBackClick ? "py-2" : "py-4"}
         info={categoryInfo}
         onSubCategoryClick={({ id }) => (categoryId = id)}
         onSubCategoryCreateClick={() => onCreateClick(categoryId)}
@@ -59,7 +61,7 @@
       />
     </div>
     {#if categoryInfo.id !== "root"}
-      <BottomDiv>
+      <BottomDiv class="px-4 pt-2">
         <Button onclick={addToCategory} class="w-full">
           {categoryInfo.name} 카테고리에 추가하기
         </Button>

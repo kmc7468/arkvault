@@ -79,14 +79,13 @@
   <RowVirtualizer
     count={rows.length}
     getItemKey={getRowKey}
-    estimateItemHeight={(index) => (rows[index]!.type === "files" ? estimateGridRowHeight() : 56)}
-    itemGap={4}
-    class="pb-18"
+    estimateItemHeight={(index) => (rows[index]!.type === "files" ? estimateGridRowHeight() : 64)}
+    class="pb-16"
   >
     {#snippet item(index)}
       {@const row = rows[index]!}
       {#if row.type === "parent"}
-        <ActionEntryButton class="h-14" onclick={onParentClick}>
+        <ActionEntryButton onclick={onParentClick}>
           <DirectoryEntryLabel type="parent-directory" name=".." />
         </ActionEntryButton>
       {:else if row.type === "directory"}
@@ -94,14 +93,22 @@
         <DirectoryEntry
           info={row.details}
           onclick={() => onEntryClick(selected)}
-          action={{ icon: IconMoreVert, onclick: () => onEntryMenuClick(selected) }}
+          action={{
+            icon: IconMoreVert,
+            label: "더보기",
+            onclick: () => onEntryMenuClick(selected),
+          }}
         />
       {:else if row.type === "file"}
         {@const selected = { type: "file" as const, ...row.details }}
         <FileEntry
           info={row.details}
           onclick={() => onEntryClick(selected)}
-          action={{ icon: IconMoreVert, onclick: () => onEntryMenuClick(selected) }}
+          action={{
+            icon: IconMoreVert,
+            label: "더보기",
+            onclick: () => onEntryMenuClick(selected),
+          }}
         />
       {:else if row.type === "files"}
         <FileGridRow>
@@ -111,7 +118,11 @@
               <FileGridEntry
                 info={file.details}
                 onclick={() => onEntryClick(selected)}
-                action={{ icon: IconMoreVert, onclick: () => onEntryMenuClick(selected) }}
+                action={{
+                  icon: IconMoreVert,
+                  label: "더보기",
+                  onclick: () => onEntryMenuClick(selected),
+                }}
               />
             {:else}
               <UploadingFileGridEntry state={file.details} />
@@ -125,6 +136,6 @@
   </RowVirtualizer>
 {:else}
   <div class="flex grow items-center justify-center">
-    <p class="text-gray-500">폴더가 비어 있어요.</p>
+    <p class="text-muted">폴더가 비어 있어요.</p>
   </div>
 {/if}

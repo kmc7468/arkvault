@@ -1,46 +1,49 @@
 <script lang="ts">
   import type { Component, Snippet } from "svelte";
   import type { ClassValue, SvelteHTMLElements } from "svelte/elements";
+  import IconTile from "./IconTile.svelte";
+  import ProgressBar from "./ProgressBar.svelte";
 
   interface Props {
     children: Snippet;
     class?: ClassValue;
     icon?: Component<SvelteHTMLElements["svg"]>;
-    iconClass?: ClassValue;
+    iconColor?: "neutral" | "accent" | "danger";
     iconSnippet?: Snippet;
+    progress?: number;
     subtext?: Snippet;
-    textClass?: ClassValue;
   }
 
   let {
     children,
     class: className,
-    icon: Icon,
-    iconClass: iconClassName,
+    icon,
+    iconColor,
     iconSnippet,
+    progress,
     subtext,
-    textClass: textClassName,
   }: Props = $props();
 </script>
 
-<div class={["flex items-center gap-x-4", className]}>
+<div class={["flex min-w-0 items-center gap-x-3.5", className]}>
   {#if iconSnippet}
-    <div class={["shrink-0", iconClassName]}>
-      {@render iconSnippet()}
-    </div>
-  {:else if Icon}
-    <div class={["shrink-0 text-lg", iconClassName]}>
-      <Icon />
-    </div>
+    {@render iconSnippet()}
+  {:else if icon}
+    <IconTile {icon} color={iconColor} />
   {/if}
-  <div class="flex grow flex-col overflow-x-hidden text-left">
-    <p class={["truncate font-medium", textClassName]}>
+  <div class="flex min-w-0 grow flex-col text-left">
+    <p class="truncate font-medium">
       {@render children()}
     </p>
     {#if subtext}
-      <p class="truncate text-xs text-gray-800">
+      <p class="truncate text-sm text-muted">
         {@render subtext()}
       </p>
+    {/if}
+    {#if progress !== undefined}
+      <div class="pt-1">
+        <ProgressBar {progress} />
+      </div>
     {/if}
   </div>
 </div>

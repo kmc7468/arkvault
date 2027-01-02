@@ -7,7 +7,8 @@
     openFile,
     type SummarizedFileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { EntryButton } from "#lib/ui/index.ts";
+  import { Card, TextButton } from "#lib/ui/index.ts";
+  import TabTopBar from "../TabTopBar.svelte";
 
   let mediaFiles: SummarizedFileInfo[] = $state([]);
 
@@ -20,18 +21,21 @@
   <title>홈</title>
 </svelte:head>
 
-<div class="min-h-full space-y-4 bg-gray-100 px-4 pt-4 pb-[5.5em]">
-  <p class="px-2 text-2xl font-bold text-gray-800">ArkVault</p>
-  <div class="rounded-xl bg-white p-2">
-    <EntryButton onclick={() => goto("/gallery")} class="w-full">
-      <p class="text-left font-semibold">사진 및 동영상</p>
-    </EntryButton>
+<TabTopBar title="홈" />
+<div data-screen="sunken">
+  <Card title="최근 사진과 동영상">
+    {#snippet action()}
+      <TextButton size="sm" onclick={() => goto("/photos")}>모두 보기</TextButton>
+    {/snippet}
+
     {#if mediaFiles.length > 0}
-      <div class="grid grid-cols-4 gap-2 p-2">
+      <div class="grid grid-cols-4 gap-2 px-4 pt-1 pb-2">
         {#each mediaFiles as file (file.id)}
           <FileThumbnailButton info={file} onclick={({ id }) => openFile(id, mediaFiles, "home")} />
         {/each}
       </div>
+    {:else}
+      <p class="px-4 pt-1 pb-3 text-sm text-muted">사진이나 동영상이 없어요.</p>
     {/if}
-  </div>
+  </Card>
 </div>

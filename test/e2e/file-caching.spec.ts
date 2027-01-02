@@ -71,12 +71,12 @@ test("caches a file without opening or saving it", async () => {
   await app.clearCache(largeId);
 
   await app.requestCaching(large.name);
-  await expect(app.text("파일을 캐시했어요.")).toBeVisible();
+  await expect(app.text("파일을 앱에 보관했어요.")).toBeVisible();
   await app.expectCached(largeId, large);
 
   expect(new URL(page.url()).pathname).toBe("/directory");
   expect(isSaved).toBe(false);
-  await expect(app.text("진행 중인 다운로드")).toBeHidden();
+  await expect(app.transferCount).toBeHidden();
 });
 
 test("queues files to cache, and skips those deleted in the meantime", async () => {
@@ -98,18 +98,18 @@ test("queues files to cache, and skips those deleted in the meantime", async () 
   try {
     for (const { name } of texts) {
       await app.requestCaching(name);
-      await expect(app.text("캐시하기")).toBeHidden();
+      await expect(app.text("앱에 보관")).toBeHidden();
     }
     await expect.poll(() => requestedUrls.length).toBe(2);
-    await app.text("진행 중인 다운로드").click();
-    await page.waitForURL(/\/file\/downloads/);
-    await expect(page.getByText(/^\d\.txt$/)).toHaveCount(3);
+    await app.transferCount.click();
+    await page.waitForURL(/\/transfers/);
+    await expect(app.text("앱에 보관 3개")).toBeVisible();
     await expect(page.getByText("대기 중", { exact: true })).toHaveCount(1);
 
     await page.goBack();
     await app.openMenu(texts[2]!.name);
     await app.text("삭제하기").click();
-    await app.text("삭제할게요").click();
+    await app.confirm("삭제");
     await expect(app.row(texts[2]!.name)).toBeHidden();
   } finally {
     await release();
@@ -117,7 +117,7 @@ test("queues files to cache, and skips those deleted in the meantime", async () 
 
   await app.expectCached(ids[0]!, texts[0]!);
   await app.expectCached(ids[1]!, texts[1]!);
-  await expect(app.text("진행 중인 다운로드")).toBeHidden();
+  await expect(app.transferCount).toBeHidden();
   expect(requestedUrls.filter((url) => url.includes(ids[2]!))).toEqual([]);
   expect(await app.readCache(ids[2]!)).toEqual({});
 });
@@ -126,7 +126,7 @@ test("deletes the cache of a file being cached", async () => {
   const { page } = app;
   await page.goto("/directory");
   await app.requestCaching(large.name); // Let the service worker know the key
-  await expect(app.text("파일을 캐시했어요.")).toBeVisible();
+  await expect(app.text("파일을 앱에 보관했어요.")).toBeVisible();
   await app.clearCache(largeId);
   await app.fetchDecrypted(largeId, "bytes=0-9");
   await app.expectCached(largeId, large, [0]);
@@ -135,9 +135,10 @@ test("deletes the cache of a file being cached", async () => {
   try {
     await app.requestCaching(large.name);
     await expect.poll(() => requestedUrls.length).toBe(1);
-    await app.text("전체").click();
-    await app.text("캐시").click();
-    await page.locator("div.h-14", { hasText: large.name }).locator("button").click();
+    await app.openTab("홈");
+    await page.getByRole("button", { name: "내 정보" }).click();
+    await app.text("기기 저장공간").click();
+    await app.row(large.name).locator("[data-action-button]").click();
     await expect(app.text(large.name)).toBeHidden();
     expect(await app.readCache(largeId)).toEqual({});
   } finally {
@@ -145,8 +146,9 @@ test("deletes the cache of a file being cached", async () => {
   }
 
   await page.goBack();
-  await app.text("파일").click();
-  await expect(app.text("진행 중인 다운로드")).toBeHidden();
+  await page.goBack();
+  await app.openTab("파일");
+  await expect(app.transferCount).toBeHidden();
   expect(await app.readCache(largeId)).toEqual({});
   expect((await app.readFileCacheIndexes()).map(({ fileId }) => fileId)).not.toContain(largeId);
 });
@@ -169,8 +171,8 @@ test("deletes a file even if its cache is being written", async () => {
 
   await app.openMenu(writing.name);
   await app.text("삭제하기").click();
-  await app.text("삭제할게요").click();
-  await expect(app.text("삭제할게요")).toBeHidden();
+  await app.confirm("삭제");
+  await expect(app.page.getByRole("dialog")).toHaveCount(0);
   await expect(app.row(writing.name)).toBeHidden();
   await expect(app.text("삭제하지 못했어요.")).toBeHidden();
 });
@@ -182,8 +184,8 @@ test("reports files which can't be cached", async () => {
   await rename(path, `${path}.lost`);
   try {
     await app.requestCaching(large.name);
-    await expect(app.text("캐시하지 못했어요.")).toBeVisible();
-    await expect(app.text("진행 중인 다운로드")).toBeHidden();
+    await expect(app.text("앱에 보관하지 못했어요.")).toBeVisible();
+    await expect(app.transferCount).toBeHidden();
   } finally {
     await rename(`${path}.lost`, path);
   }
@@ -228,7 +230,19 @@ test("caches all files in a directory and its subdirectories", async () => {
   await page.goto("/directory");
   await expect(app.row(large.name)).toBeHidden();
   await app.requestCaching("상위");
-  await expect(app.text("폴더를 캐시했어요.")).toBeVisible();
+  await expect(app.text("폴더를 앱에 보관했어요.")).toBeVisible();
   await app.expectCached(imageId, image);
   await app.expectCached(largeId, large);
+});
+
+test("deletes all cached files at once", async () => {
+  const { page } = app;
+  await page.goto("/settings/storage");
+  await expect(app.text("모두 지우기")).toBeVisible();
+  expect((await app.readFileCacheIndexes()).length).toBeGreaterThan(1);
+
+  await app.text("모두 지우기").click();
+  await app.confirm("지우기");
+  await expect(app.text("앱에 보관된 파일이 없어요.")).toBeVisible();
+  expect(await app.readFileCacheIndexes()).toEqual([]);
 });

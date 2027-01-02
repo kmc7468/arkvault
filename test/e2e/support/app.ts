@@ -73,14 +73,8 @@ export class App {
     return this.page.locator("[data-entry-container]", { hasText: name }).first();
   }
 
-  // Inputs are labeled by sibling elements instead of placeholders
   field(label: string) {
-    return this.page
-      .locator("div.relative", {
-        has: this.page.locator("label", { hasText: new RegExp(`^\\s*${label}\\s*$`) }),
-      })
-      .locator("input")
-      .last();
+    return this.page.getByLabel(label, { exact: true });
   }
 
   text(text: string) {
@@ -96,7 +90,17 @@ export class App {
     return this.page.locator("[data-viewer-footer] > div:last-child > button").nth(index);
   }
 
+  // Only while files are being transferred
+  get transferCount() {
+    return this.page.getByRole("button", { name: /^전송 \d+개 진행 중$/ });
+  }
+
   // Actions
+
+  // Clicks a button of the opened modal
+  async confirm(label: string) {
+    await this.page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
+  }
 
   async login() {
     await this.page.goto("/home");
@@ -108,10 +112,10 @@ export class App {
 
   async generateKeys() {
     await this.page.waitForURL(/\/key\/generate/);
-    await this.text("새 암호 키 생성하기").click();
+    await this.text("새 암호 키 만들기").click();
     await this.page.waitForURL(/\/key\/export/);
-    await this.text("내보내지 않을래요").click();
-    await this.text("계속할게요").click();
+    await this.text("저장하지 않고 계속하기").click();
+    await this.confirm("계속하기");
   }
 
   async signUp() {
@@ -120,13 +124,20 @@ export class App {
     await this.page.waitForURL(/\/home/);
   }
 
+  async openTab(label: string) {
+    await this.page
+      .getByRole("navigation")
+      .getByRole("button", { name: label, exact: true })
+      .click();
+  }
+
   async openMenu(name: string) {
     await this.row(name).locator("[data-action-button]").click();
   }
 
   async requestCaching(name: string) {
     await this.openMenu(name);
-    await this.text("캐시하기").click();
+    await this.text("앱에 보관").click();
   }
 
   async upload(assets: Asset[]) {
@@ -138,7 +149,7 @@ export class App {
 
     // Wait until the uploads are finished
     await expect(this.page.locator("body")).not.toContainText(
-      /대기 중|준비 중|암호화하는 중|업로드를 기다리는 중|전송됨/,
+      /대기 중|준비 중|암호화하는 중|업로드를 기다리는 중|\d% ·/,
       { timeout: 120_000 },
     );
   }

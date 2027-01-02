@@ -10,6 +10,7 @@
   interface Props {
     action?: {
       icon: Component<SvelteHTMLElements["svg"]>;
+      label: string;
       onclick: () => void;
       class?: ClassValue;
     };
@@ -25,14 +26,15 @@
 </script>
 
 <ActionEntryButton
-  class="h-14"
   {onclick}
   actionButtonIcon={action?.icon}
   actionButtonClass={action?.class}
+  actionButtonLabel={action?.label}
   onActionButtonClick={action?.onclick}
 >
   <DirectoryEntryLabel
     type="file"
+    contentType={info.contentType}
     thumbnail={thumbnail?.url}
     thumbnailId={info.id}
     name={info.name}

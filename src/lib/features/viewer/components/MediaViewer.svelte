@@ -19,7 +19,7 @@
     useFile,
     type FileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { TransferProgress } from "#lib/features/transfer/components/index.ts";
+  import { formatTransferProgress } from "#lib/features/transfer/index.ts";
   import {
     DragToClose,
     FADE_DURATION,
@@ -334,7 +334,7 @@
     >
       <button
         onclick={() => history.back()}
-        class="w-[2.3rem] shrink-0 rounded-full p-1 text-2xl active:bg-white/20"
+        class="w-[2.3rem] shrink-0 rounded-full p-1 text-[1.8rem] active:bg-white/20"
       >
         <IconArrowBack />
       </button>
@@ -348,7 +348,7 @@
               e.stopPropagation(); // The menu is closed by clicks on the window
               isMenuOpen = !isMenuOpen;
             }}
-            class="w-full rounded-full p-1 text-2xl active:bg-white/20"
+            class="w-full rounded-full p-1 text-[1.8rem] active:bg-white/20"
           >
             <IconMoreVert />
           </button>
@@ -366,7 +366,7 @@
     >
       <StatusCard title="다운로드하는 중">
         {#snippet description()}
-          <TransferProgress progress={downloadState.progress} rate={downloadState.rate} />
+          {formatTransferProgress(downloadState)}
         {/snippet}
       </StatusCard>
     </div>
@@ -383,7 +383,7 @@
     >
       <div
         {@attach infoDrag.attach}
-        class="rounded-t-2xl bg-white"
+        class="rounded-t-4xl bg-raised [--backdrop:var(--color-raised)]"
         style:height="{(PICKER_HEIGHT / INFO_HEIGHT) * 100}%"
         style:transition={infoDrag.transition}
         style:transform="translateY(calc({infoDrag.offset}px - {isPickingCategory
@@ -423,7 +423,7 @@
           {/if}
         </div>
       {/if}
-      <div class="flex justify-around text-xl">
+      <div class="flex justify-around text-2xl">
         <button
           onclick={info?.exists ? toggleFavorite : undefined}
           class="rounded-full p-2.5 active:bg-white/20"

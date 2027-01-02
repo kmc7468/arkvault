@@ -1,43 +1,19 @@
 <script lang="ts">
-  import type { Component, Snippet } from "svelte";
-  import type { ClassValue, SvelteHTMLElements } from "svelte/elements";
-  import TitleLabel from "../labels/TitleLabel.svelte";
+  import type { Snippet } from "svelte";
 
   interface Props {
-    children?: Snippet;
-    childrenClass?: ClassValue;
-    class?: ClassValue;
-    description?: Snippet;
-    icon?: Component<SvelteHTMLElements["svg"]>;
-    title: Snippet;
-    titleClass?: ClassValue;
+    children: Snippet;
+    description: string;
+    title: string;
   }
 
-  let {
-    children,
-    childrenClass: childrenClassName,
-    class: className,
-    description,
-    icon,
-    title,
-    titleClass: titleClassName,
-  }: Props = $props();
+  let { children, description, title }: Props = $props();
 </script>
 
-<div class={["space-y-4 py-4", className]}>
-  <div class="space-y-2 break-keep">
-    <TitleLabel {icon} textClass={titleClassName}>
-      {@render title()}
-    </TitleLabel>
-    {#if description}
-      <p>
-        {@render description()}
-      </p>
-    {/if}
+<div class="space-y-8 pt-18 pb-4 break-keep">
+  <div class="space-y-2">
+    <h1 class="text-2xl font-bold">{title}</h1>
+    <p class="text-muted">{description}</p>
   </div>
-  {#if children}
-    <div class={childrenClassName}>
-      {@render children()}
-    </div>
-  {/if}
+  {@render children()}
 </div>

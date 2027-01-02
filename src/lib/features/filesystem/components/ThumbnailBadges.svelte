@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { SummarizedFileInfo } from "../types.ts";
 
-  import IconFavorite from "~icons/material-symbols/favorite";
+  import IconFavorite from "~icons/material-symbols/favorite-rounded";
   import IconPlayArrow from "~icons/material-symbols/play-arrow";
 
   interface Props {
@@ -37,7 +37,7 @@
 {/if}
 {#if info.isFavorite}
   <div
-    class="absolute text-red-500"
+    class="absolute text-favorite"
     style:width="{favoriteSize}px"
     style:right="{inset - (favoriteSize * 2) / 24}px"
     style:bottom="{inset - (favoriteSize * 3) / 24}px"

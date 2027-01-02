@@ -192,7 +192,7 @@
     void checkPlayability(false);
   };
 
-  const cacheVideo = () => tryAction(() => cacheFile(info), "캐시하지 못했어요.");
+  const cacheVideo = () => tryAction(() => cacheFile(info), "앱에 보관하지 못했어요.");
 
   const convertVideo = () =>
     tryAction(async () => {
@@ -351,7 +351,7 @@
   >
     <p class="flex items-center gap-x-1 rounded-full bg-black/60 px-4 py-2 text-sm font-medium">
       {FAST_PLAYBACK_RATE}배속
-      <IconFastForward class="text-lg" />
+      <IconFastForward class="text-[1.35rem]" />
     </p>
   </div>
 {/if}
@@ -366,11 +366,11 @@
   >
     <p class="flex items-center gap-x-1 rounded-full bg-black/60 px-4 py-2 text-sm font-medium">
       {#if seek.seconds < 0}
-        <IconFastRewind class="text-lg" />
+        <IconFastRewind class="text-[1.35rem]" />
       {/if}
       {Math.round(Math.abs(seek.seconds))}초
       {#if seek.seconds > 0}
-        <IconFastForward class="text-lg" />
+        <IconFastForward class="text-[1.35rem]" />
       {/if}
     </p>
   </div>

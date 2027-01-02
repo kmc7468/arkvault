@@ -5,7 +5,7 @@
   import { IconEntryButton } from "#lib/ui/index.ts";
   import Categories, { type SelectedCategory } from "./Categories.svelte";
 
-  import IconAddCircle from "~icons/material-symbols/add-circle";
+  import IconAdd from "~icons/material-symbols/add-rounded";
 
   interface Props {
     class?: ClassValue;
@@ -28,15 +28,9 @@
   }: Props = $props();
 </script>
 
-<div class={["space-y-1", className]}>
+<div class={className}>
   {#snippet subCategoryCreate()}
-    <IconEntryButton
-      icon={IconAddCircle}
-      onclick={onSubCategoryCreateClick}
-      class="h-12 w-full"
-      iconClass="text-gray-600"
-      textClass="text-gray-700"
-    >
+    <IconEntryButton icon={IconAdd} onclick={onSubCategoryCreateClick} showChevron={false}>
       카테고리 추가하기
     </IconEntryButton>
   {/snippet}

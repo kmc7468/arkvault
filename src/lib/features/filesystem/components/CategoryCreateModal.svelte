@@ -12,7 +12,7 @@
 <TextInputModal
   bind:isOpen
   title="새 카테고리"
-  placeholder="카테고리 이름"
+  label="카테고리 이름"
   submitText="만들기"
   onSubmitClick={onCreateClick}
 />

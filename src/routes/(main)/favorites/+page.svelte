@@ -22,7 +22,6 @@
   import FavoriteRemoveModal from "./FavoriteRemoveModal.svelte";
 
   import IconClose from "~icons/material-symbols/close";
-  import IconSearch from "~icons/material-symbols/search";
 
   let entries: FavoriteEntry[] = $state([]);
   let isLoading = $state(true);
@@ -90,16 +89,9 @@
   <title>즐겨찾기</title>
 </svelte:head>
 
-<div class="flex h-full flex-col">
-  <TopBar title="즐겨찾기" showBackButton={false}>
-    <button
-      onclick={() => goto("/search?from=favorites")}
-      class="w-full rounded-full p-1 text-2xl active:bg-black/4"
-    >
-      <IconSearch />
-    </button>
-  </TopBar>
-  <div class="flex grow flex-col px-4 pb-4">
+<div class="flex grow flex-col">
+  <TopBar title="즐겨찾기" />
+  <div class="flex grow flex-col">
     {#if entries.length > 0}
       {#if files.length > 0}
         <FileListHeader directoryCount={directories.length} fileCount={files.length} />
@@ -111,8 +103,7 @@
           return `${row.type}-${row.type === "files" ? index : row.details.id}`;
         }}
         estimateItemHeight={(index) =>
-          rows[index]!.type === "files" ? estimateGridRowHeight() : 56}
-        itemGap={4}
+          rows[index]!.type === "files" ? estimateGridRowHeight() : 64}
       >
         {#snippet item(index)}
           {@const row = rows[index]!}
@@ -120,13 +111,21 @@
             <DirectoryEntry
               info={row.details}
               onclick={() => handleClick(row)}
-              action={{ icon: IconClose, onclick: () => confirmRemove(row) }}
+              action={{
+                icon: IconClose,
+                label: "즐겨찾기 해제",
+                onclick: () => confirmRemove(row),
+              }}
             />
           {:else if row.type === "file"}
             <FileEntry
               info={row.details}
               onclick={() => handleClick(row)}
-              action={{ icon: IconClose, onclick: () => confirmRemove(row) }}
+              action={{
+                icon: IconClose,
+                label: "즐겨찾기 해제",
+                onclick: () => confirmRemove(row),
+              }}
             />
           {:else}
             <FileGridRow>
@@ -134,7 +133,11 @@
                 <FileGridEntry
                   info={file.details}
                   onclick={() => handleClick(file)}
-                  action={{ icon: IconClose, onclick: () => confirmRemove(file) }}
+                  action={{
+                    icon: IconClose,
+                    label: "즐겨찾기 해제",
+                    onclick: () => confirmRemove(file),
+                  }}
                 />
               {/each}
             </FileGridRow>
@@ -143,7 +146,7 @@
       </RowVirtualizer>
     {:else}
       <div class="flex grow items-center justify-center">
-        <p class="text-gray-500">
+        <p class="text-muted">
           {#if isLoading}
             즐겨찾기 목록을 불러오고 있어요.
           {:else}

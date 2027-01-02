@@ -1,28 +1,52 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import type { Component, Snippet } from "svelte";
+  import type { ClassValue, SvelteHTMLElements } from "svelte/elements";
   import { afterPress } from "../press.ts";
 
   interface Props {
     children: Snippet;
-    color?: "gray" | "white";
+    class?: ClassValue;
+    color?: "primary" | "danger" | "white";
+    icon?: Component<SvelteHTMLElements["svg"]>;
     onclick?: () => void;
+    size?: "sm" | "md";
   }
 
-  let { children, color = "gray", onclick }: Props = $props();
+  let {
+    children,
+    class: className,
+    color = "primary",
+    icon: Icon,
+    onclick,
+    size = "md",
+  }: Props = $props();
 
   let colorClass = $derived(
     {
-      gray: "text-gray-800 active:bg-gray-100",
+      primary: "text-accent active:bg-fill",
+      danger: "text-danger active:bg-fill",
       white: "text-white active:bg-white/20",
     }[color],
+  );
+  let sizeClass = $derived(
+    {
+      sm: "h-11 gap-x-1 px-3.5 text-sm",
+      md: "h-13 gap-x-2 px-5",
+    }[size],
   );
 </script>
 
 <button
   onclick={afterPress(onclick)}
-  class={["text-sm font-medium underline underline-offset-2 active:rounded-xl", colorClass]}
+  class={[
+    "flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap transition active:scale-95",
+    colorClass,
+    sizeClass,
+    className,
+  ]}
 >
-  <div class="h-full p-1 transition active:scale-95">
-    {@render children()}
-  </div>
+  {#if Icon}
+    <Icon class="text-xl" />
+  {/if}
+  {@render children()}
 </button>

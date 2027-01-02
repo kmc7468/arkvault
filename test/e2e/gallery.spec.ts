@@ -42,7 +42,7 @@ test("displays known files before the server responds", async () => {
   });
 
   try {
-    await page.goto("/gallery");
+    await page.goto("/photos");
     for (const name of ["1.png", "2.png", "3.png"]) {
       await expect(thumbnail(name)).toBeVisible({ timeout: 5000 });
     }
@@ -54,7 +54,7 @@ test("displays known files before the server responds", async () => {
 
 test("adds and removes files changed by other devices", async () => {
   const { page } = app;
-  await page.goto("/gallery");
+  await page.goto("/photos");
   const unknownId = await getFileId("1.png");
   const deletedId = await getFileId("2.png");
 
@@ -82,7 +82,7 @@ test("adds and removes files changed by other devices", async () => {
     { unknownId, userId: await app.getUserId() },
   );
 
-  await page.goto("/gallery");
+  await page.goto("/photos");
   await expect(thumbnail("1.png")).toBeVisible();
   await expect(thumbnail("2.png")).toBeHidden();
   await expect(thumbnail("3.png")).toBeVisible();

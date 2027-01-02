@@ -39,7 +39,7 @@
   <div class="absolute inset-0 flex items-center justify-center">
     <button
       onclick={() => (isPaused = !isPaused)}
-      class="pointer-events-auto rounded-full bg-black/50 p-3 text-4xl active:bg-black/70"
+      class="pointer-events-auto rounded-full bg-black/50 p-3 text-[2.7rem] active:bg-black/70"
       data-viewer-moving
       data-play-button
     >
@@ -72,7 +72,7 @@
       {/if}
       <button
         onclick={() => (isMuted = !isMuted)}
-        class="rounded-full p-1 text-xl active:bg-white/20"
+        class="rounded-full p-1 text-2xl active:bg-white/20"
       >
         {#if isMuted}
           <IconVolumeOff />
@@ -80,7 +80,7 @@
           <IconVolumeUp />
         {/if}
       </button>
-      <button onclick={onFullscreenClick} class="rounded-full p-1 text-xl active:bg-white/20">
+      <button onclick={onFullscreenClick} class="rounded-full p-1 text-2xl active:bg-white/20">
         <IconFullscreen />
       </button>
     </div>

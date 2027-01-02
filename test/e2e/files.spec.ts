@@ -69,15 +69,15 @@ test("adds a favorite and removes it from the favorites page", async () => {
 
   await app.page.goto("/favorites");
   await expect(app.row(image.name)).toBeVisible();
-  const favoriteTitle = app.text(`'${image.name}' 파일을 즐겨찾기에서 해제할까요?`);
+  const favoriteTitle = app.text(`${image.name} 파일을 즐겨찾기에서 해제할까요?`);
   await app.row(image.name).locator("[data-action-button]").click();
   await expect(favoriteTitle).toBeVisible();
-  await app.text("아니요").click();
+  await app.confirm("취소");
   await expect(favoriteTitle).toBeHidden();
   await expect(app.row(image.name)).toBeVisible();
 
   await app.row(image.name).locator("[data-action-button]").click();
-  await app.text("해제할게요").click();
+  await app.confirm("해제");
   await expect(app.row(image.name)).toBeHidden();
 
   await app.page.goto("/directory");
@@ -98,8 +98,8 @@ test("toggles a favorite from the viewer", async () => {
 
 test("creates, fills, empties, renames, and deletes a category", async () => {
   const { page } = app;
-  await page.goto("/category");
-  await app.text("카테고리 추가하기").click();
+  await page.goto("/collections");
+  await app.text("새 카테고리").click();
   await app.field("카테고리 이름").fill("여행");
   await app.text("만들기").click();
   await expect(app.row("여행")).toBeVisible();
@@ -113,35 +113,35 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
     await app.text("여행 카테고리에 추가하기").click();
     await expect(chip).toBeVisible();
     if (isRemoved) {
-      const title = app.text("'여행' 카테고리에서 제거할까요?");
+      const title = app.text("여행 카테고리에서 제거할까요?");
       await chip.locator("button").click();
       await expect(title).toBeVisible();
-      await app.text("아니요").click();
+      await app.confirm("취소");
       await expect(title).toBeHidden();
       await expect(chip).toBeVisible();
 
       await chip.locator("button").click();
-      await app.text("제거할게요").click();
+      await app.confirm("제거");
       await expect(chip).toBeHidden();
     }
   }
 
-  await page.goto("/category");
+  await page.goto("/collections");
   await app.row("여행").click();
   await page.waitForURL(/\/category\/[\da-f-]{36}/);
   await expect(app.row(image.name)).toBeVisible();
-  const title = app.text("'여행' 카테고리에서 제거할까요?");
+  const title = app.text("여행 카테고리에서 제거할까요?");
   await app.row(image.name).locator("[data-action-button]").click();
   await expect(title).toBeVisible();
-  await app.text("아니요").click();
+  await app.confirm("취소");
   await expect(title).toBeHidden();
   await expect(app.row(image.name)).toBeVisible();
 
   await app.row(image.name).locator("[data-action-button]").click();
-  await app.text("제거할게요").click();
+  await app.confirm("제거");
   await expect(app.row(image.name)).toBeHidden();
 
-  await page.goto("/category");
+  await page.goto("/collections");
   await app.openMenu("여행");
   await app.text("이름 바꾸기").click();
   await app.field("이름").fill("여행 기록");
@@ -150,7 +150,7 @@ test("creates, fills, empties, renames, and deletes a category", async () => {
 
   await app.openMenu("여행 기록");
   await app.text("삭제하기").click();
-  await app.text("삭제할게요").click();
+  await app.confirm("삭제");
   await expect(app.row("여행 기록")).toBeHidden();
 });
 
@@ -163,7 +163,7 @@ test("searches by name", async () => {
 });
 
 test("displays images and videos in the gallery", async () => {
-  await app.page.goto("/gallery");
+  await app.page.goto("/photos");
 
   await expect(app.page.locator(`img[alt="${image.name}"]`)).toBeVisible();
   await expect(app.page.locator(`img[alt="${video.name}"]`)).toBeVisible();
@@ -216,11 +216,10 @@ test("regenerates missing thumbnails", async () => {
   );
   expect(rowCount).toBe(2);
 
-  await app.page.goto("/settings/thumbnail");
-  await expect(app.row(image.name)).toBeVisible();
-  await expect(app.row(video.name)).toBeVisible();
-  await app.text("모두 썸네일 생성하기").click();
-  await expect(app.text("썸네일이 누락된 파일")).toBeHidden({ timeout: 60_000 });
+  await app.page.goto("/settings/storage");
+  await expect(app.text("2개 파일에 썸네일이 없어요")).toBeVisible();
+  await app.text("만들기").click();
+  await expect(app.text("썸네일")).toBeHidden({ timeout: 60_000 });
 
   const { rows } = await app.db.query(
     `SELECT count(*)::int AS count FROM thumbnail t
@@ -230,11 +229,53 @@ test("regenerates missing thumbnails", async () => {
   expect(rows[0].count).toBe(2);
 });
 
+test("lists finished uploads with their thumbnails", async () => {
+  const { page } = app;
+  const uploaded = {
+    ...image,
+    name: "uploaded.png",
+    buffer: Buffer.concat([image.buffer, Buffer.from("uploaded")]),
+  };
+  await app.upload([uploaded]);
+
+  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await page.waitForURL(/\/transfers/);
+  await expect(app.text("업로드 완료")).toBeVisible();
+  await expect(page.getByAltText(uploaded.name)).toBeVisible();
+});
+
+test("lists failed uploads until they are seen", async () => {
+  const { page } = app;
+  const failed = {
+    ...image,
+    name: "failed.png",
+    buffer: Buffer.concat([image.buffer, image.buffer]),
+  };
+  // Before the navigation, as it may not be applied to a page being loaded
+  await page.route("**/api/upload/*/chunks/*", (route) => route.abort());
+  try {
+    await page.goto("/directory");
+    await page.locator("input[type=file]").setInputFiles([failed]);
+    await expect(app.text("'failed.png' 파일을 업로드하지 못했어요.")).toBeVisible();
+  } finally {
+    await page.unroute("**/api/upload/*/chunks/*");
+  }
+
+  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await page.waitForURL(/\/transfers/);
+  await expect(app.text("업로드하지 못했어요")).toBeVisible();
+  await expect(app.text(failed.name)).toBeVisible();
+
+  await page.goBack();
+  await expect(app.row(image.name)).toBeVisible();
+  await expect(page.getByRole("button", { name: "전송", exact: true })).toBeHidden();
+});
+
 test("deletes a file", async () => {
   await app.page.goto("/directory");
   await app.openMenu(large.name);
   await app.text("삭제하기").click();
-  await app.text("삭제할게요").click();
+  await app.confirm("삭제");
   await expect(app.row(large.name)).toBeHidden();
 
   await app.page.reload();
@@ -246,7 +287,7 @@ test("deletes a directory", async () => {
   await app.page.goto("/directory");
   await app.openMenu("보관함");
   await app.text("삭제하기").click();
-  await app.text("삭제할게요").click();
+  await app.confirm("삭제");
 
   await expect(app.row("보관함")).toBeHidden();
 });
@@ -283,11 +324,11 @@ test("keeps the screen on during uploads except while asking about duplicates", 
 
   try {
     await page.locator("input[type=file]").setInputFiles([image]);
-    await expect(app.text("업로드할게요")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeVisible();
     await expect.poll(getWakeLocks).toEqual({ acquired: 1, held: 0 });
 
     const request = page.waitForRequest("**/api/upload/*/chunks/*");
-    await app.text("업로드할게요").click();
+    await app.confirm("업로드");
     await request;
     expect(await getWakeLocks()).toEqual({ acquired: 2, held: 1 });
 

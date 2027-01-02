@@ -14,6 +14,7 @@ export default defineConfig({
     }),
     Icons({
       compiler: "svelte",
+      scale: 1,
     }),
   ],
   worker: {

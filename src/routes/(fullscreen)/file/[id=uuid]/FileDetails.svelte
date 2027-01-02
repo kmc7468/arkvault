@@ -14,7 +14,7 @@
     type FileInfo,
     type MaybeFileInfo,
   } from "#lib/features/filesystem/index.ts";
-  import { FullscreenDiv, OverlayGroup, TopBar } from "#lib/ui/index.ts";
+  import { FullscreenDiv, IconButton, OverlayGroup, TopBar } from "#lib/ui/index.ts";
   import AddToCategoryBottomSheet from "./AddToCategoryBottomSheet.svelte";
   import DownloadStatus from "./DownloadStatus.svelte";
 
@@ -67,12 +67,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div onclick={(e) => e.stopPropagation()}>
-    <button
-      onclick={() => (isMenuOpen = !isMenuOpen)}
-      class="w-full rounded-full p-1 text-2xl active:bg-black/4"
-    >
-      <IconMoreVert />
-    </button>
+    <IconButton icon={IconMoreVert} label="더보기" onclick={() => (isMenuOpen = !isMenuOpen)} />
     <FileMenu
       bind:isOpen={isMenuOpen}
       {directoryId}

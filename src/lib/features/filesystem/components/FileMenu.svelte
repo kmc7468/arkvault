@@ -39,21 +39,19 @@
 
 {#if isOpen}
   <div
-    class="absolute top-full right-2 z-20 min-w-44 space-y-1 rounded-lg bg-white px-1 py-2 shadow-2xl"
+    class="absolute top-full right-2 z-20 min-w-44 space-y-1 rounded-3xl bg-raised px-1 py-2 text-content shadow-2xl"
     transition:fly={{ y: -8, duration: 200 }}
   >
-    <p class="px-3 pt-2 text-sm font-semibold text-gray-600">더보기</p>
+    <p class="px-3 pt-2 text-sm font-semibold text-muted">더보기</p>
     <div class="flex flex-col">
       {#snippet menuButton(
         Icon: Component<SvelteHTMLElements["svg"]>,
         text: string,
         onclick: () => void,
       )}
-        <button {onclick} class="rounded-xl active:bg-gray-100">
-          <div
-            class="flex items-center gap-x-3 px-3 py-2 text-lg text-gray-700 transition active:scale-95"
-          >
-            <Icon />
+        <button {onclick} class="rounded-xl active:bg-fill">
+          <div class="flex items-center gap-x-3 px-3 py-2 text-lg transition active:scale-95">
+            <Icon class="text-[1.35rem]" />
             <p class="font-medium">{text}</p>
           </div>
         </button>
@@ -77,7 +75,7 @@
         {@render menuButton(IconCloudDownload, "다운로드", onDownloadClick)}
       {/if}
       {#if onCacheClick}
-        {@render menuButton(IconOfflinePin, "캐시하기", onCacheClick)}
+        {@render menuButton(IconOfflinePin, "앱에 보관", onCacheClick)}
       {/if}
       {#if onThumbnailClick}
         {@render menuButton(IconCamera, "썸네일로 설정", onThumbnailClick)}

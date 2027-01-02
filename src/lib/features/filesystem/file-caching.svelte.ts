@@ -225,11 +225,11 @@ export const cacheFile = async (file: CacheableFile) => {
   const batch = new Batch();
   try {
     if (await requestFileCaching(file, batch)) {
-      showToast("파일을 캐시했어요.");
+      showToast("파일을 앱에 보관했어요.");
     }
   } catch (e) {
     if (!(e instanceof CacheLimitError)) throw e;
-    showToast("캐시 용량 제한보다 큰 파일은 캐시할 수 없어요.");
+    showToast("용량 제한보다 큰 파일은 앱에 보관할 수 없어요.");
   } finally {
     batch.finish();
   }
@@ -238,7 +238,7 @@ export const cacheFile = async (file: CacheableFile) => {
 export const cacheDirectory = async (directoryId: Uuid) => {
   const { files } = await trpc.search.search.query({ ancestor: directoryId });
   if (files.length === 0) {
-    showToast("캐시할 파일이 없어요.");
+    showToast("앱에 보관할 파일이 없어요.");
     return;
   }
 
@@ -258,10 +258,10 @@ export const cacheDirectory = async (directoryId: Uuid) => {
     const uncachedCount = files.length - cachedCount;
     showToast(
       errors.every((e) => e instanceof CacheLimitError)
-        ? `캐시 용량 제한 때문에 ${uncachedCount}개 파일을 캐시하지 못했어요.`
-        : `${uncachedCount}개 파일을 캐시하지 못했어요.`,
+        ? `용량 제한 때문에 ${uncachedCount}개 파일을 앱에 보관하지 못했어요.`
+        : `${uncachedCount}개 파일을 앱에 보관하지 못했어요.`,
     );
   } else if (cachedCount === files.length) {
-    showToast("폴더를 캐시했어요.");
+    showToast("폴더를 앱에 보관했어요.");
   }
 };
